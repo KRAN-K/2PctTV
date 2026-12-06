@@ -122,6 +122,7 @@ import com.euthopiar.ui.theme.rememberReduceMotion
 import com.euthopiar.ui.theme.Motion
 import com.euthopiar.ui.theme.ShapeCard
 import com.euthopiar.ui.theme.ShapeFull
+import com.euthopiar.ui.theme.ShapeS
 import com.euthopiar.ui.theme.adaptiveGlassSurface
 import com.euthopiar.ui.theme.animateLiquidPressProgress
 import com.euthopiar.ui.theme.glassElevationShadow
@@ -536,7 +537,7 @@ private fun BoxScope.HeroHudContent(
                 alpha = scrollExitAlpha
                 translationX = -layer.offset * heroWidthPx * HERO_CONTENT_PARALLAX
             },
-        horizontalAlignment = Alignment.Start
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 1. Studio ClearLogo (or Text Fallback)
         var isLogoError by remember(item.logoUrl) { mutableStateOf(false) }
@@ -569,7 +570,7 @@ private fun BoxScope.HeroHudContent(
                         )
                         .widthIn(max = maxLogoWidth),
                     contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterStart,
+                    alignment = Alignment.Center,
                     onError = { isLogoError = true }
                 )
             } else {
@@ -736,18 +737,9 @@ private fun HeroStationaryActionRow(
                 .then(
                     if (playFocusRequester != null) Modifier.focusRequester(playFocusRequester) else Modifier
                 )
-                .tvFocusable(shape = ShapeFull)
-                .glassElevationShadow(cornerRadius = buttonCornerRadius, elevationAlpha = 0.22f)
-                .adaptiveGlassSurface(
-                    shape = ShapeFull,
-                    cornerRadius = buttonCornerRadius,
-                    hazeState = heroHazeState,
-                    appleHazeMaterial = EuthopiarGlassTokens.AppleHazeMaterial.THIN,
-                    pressProgress = playPressProgress,
-                    isAmoled = isAmoled,
-                    variant = LiquidGlassVariant.PROMINENT_LIGHT,
-                    touchPointNormalized = playPressState.touchNormalized
-                )
+                .tvFocusable(shape = ShapeS)
+                .clip(ShapeS)
+                .background(Color.White)
                 .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing8),
             contentAlignment = Alignment.Center
         ) {
@@ -812,18 +804,9 @@ private fun HeroStationaryActionRow(
                     onClickLabel = "Details for ${item.title}",
                     onClick = { onDetailsClick(item) }
                 )
-                .tvFocusable(shape = ShapeFull)
-                .glassElevationShadow(cornerRadius = buttonCornerRadius, elevationAlpha = 0.18f)
-                .adaptiveGlassSurface(
-                    shape = ShapeFull,
-                    cornerRadius = buttonCornerRadius,
-                    hazeState = heroHazeState,
-                    appleHazeMaterial = EuthopiarGlassTokens.AppleHazeMaterial.ULTRA_THIN,
-                    pressProgress = detailsPressProgress,
-                    isAmoled = isAmoled,
-                    variant = LiquidGlassVariant.DARK_CRYSTAL,
-                    touchPointNormalized = detailsPressState.touchNormalized
-                )
+                .tvFocusable(shape = ShapeS)
+                .clip(ShapeS)
+                .background(Color(0xFF2A2A2A))
                 .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing8),
             contentAlignment = Alignment.Center
         ) {
@@ -875,18 +858,9 @@ private fun HeroStationaryActionRow(
                     onClickLabel = if (isBookmarked) "Watchlist options for ${item.title}" else "Add ${item.title} to watchlist",
                     onClick = { onBookmarkClick(item) }
                 )
-                .tvFocusable(shape = ShapeFull)
-                .glassElevationShadow(cornerRadius = buttonCornerRadius, elevationAlpha = 0.18f)
-                .adaptiveGlassSurface(
-                    shape = ShapeFull,
-                    cornerRadius = buttonCornerRadius,
-                    hazeState = heroHazeState,
-                    appleHazeMaterial = EuthopiarGlassTokens.AppleHazeMaterial.ULTRA_THIN,
-                    pressProgress = bookmarkPressProgress,
-                    isAmoled = isAmoled,
-                    variant = LiquidGlassVariant.DARK_CRYSTAL,
-                    touchPointNormalized = bookmarkPressState.touchNormalized
-                ),
+                .tvFocusable(shape = ShapeS)
+                .clip(ShapeS)
+                .background(Color(0xFF2A2A2A)),
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(

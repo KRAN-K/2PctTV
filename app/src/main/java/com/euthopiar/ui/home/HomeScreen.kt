@@ -208,7 +208,7 @@ fun HomeScreen(
         if (isNewInstallFirstContent || isPostAppUpdate || isCooldownExpired || isClockSkew) {
             preferencesRepository.setLastDonationPromptTimestamp(now)
             preferencesRepository.setLastAppVersion(currentVersion)
-            showDonationDialog = true
+            // Donation popup intentionally disabled: bookkeeping above is kept, dialog is never shown.
             donationEvaluatedThisSession = true
         } else {
             // Keep app version up-to-date even when donation popup is not triggered
