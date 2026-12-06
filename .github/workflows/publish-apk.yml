@@ -1,0 +1,61 @@
+name: Build and publish APK
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Install signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Secret DEBUG_KEYSTORE_B64 is missing"; exit 1; }
+          mkdir -p ~/.android
+          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA-256\|Certificate fingerprint" || true
+
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Verify signature
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          $APKSIGNER verify --print-certs "$APK" | tee certs.txt
+          grep -q "3ba3182fa4455a6fa0b259873c68a1edc8b16323423427b503710b8d8038cb44" certs.txt \
+            || { echo "Signing key does not match the expected key"; exit 1; }
+          VER="${GITHUB_REF_NAME:-manual}"
+          cp "$APK" "Euthopiar-${VER#v}.apk"
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Euthopiar-*.apk \
+            --repo "$GITHUB_REPOSITORY" --title "Euthopiar ${GITHUB_REF_NAME#v}" --generate-notes
+
+      - name: Keep APK for manual runs
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: euthopiar-apk
+          path: Euthopiar-*.apk
