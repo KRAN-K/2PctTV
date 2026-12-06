@@ -29,7 +29,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object AppUpdateConfig {
-    const val GITHUB_OWNER = "TheARCreactorGUY"
+    const val GITHUB_OWNER = "KRAN-K"
     const val GITHUB_REPO = "Euthopiar"
     const val GITHUB_REPO_FALLBACK = "Euthopiar-"
     const val GITHUB_REPO_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
