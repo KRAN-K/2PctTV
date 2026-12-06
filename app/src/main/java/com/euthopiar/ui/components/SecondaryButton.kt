@@ -33,7 +33,7 @@ import com.euthopiar.ui.theme.GlassDefaults
 import com.euthopiar.ui.theme.LiquidGlassVariant
 import com.euthopiar.ui.theme.LocalGlassStyle
 import com.euthopiar.ui.theme.LocalUiBlurEnabled
-import com.euthopiar.ui.theme.ShapeFull
+import com.euthopiar.ui.theme.ShapeS
 import com.euthopiar.ui.theme.SurfaceMid
 import com.euthopiar.ui.theme.TextPrimary
 import com.euthopiar.ui.theme.isLowEndHardware
@@ -92,17 +92,17 @@ fun SecondaryButton(
                 noiseFactor = if (isLiquidGlass) 0f else EuthopiarGlassTokens.AppleFrostNoiseFactor
             }
         } else {
-            Modifier.background(EuthopiarGlassTokens.fallbackFill(isAmoled), ShapeFull)
+            Modifier.background(EuthopiarGlassTokens.fallbackFill(isAmoled), ShapeS)
         })
             .then(
                 if (isLiquidGlass) {
                     Modifier.liquidGlassButtonEdgeOverlay(
-                        shape = ShapeFull,
+                        shape = ShapeS,
                         isAmoled = isAmoled
                     )
                 } else {
                     Modifier.appleFrostedEdgeIllumination(
-                        shape = ShapeFull,
+                        shape = ShapeS,
                         isAmoled = isAmoled,
                         borderWidth = 0.85.dp,
                         showBodySheen = canBlur,
@@ -113,17 +113,17 @@ fun SecondaryButton(
     } else {
         Modifier
             .background(SurfaceMid)
-            .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeFull)
+            .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
     }
 
     Row(
         modifier = modifier
             .height(Dimens.buttonHeight)
             .defaultMinSize(minWidth = 80.dp)
-            .clip(ShapeFull)
+            .clip(ShapeS)
             .then(backgroundModifier)
             .pressable(enabled = enabled, onClickLabel = text, onClick = onClick)
-            .tvFocusable(shape = ShapeFull)
+            .tvFocusable(shape = ShapeS)
             .padding(horizontal = Dimens.spacing16),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

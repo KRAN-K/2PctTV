@@ -158,9 +158,38 @@ internal var navbarPillPositionObserverForTest: ((Float) -> Unit)? = null
  * - Micro-compression touch scale (0.94x) + tactile haptic feedback
  * - Supports both Floating Pill and Edge-to-Edge Docked styles
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FloatingNavbar(
+    currentRoute: String,
+    onTabSelected: (NavTab) -> Unit,
+    onTabReselected: ((NavTab) -> Unit)? = null,
+    style: NavbarStyle = NavbarStyle.FLOATING,
+    modifier: Modifier = Modifier,
+    isVisible: Boolean = true
+) {
+    if (style == NavbarStyle.DOCKED) {
+        FlickTabBar(
+            currentRoute = currentRoute,
+            onTabSelected = onTabSelected,
+            onTabReselected = onTabReselected,
+            isVisible = isVisible,
+            modifier = modifier
+        )
+    } else {
+        GlassFloatingNavbar(
+            currentRoute = currentRoute,
+            onTabSelected = onTabSelected,
+            onTabReselected = onTabReselected,
+            style = style,
+            modifier = modifier,
+            isVisible = isVisible
+        )
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun GlassFloatingNavbar(
     currentRoute: String,
     onTabSelected: (NavTab) -> Unit,
     onTabReselected: ((NavTab) -> Unit)? = null,

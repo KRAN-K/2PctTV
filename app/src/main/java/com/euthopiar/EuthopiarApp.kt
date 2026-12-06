@@ -89,6 +89,33 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
                 }
             } catch (_: Exception) {}
 
+            // First-run convenience: automatically add the official provider repository so the
+            // user never has to install sources by hand. Only runs once (flag set on success),
+            // and never touches an install that already has providers.
+            try {
+                val seedPrefs = getSharedPreferences("euthopiar_session", Context.MODE_PRIVATE)
+                if (!seedPrefs.getBoolean("official_repo_seeded", false)) {
+                    val svc = PluginRepositoryService.getInstance(this@EuthopiarApp)
+                    if (svc.getInstalledPlugins().isNotEmpty()) {
+                        seedPrefs.edit().putBoolean("official_repo_seeded", true).apply()
+                    } else {
+                        val installed = svc.installAllFromRepo(PluginRepositoryService.OFFICIAL_REPO_URL)
+                        if (installed > 0) {
+                            seedPrefs.edit().putBoolean("official_repo_seeded", true).apply()
+                            val prefsRepo = PreferencesRepository.getInstance(this@EuthopiarApp)
+                            if (prefsRepo.activeProvider.first().isBlank()) {
+                                svc.getInstalledPublicPlugins().firstOrNull { it.isEnabled }?.let { first ->
+                                    PluginRegistry.Default.setActivePlugin(first.name)
+                                    prefsRepo.setActiveProvider(first.name)
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("EuthopiarApp", "Auto-adding official repository failed: ${e.message}")
+            }
+
             // Non-blocking plugin auto-update check after startup settles
             launch {
                 delay(6_000L)

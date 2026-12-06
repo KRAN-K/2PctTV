@@ -28,7 +28,7 @@ import com.euthopiar.ui.theme.Background
 import com.euthopiar.ui.theme.Dimens
 import com.euthopiar.ui.theme.EuthopiarColors
 import com.euthopiar.ui.theme.EuthopiarMotionTokens
-import com.euthopiar.ui.theme.ShapeFull
+import com.euthopiar.ui.theme.ShapeS
 import com.euthopiar.ui.theme.TextPrimary
 import com.euthopiar.ui.theme.pressable
 
@@ -60,7 +60,7 @@ fun PrimaryButton(
         else -> Background
     }
     val borderModifier = if (isFaded) {
-        Modifier.border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeFull)
+        Modifier.border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, ShapeS)
     } else Modifier
 
     Row(
@@ -73,10 +73,10 @@ fun PrimaryButton(
             )
             .height(Dimens.buttonHeight)
             .defaultMinSize(minWidth = 120.dp)
-            .clip(ShapeFull)
+            .clip(ShapeS)
             .background(backgroundColor)
             .then(borderModifier)
-            .tvFocusable(shape = ShapeFull)
+            .tvFocusable(shape = ShapeS)
             .padding(horizontal = Dimens.spacing24),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

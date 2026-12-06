@@ -278,7 +278,7 @@ fun AppNavHost(
     val activity = remember(context) { context.findActivity() }
     val preferencesRepository = remember { com.euthopiar.data.preferences.PreferencesRepository.getInstance(context) }
     val cardScaleMode by preferencesRepository.cardScaleMode.collectAsState(initial = com.euthopiar.data.preferences.CardScaleMode.FLAGSHIP)
-    val navbarStyle by preferencesRepository.navbarStyle.collectAsState(initial = com.euthopiar.data.preferences.NavbarStyle.FLOATING)
+    val navbarStyle by preferencesRepository.navbarStyle.collectAsState(initial = com.euthopiar.data.preferences.NavbarStyle.DOCKED)
     val firstRunCompleted by preferencesRepository.firstRunCompleted.collectAsState(initial = null)
     val isAmoledMode by preferencesRepository.amoledMode.collectAsState(initial = true)
     val isUiBlurEnabled by preferencesRepository.uiBlurEnabled.collectAsState(initial = true)
@@ -536,7 +536,8 @@ fun AppNavHost(
             if (!coordinator.isActive) {
                 val isFreshInstall = lastVer.isBlank()
                 if (isFreshInstall) {
-                    coordinator.start(isFreshInstall = true)
+                    // Sources are added automatically, so never trap the user in the tour: keep Skip enabled.
+                    coordinator.start(isFreshInstall = false)
                 } else {
                     // Existing installation updated to a newer version: do not show the walkthrough
                     preferencesRepository.setWalkthroughCompletedVersion(currentAppVersion)

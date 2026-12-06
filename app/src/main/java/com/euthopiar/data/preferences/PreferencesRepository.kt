@@ -39,11 +39,12 @@ enum class NavbarStyle(
     val description: String
 ) {
     FLOATING("floating", "Floating glass pill", "Rounded floating pill above the navigation bar"),
-    @Deprecated("Docked style is removed; silently falls back to FLOATING")
     DOCKED("docked", "Edge-to-edge bar", "Full width docked at the bottom of the screen");
 
     companion object {
-        fun fromId(id: String?): NavbarStyle = FLOATING
+        // Flick-style flat docked tab bar is the app-wide default look.
+        @Suppress("UNUSED_PARAMETER")
+        fun fromId(id: String?): NavbarStyle = DOCKED
     }
 }
 

@@ -25,17 +25,17 @@ val LocalAppSurfaces = staticCompositionLocalOf<AppSurfaces> {
 // Semantic Color Tokens (Calm Dark Design System)
 // ============================================================================
 
-val Background = Color(0xFF0B0B0F)
-val SurfaceLow = Color(0xFF14141A)     // Cards, content rows, poster surfaces
-val SurfaceMid = Color(0xFF1C1C24)     // Bottom sheets, dialogs, search inputs
-val SurfaceHigh = Color(0xFF26262F)    // Selected pills, pressed surfaces
+val Background = Color(0xFF000000)
+val SurfaceLow = Color(0xFF141414)     // Cards, content rows, poster surfaces
+val SurfaceMid = Color(0xFF1C1C1C)     // Bottom sheets, dialogs, search inputs
+val SurfaceHigh = Color(0xFF2A2A2A)    // Selected pills, pressed surfaces
 val OverlayScrim = Color(0x99000000)   // 60% black scrim
-val Outline = Color(0x1AFFFFFF)        // 10% white hairline border
+val Outline = Color(0xFF2E2E2E)        // Flick-style solid border
 val BorderSubtle = Outline
 
 
 val TextPrimary = Color(0xFFFFFFFF)
-val TextSecondary = Color(0xFFB3B3BD)  // WCAG AA on Background (>= 4.5:1)
+val TextSecondary = Color(0xFFB3B3B3)  // WCAG AA on Background (>= 4.5:1)
 val TextTertiary = Color(0xFF8A8A96)   // Captions, subtle metadata (>= 3:1)
 val TextWhite96 = Color.White.copy(alpha = 0.96f)
 val TextWhite72 = Color.White.copy(alpha = 0.72f)

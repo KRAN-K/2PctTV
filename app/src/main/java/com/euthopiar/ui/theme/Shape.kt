@@ -11,13 +11,13 @@ import androidx.compose.ui.unit.dp
 // ============================================================================
 object EuthopiarRadii {
     val xs: Dp = 4.dp
-    val s: Dp = 8.dp
-    val m: Dp = 12.dp
-    val card: Dp = 16.dp
-    val l: Dp = 20.dp
-    val pill: Dp = 24.dp
-    val dialog: Dp = 28.dp
-    val sheet: Dp = 28.dp
+    val s: Dp = 6.dp
+    val m: Dp = 6.dp
+    val card: Dp = 8.dp
+    val l: Dp = 8.dp
+    val pill: Dp = 8.dp
+    val dialog: Dp = 12.dp
+    val sheet: Dp = 12.dp
 
     /**
      * Enforces optical nested radius math: R_inner = max(4.dp, R_outer - inset).
