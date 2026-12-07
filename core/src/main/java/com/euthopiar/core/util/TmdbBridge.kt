@@ -58,6 +58,7 @@ object TmdbBridge {
     private val cachedHomeCatalog = ConcurrentHashMap<String, Pair<Long, List<CatalogRow>>>()
     @Volatile
     private var cachedAnimeCatalog: Pair<Long, List<CatalogRow>>? = null
+    private var cachedSportsCatalog: Pair<Long, List<CatalogRow>>? = null
     private val nowPlayingMovieIds = ConcurrentHashMap.newKeySet<String>()
 
     fun resolveReleaseStatus(
@@ -293,6 +294,7 @@ object TmdbBridge {
     fun clearHomeCatalogCache() {
         cachedHomeCatalog.clear()
         cachedAnimeCatalog = null
+        cachedSportsCatalog = null
     }
 
     internal fun clearCachesForTesting() {
@@ -301,6 +303,7 @@ object TmdbBridge {
         seasonCache.clear()
         cachedHomeCatalog.clear()
         cachedAnimeCatalog = null
+        cachedSportsCatalog = null
         imdbIdCache.clear()
         rawDetailsJsonCache.clear()
         rawExternalIdsJsonCache.clear()
@@ -2368,6 +2371,86 @@ object TmdbBridge {
         }
         if (result.isNotEmpty()) {
             cachedAnimeCatalog = Pair(now, result)
+        }
+        result
+    }
+
+    internal fun buildSportsCatalogFeeds(apiKey: String = DEFAULT_API_KEY): List<Pair<FeedDef, MediaType>> = listOf(
+        FeedDef(
+            title = "Sports Movies",
+            url = appendApiKey("$BASE_URL/discover/movie?with_keywords=6075&sort_by=popularity.desc", apiKey),
+            eyebrow = "SPORTS",
+            subtitle = "Underdogs, rivalries & big games"
+        ) to MediaType.MOVIE,
+        FeedDef(
+            title = "Sports Series",
+            url = appendApiKey("$BASE_URL/discover/tv?with_keywords=6075&sort_by=popularity.desc", apiKey),
+            eyebrow = "SPORTS",
+            subtitle = "Dramas and competitions"
+        ) to MediaType.TV_SERIES,
+        FeedDef(
+            title = "Sports Documentaries",
+            url = appendApiKey("$BASE_URL/discover/movie?with_genres=99&with_keywords=6075&sort_by=popularity.desc", apiKey),
+            eyebrow = "DOCS",
+            subtitle = "Real stories from the field"
+        ) to MediaType.MOVIE,
+        FeedDef(
+            title = "Football",
+            url = appendApiKey("$BASE_URL/search/movie?query=football&include_adult=false", apiKey),
+            eyebrow = "FOOTBALL"
+        ) to MediaType.MOVIE,
+        FeedDef(
+            title = "Basketball",
+            url = appendApiKey("$BASE_URL/search/movie?query=basketball&include_adult=false", apiKey),
+            eyebrow = "BASKETBALL"
+        ) to MediaType.MOVIE,
+        FeedDef(
+            title = "Boxing & MMA",
+            url = appendApiKey("$BASE_URL/search/movie?query=boxing&include_adult=false", apiKey),
+            eyebrow = "FIGHTING"
+        ) to MediaType.MOVIE,
+        FeedDef(
+            title = "Soccer",
+            url = appendApiKey("$BASE_URL/search/movie?query=soccer&include_adult=false", apiKey),
+            eyebrow = "SOCCER"
+        ) to MediaType.MOVIE
+    )
+
+    suspend fun fetchSportsCatalog(
+        client: OkHttpClient,
+        apiKey: String = DEFAULT_API_KEY
+    ): List<CatalogRow> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        cachedSportsCatalog?.let { (cachedTime, list) ->
+            if (now - cachedTime < 15 * 60 * 1000L && list.isNotEmpty()) {
+                return@withContext list
+            }
+        }
+        val result = try {
+            coroutineScope {
+                buildSportsCatalogFeeds(apiKey).map { (feed, itemType) ->
+                    async {
+                        kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                            fetchCatalogRow(
+                                client = client,
+                                title = feed.title,
+                                url = feed.url,
+                                providerName = "tmdb",
+                                resolveLogos = feed.resolveLogos,
+                                apiKey = apiKey,
+                                eyebrow = feed.eyebrow,
+                                subtitle = feed.subtitle,
+                                forceItemType = itemType
+                            )
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (result.isNotEmpty()) {
+            cachedSportsCatalog = Pair(now, result)
         }
         result
     }

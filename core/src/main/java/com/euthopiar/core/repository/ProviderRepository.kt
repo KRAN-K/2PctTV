@@ -93,6 +93,15 @@ open class ProviderRepository(
         }
     }
 
+    /** Sports rows from TMDB (sports movies, series, documentaries and per-sport picks). */
+    open suspend fun getSportsCatalog(): List<CatalogRow> = withContext(Dispatchers.IO) {
+        try {
+            TmdbBridge.fetchSportsCatalog(DohDns.metadataClient)
+        } catch (_: Exception) {
+            emptyList<CatalogRow>()
+        }
+    }
+
     /**
      * Fetches dedicated Anime catalog rows from TMDB Discover plus any enabled Stremio anime catalogs.
      */

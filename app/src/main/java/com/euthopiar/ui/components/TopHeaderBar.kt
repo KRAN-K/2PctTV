@@ -330,7 +330,7 @@ fun TopHeaderBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "EUTHOPIAR",
+                text = "2%",
                 style = AppTypography.titleMedium.copy(
                     fontFamily = AppFontFamily,
                     fontWeight = FontWeight.Medium,

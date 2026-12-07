@@ -125,7 +125,7 @@ fun AppIgnitionSequence(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "EUTHOPIAR",
+                text = "2%",
                 style = wordmarkStyle
             )
         }
@@ -258,7 +258,7 @@ fun AppIgnitionSequence(
                 }
         )
 
-        // Shared Docking Wordmark ("EUTHOPIAR")
+        // Shared Docking Wordmark ("2%")
         // 100% Hardware-accelerated inside graphicsLayer (Zero Recomposition during 60/120fps motion)
         Box(
             modifier = Modifier
@@ -311,7 +311,7 @@ fun AppIgnitionSequence(
                 }
         ) {
             Text(
-                text = "EUTHOPIAR",
+                text = "2%",
                 style = wordmarkStyle
             )
         }

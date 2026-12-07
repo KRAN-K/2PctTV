@@ -316,11 +316,15 @@ fun AppNavHost(
         val unlockedProfileIds by profileManager.unlockedProfileIds.collectAsState()
         val isCurrentProfileUnlocked = !activeProfile.isPinLocked || unlockedProfileIds.contains(activeProfile.id)
         var showColdStartSwitcher by remember { mutableStateOf(false) }
+        var profileChosen by remember { mutableStateOf(com.euthopiar.ui.profile.ProfileGate.chosen) }
 
-        LaunchedEffect(firstRunCompleted, isCurrentProfileUnlocked) {
+        LaunchedEffect(firstRunCompleted, isCurrentProfileUnlocked, profileChosen) {
             when {
                 firstRunCompleted == false -> com.euthopiar.ui.splash.AppLaunchCoordinator.notifyDestinationMode(
                     com.euthopiar.ui.splash.LaunchDestinationMode.ONBOARDING
+                )
+                firstRunCompleted == true && !profileChosen -> com.euthopiar.ui.splash.AppLaunchCoordinator.notifyDestinationMode(
+                    com.euthopiar.ui.splash.LaunchDestinationMode.PIN_LOCK
                 )
                 firstRunCompleted == true && !isCurrentProfileUnlocked -> com.euthopiar.ui.splash.AppLaunchCoordinator.notifyDestinationMode(
                     com.euthopiar.ui.splash.LaunchDestinationMode.PIN_LOCK
@@ -377,6 +381,18 @@ fun AppNavHost(
                         }
                     )
                 }
+            }
+            return@CompositionLocalProvider
+        }
+
+        if (firstRunCompleted == true && !profileChosen) {
+            CompositionLocalProvider(LocalActiveHazeState provides null) {
+                com.euthopiar.ui.profile.WhoIsWatchingScreen(
+                    onChosen = {
+                        com.euthopiar.ui.profile.ProfileGate.chosen = true
+                        profileChosen = true
+                    }
+                )
             }
             return@CompositionLocalProvider
         }

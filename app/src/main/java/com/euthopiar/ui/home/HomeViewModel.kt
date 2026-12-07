@@ -41,6 +41,7 @@ enum class HomeFilterTab(val label: String) {
     MOVIES("Movies"),
     TV_SHOWS("TV Shows"),
     ANIME("Anime"),
+    SPORTS("Sports"),
     TRENDING("Trending")
 }
 
@@ -223,6 +224,8 @@ class HomeViewModel(
     private var rawHeroItems: List<MediaItem> = emptyList()
     private var computedTabs: List<HomeFilterTab> = listOf(HomeFilterTab.ALL)
     private var animeCatalogRows: List<CatalogRow> = emptyList()
+    private var sportsCatalogRows: List<CatalogRow> = emptyList()
+    private var sportsLoadJob: kotlinx.coroutines.Job? = null
     private var animeLoadJob: kotlinx.coroutines.Job? = null
     private val _isAnimeLoading = MutableStateFlow(false)
     val isAnimeLoading: StateFlow<Boolean> = _isAnimeLoading.asStateFlow()
@@ -272,6 +275,25 @@ class HomeViewModel(
         updateSuccessState()
         if (tab == HomeFilterTab.ANIME && animeCatalogRows.isEmpty()) {
             loadAnimeCatalogIfNeeded()
+        }
+        if (tab == HomeFilterTab.SPORTS && sportsCatalogRows.isEmpty()) {
+            loadSportsCatalogIfNeeded()
+        }
+    }
+
+    private fun loadSportsCatalogIfNeeded() {
+        if (sportsLoadJob?.isActive == true) return
+        sportsLoadJob = viewModelScope.launch {
+            try {
+                val fetched = repository.getSportsCatalog()
+                if (fetched.isNotEmpty()) {
+                    sportsCatalogRows = deduplicateCatalogRows(fetched)
+                    updateSuccessState()
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("HomeViewModel", "Failed to load sports catalog: ${e.message}")
+            }
         }
     }
 
@@ -332,6 +354,7 @@ class HomeViewModel(
                 }
                 if (filtered.isNotEmpty()) filtered else rows
             }
+            HomeFilterTab.SPORTS -> sportsCatalogRows
             HomeFilterTab.ANIME -> {
                 val existingAnimeRows = rows.mapNotNull { row ->
                     val matching = row.items.filter { classifyItem(it, row.title) == HomeFilterTab.ANIME }
@@ -416,6 +439,7 @@ class HomeViewModel(
             _isRefreshing.value = true
             try {
                 animeCatalogRows = emptyList()
+                sportsCatalogRows = emptyList()
                 com.euthopiar.core.util.TmdbBridge.clearHomeCatalogCache()
                 AppSessionManager.increment()
                 fetchCatalog(isPullToRefresh = true)
@@ -685,6 +709,7 @@ internal fun computeHomeTabs(rows: List<CatalogRow>): List<HomeFilterTab> {
     if (hasMovies) tabs.add(HomeFilterTab.MOVIES)
     if (hasTv) tabs.add(HomeFilterTab.TV_SHOWS)
     tabs.add(HomeFilterTab.ANIME)
+    tabs.add(HomeFilterTab.SPORTS)
     if (hasTrending) tabs.add(HomeFilterTab.TRENDING)
     return tabs
 }
