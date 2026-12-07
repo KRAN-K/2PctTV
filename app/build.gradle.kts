@@ -151,3 +151,4 @@ dependencies {
 tasks.matching { it.name.contains("AarMetadata") }.configureEach {
     enabled = false
 }
+// Releases are built by GitHub Actions when versionName changes on main.
