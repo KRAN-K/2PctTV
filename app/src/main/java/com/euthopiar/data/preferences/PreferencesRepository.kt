@@ -105,6 +105,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val CUSTOM_DOWNLOAD_DIR = stringPreferencesKey("custom_download_dir")
         val FIRST_DOWNLOAD_ALERT_DISMISSED = booleanPreferencesKey("first_download_alert_dismissed")
         val REPOSITORY_URLS = stringSetPreferencesKey("repository_urls")
+        val SPORTS_REPOSITORY_URLS = stringSetPreferencesKey("sports_repository_urls")
         val ACTIVE_PROVIDER = stringPreferencesKey("active_provider")
         val DISABLED_PLUGINS = stringSetPreferencesKey("disabled_plugins")
         val EXTRA_CONTENT_ENABLED = booleanPreferencesKey("extra_content_enabled")
@@ -392,6 +393,29 @@ class PreferencesRepository private constructor(private val context: Context) {
         .map { preferences ->
             preferences[PreferencesKeys.FIRST_DOWNLOAD_ALERT_DISMISSED] ?: false
         }
+
+    /** Sports repositories are stored separately from movie/TV addon repositories. */
+    val sportsRepositoryUrls: Flow<Set<String>> = context.preferencesDataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            preferences[PreferencesKeys.SPORTS_REPOSITORY_URLS] ?: emptySet()
+        }
+
+    suspend fun addSportsRepositoryUrl(url: String) {
+        context.preferencesDataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.SPORTS_REPOSITORY_URLS] ?: emptySet()
+            preferences[PreferencesKeys.SPORTS_REPOSITORY_URLS] = current + url
+        }
+    }
+
+    suspend fun removeSportsRepositoryUrl(url: String) {
+        context.preferencesDataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.SPORTS_REPOSITORY_URLS] ?: emptySet()
+            preferences[PreferencesKeys.SPORTS_REPOSITORY_URLS] = current - url
+        }
+    }
 
     val repositoryUrls: Flow<Set<String>> = context.preferencesDataStore.data
         .catch { exception ->
