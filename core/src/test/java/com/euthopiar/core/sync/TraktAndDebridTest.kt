@@ -44,7 +44,9 @@ class TraktAndDebridTest {
 
     @Test
     fun testTraktAuthorizationUrlPkce() {
-        val client = TraktClient.getInstance()
+        // Use an explicit public-client ID so this unit test is deterministic in CI,
+        // where optional developer secrets are intentionally not configured.
+        val client = TraktClient(clientId = "test-public-client-id", clientSecret = "")
         val authUrl = client.getAuthorizationUrl()
         assertTrue(authUrl.startsWith("https://trakt.tv/oauth/authorize"))
         assertTrue(authUrl.contains("response_type=code"))
@@ -53,7 +55,7 @@ class TraktAndDebridTest {
         assertTrue(authUrl.contains("redirect_uri=https%3A%2F%2Fthearcreactorguy.github.io%2FEuthopiar%2Fauth%2Ftrakt%2F"))
         assertNotNull(client.pendingCodeVerifier)
         assertTrue(client.pendingCodeVerifier!!.length >= 32)
-        assertTrue(TraktClient.DEFAULT_CLIENT_ID.isNotBlank())
+        assertTrue(authUrl.contains("client_id=test-public-client-id"))
         assertTrue(TraktClient.DEFAULT_CLIENT_SECRET.isBlank())
     }
 
