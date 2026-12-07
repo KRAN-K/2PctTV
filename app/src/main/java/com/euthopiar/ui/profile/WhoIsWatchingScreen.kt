@@ -17,6 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.euthopiar.data.update.AppUpdateManager
+import com.euthopiar.data.update.ReleaseInfo
+import com.euthopiar.ui.components.UpdateInfoDialog
+import com.euthopiar.ui.settings.components.ProfileUpdateCard
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +50,10 @@ object ProfileGate {
 @Composable
 fun WhoIsWatchingScreen(onChosen: () -> Unit) {
     val profiles by ProfileRepository.profiles.collectAsState()
+    val context = LocalContext.current
+    val updateManager = remember(context) { AppUpdateManager.getInstance(context) }
+    val downloadState by updateManager.downloadState.collectAsState()
+    var updateDialogRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
 
     Column(
         modifier = Modifier
@@ -62,7 +74,7 @@ fun WhoIsWatchingScreen(onChosen: () -> Unit) {
         Spacer(Modifier.height(40.dp))
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
@@ -98,5 +110,24 @@ fun WhoIsWatchingScreen(onChosen: () -> Unit) {
                 }
             }
         }
+        ProfileUpdateCard(
+            onOpenRelease = { updateDialogRelease = it },
+            modifier = Modifier.padding(vertical = 16.dp)
+        )
+    }
+
+    updateDialogRelease?.let { release ->
+        UpdateInfoDialog(
+            release = release,
+            currentVersion = updateManager.getCurrentVersionName(),
+            downloadState = downloadState,
+            onDismiss = { updateDialogRelease = null },
+            onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
+            onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
+            onSkipVersion = { ver ->
+                updateManager.skipVersion(ver)
+                updateDialogRelease = null
+            }
+        )
     }
 }
