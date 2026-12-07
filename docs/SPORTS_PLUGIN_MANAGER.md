@@ -1,0 +1,58 @@
+# 2%TV Sports Plugin Manager — foundation
+
+## Scope
+
+Sports is a separate product domain. Its provider registry, manifest schema, provider settings, event models, diagnostics and future update lifecycle must not reuse movie/TV scraper manifests or execute movie/TV JavaScript plugins.
+
+This first foundation adds typed sports-only models and a safe manifest parser under `core.sports`. It deliberately does not add a UI route or claim a live sports backend is deployed.
+
+## Provider contract
+
+A repository is a JSON document served over HTTPS:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "home-sports",
+  "name": "Home Sports",
+  "description": "Household sports providers",
+  "plugins": [{
+    "id": "fixture-api",
+    "name": "Fixture API",
+    "version": "1.0.0",
+    "description": "Scores, schedules and standings",
+    "apiBaseUrl": "http://192.168.4.112:7000",
+    "sports": ["soccer", "basketball"],
+    "leagues": ["MLS", "NBA"],
+    "capabilities": ["LIVE_SCORES", "SCHEDULES", "STANDINGS"]
+  }]
+}
+```
+
+Allowed capabilities: `LIVE_SCORES`, `SCHEDULES`, `LEAGUES`, `TEAMS`, `ROSTERS`, `STANDINGS`, `PLAYER_STATS`, `TEAM_STATS`, `REPLAYS`, `NEWS`, `AUTHORIZED_STREAMS`, and `NOTIFICATIONS`.
+
+Repository manifest URLs must use HTTPS. Provider API endpoints may use HTTPS, or HTTP only for localhost/private LAN/Tailscale IPv4 hosts so a self-hosted Raspberry Pi service can be used at home. Production service calls still need authentication, timeouts, response-size limits, and server-side outbound destination validation.
+
+## Runtime boundaries
+
+- Android consumes structured JSON APIs; it does not run arbitrary repository JavaScript.
+- Sports providers are isolated from movie/TV scraper storage and plugin settings.
+- Provider priority, enabled state, installed version and health/error state are represented by `SportsProviderState`.
+- Built-in score/schedule providers should remain available if an optional plugin service is offline.
+- Stream entries must be marked as authorized by the provider. Do not implement protected-stream decryption, DRM circumvention, access-control bypass, or proxying of sources without distribution rights.
+
+## Upstream sports aggregator evaluation
+
+The separately maintained `rajhodedara/live-sport-plugin` project identifies itself as a Node.js 22+ Stremio/Nuvio addon and recommends self-hosting on a PC or Raspberry Pi. Its README explicitly warns against free/shared PaaS hosting including Railway. Its package metadata declares MIT, while its README also states the same license. This 2%TV foundation does not copy upstream code; it defines a native Android-facing API boundary so the upstream project can be evaluated/adapted independently.
+
+The upstream service must remain separate from the existing Railway movie/TV catalog backend. Before enabling any source, verify the provider's rights and terms. Publicly indexed fixtures/replay metadata do not establish that every linked stream is authorized.
+
+## Planned follow-on work
+
+1. Implement a sports provider registry/repository store independent from movie/TV plugins.
+2. Add a sports service client and normalized endpoints for live, upcoming, results, replays, standings, teams and diagnostics.
+3. Add a Sports Sources manager UI with add/test/enable/disable/update/remove and provider priority controls.
+4. Add Sports Home, Live Now, Upcoming, Replays, My Teams and diagnostics screens.
+5. Add favorites and opt-in game/score notifications.
+6. Add a separate Raspberry Pi Docker deployment and authenticated LAN/Tailscale access. Do not deploy the scraper/media-proxy service to Railway.
+7. Verify Android phone and Android TV layouts, CI tests and release APK before calling the feature complete.
