@@ -46,7 +46,7 @@ jobs:
         if: env.SKIP != 'true'
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon
+          EUTHOPIAR_KEYSTORE="$HOME/.android/debug.keystore" ./gradlew :app:assembleRelease --no-daemon
 
       - name: Verify signature
         if: env.SKIP != 'true'

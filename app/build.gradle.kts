@@ -20,6 +20,15 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    System.getenv("EUTHOPIAR_KEYSTORE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -152,4 +161,3 @@ tasks.matching { it.name.contains("AarMetadata") }.configureEach {
     enabled = false
 }
 // Releases are built by GitHub Actions when versionName changes on main.
-// ci retry
