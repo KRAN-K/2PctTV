@@ -32,7 +32,7 @@ class TheSportsDbClient(
             append("d=").append(encode(date))
             if (!sport.isNullOrBlank()) append("&s=").append(encode(sport))
         }
-        val url = URL("$BASE_URL/eventsday.php?$query")
+        val url = URL("$BASE_URL/$apiKey/eventsday.php?$query")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
@@ -81,7 +81,7 @@ class TheSportsDbClient(
     companion object {
         const val PROVIDER_NAME = "TheSportsDB"
         private const val FREE_API_KEY = "123"
-        private const val BASE_URL = "https://www.thesportsdb.com/api/v1/json/$FREE_API_KEY"
+        private const val BASE_URL = "https://www.thesportsdb.com/api/v1/json"
         private const val MAX_RESPONSE_BYTES = 1_500_000
     }
 }
