@@ -34,6 +34,7 @@ object EuthopiarIcons {
     val Search: NavIconSet by lazy { NavIconSet(searchOutlined, searchFilled) }
     val Library: NavIconSet by lazy { NavIconSet(libraryOutlined, libraryFilled) }
     val Profile: NavIconSet by lazy { NavIconSet(profileOutlined, profileFilled) }
+    val Sports: NavIconSet by lazy { NavIconSet(sportsOutlined, sportsFilled) }
 
     // ---------------------------------------------------------------- Home
 
@@ -138,6 +139,29 @@ object EuthopiarIcons {
             ) {
                 cardPath()
                 playPath()
+            }
+        }
+    }
+
+    // -------------------------------------------------------------- Sports
+    private val sportsOutlined by lazy {
+        icon("SportsOutlined") {
+            stroked {
+                circle(12f, 12f, 8.5f)
+                moveTo(3.5f, 9f); quadraticTo(8f, 10f, 12f, 6f); quadraticTo(16f, 10f, 20.5f, 9f)
+                moveTo(7f, 4.8f); quadraticTo(10f, 9f, 8f, 13f); quadraticTo(6f, 17f, 9f, 20f)
+                moveTo(17f, 4.8f); quadraticTo(14f, 9f, 16f, 13f); quadraticTo(18f, 17f, 15f, 20f)
+            }
+        }
+    }
+    private val sportsFilled by lazy {
+        icon("SportsFilled") {
+            path(fill = SolidColor(Color.Black), fillAlpha = 0.18f) { circle(12f, 12f, 8.5f) }
+            stroked(width = 2.4f) {
+                circle(12f, 12f, 8.5f)
+                moveTo(3.5f, 9f); quadraticTo(8f, 10f, 12f, 6f); quadraticTo(16f, 10f, 20.5f, 9f)
+                moveTo(7f, 4.8f); quadraticTo(10f, 9f, 8f, 13f); quadraticTo(6f, 17f, 9f, 20f)
+                moveTo(17f, 4.8f); quadraticTo(14f, 9f, 16f, 13f); quadraticTo(18f, 17f, 15f, 20f)
             }
         }
     }
