@@ -380,7 +380,8 @@ private const val LIQUID_REFRACTION_AGSL = """
         // Crisp subtle bezel edge contrast right inside the specular perimeter rim
         float tirDist = (activeBevel - 0.92) / 0.075;
         float tirBand = exp(-tirDist * tirDist);
-        return half4(sampleColor.rgb * (1.0 - 0.10 * tirBand), sampleColor.a);
+        half tirScale = half(1.0 - 0.10 * tirBand);
+        return half4(sampleColor.rgb * tirScale, sampleColor.a);
     }
 """
 
@@ -414,7 +415,8 @@ private const val SINGLE_DIRECTION_HIGHLIGHT_AGSL = """
         float counter = pow(max(0.0, dot(grad, -lightDir)), max(counterFalloff, 0.5)) * counterScale;
         float rimWeight = max(ambientRim, max(primary, counter));
         float intensity = rimWeight * alphaScale;
-        return half4(color.rgb * intensity, intensity);
+        half hIntensity = half(intensity);
+        return half4(color.rgb * hIntensity, hIntensity);
     }
 """
 
@@ -607,8 +609,9 @@ private class PaddedLiquidBackdropNode(
     private var selfCoords: LayoutCoordinates? = null
     private var backdropLayer: GraphicsLayer? = null
 
-    private val refractionShader = RuntimeShader(LIQUID_REFRACTION_AGSL)
-    private val highlightShader = RuntimeShader(SINGLE_DIRECTION_HIGHLIGHT_AGSL)
+    // Shader compilation can throw on some GPUs / OS builds; fall back to a plain draw instead of crashing.
+    private val refractionShader: RuntimeShader? = runCatching { RuntimeShader(LIQUID_REFRACTION_AGSL) }.getOrNull()
+    private val highlightShader: RuntimeShader? = runCatching { RuntimeShader(SINGLE_DIRECTION_HIGHLIGHT_AGSL) }.getOrNull()
     private val highlightPaint = Paint().apply {
         style = PaintingStyle.Stroke
         color = Color.White
@@ -737,12 +740,14 @@ private class PaddedLiquidBackdropNode(
         val w = size.width
         val h = size.height
         val layer = backdropLayer
-        if (w < 2f || h < 2f || layer == null || activeBackdropRecordingDepth > 0) {
+        val refShader = refractionShader
+        val hlShader = highlightShader
+        if (w < 2f || h < 2f || layer == null || activeBackdropRecordingDepth > 0 || refShader == null || hlShader == null) {
             drawContent()
             return
         }
 
-        val pad = ceil(paddingPx).toInt().coerceAtLeast(1)
+        val pad = ceil(paddingPx).toInt().coerceIn(1, 256)
         val padF = pad.toFloat()
 
         val nextHeaderFlag = if (isHeaderBar) 1f else 0f
@@ -781,8 +786,8 @@ private class PaddedLiquidBackdropNode(
             cachedLensY = lensCenter.y
             cachedIsHeader = nextHeaderFlag
 
-            layer.renderEffect = buildLiquidBackdropRenderEffect(
-                refractionShader = refractionShader,
+            layer.renderEffect = runCatching { buildLiquidBackdropRenderEffect(
+                refractionShader = refShader,
                 widthPx = w,
                 heightPx = h,
                 paddingPx = padF,
@@ -795,7 +800,7 @@ private class PaddedLiquidBackdropNode(
                 chromaticAberration = chromaticAberration,
                 lensCenter = lensCenter,
                 isHeaderBar = isHeaderBar
-            ).asComposeRenderEffect()
+            ).asComposeRenderEffect() }.getOrNull()
         }
 
         val paddedSize = IntSize(
@@ -876,8 +881,8 @@ private class PaddedLiquidBackdropNode(
             }
 
             // 3. Perimeter specular catchlights (360° dual-caustic for pills/navbar; bottom-only grey for top header)
-            highlightShader.setFloatUniform("size", w, h)
-            highlightShader.setFloatUniform(
+            hlShader.setFloatUniform("size", w, h)
+            hlShader.setFloatUniform(
                 "cornerRadii",
                 cornerRadii[0],
                 cornerRadii[1],
@@ -885,38 +890,38 @@ private class PaddedLiquidBackdropNode(
                 cornerRadii[3]
             )
             if (isHeaderBar) {
-                highlightShader.setColorUniform("color", headerRimColor.toArgb())
-                highlightShader.setFloatUniform("lightDir", 0.0f, 1.0f)
-                highlightShader.setFloatUniform("falloff", EuthopiarHeaderLiquidTokens.BottomRimFalloff)
-                highlightShader.setFloatUniform("counterScale", 0.0f)
-                highlightShader.setFloatUniform("counterFalloff", 2.0f)
-                highlightShader.setFloatUniform("ambientRim", 0.0f)
-                highlightShader.setFloatUniform("alphaScale", highlightAlpha * 0.18f)
+                hlShader.setColorUniform("color", headerRimColor.toArgb())
+                hlShader.setFloatUniform("lightDir", 0.0f, 1.0f)
+                hlShader.setFloatUniform("falloff", EuthopiarHeaderLiquidTokens.BottomRimFalloff)
+                hlShader.setFloatUniform("counterScale", 0.0f)
+                hlShader.setFloatUniform("counterFalloff", 2.0f)
+                hlShader.setFloatUniform("ambientRim", 0.0f)
+                hlShader.setFloatUniform("alphaScale", highlightAlpha * 0.18f)
                 drawIntoCanvas { canvas ->
                     canvas.drawOutline(outline, innerBevelPaint)
                 }
-                highlightShader.setFloatUniform("alphaScale", highlightAlpha)
+                hlShader.setFloatUniform("alphaScale", highlightAlpha)
                 drawIntoCanvas { canvas ->
                     canvas.drawOutline(outline, highlightPaint)
                 }
             } else {
-                highlightShader.setColorUniform("color", Color.White.toArgb())
-                highlightShader.setFloatUniform(
+                hlShader.setColorUniform("color", Color.White.toArgb())
+                hlShader.setFloatUniform(
                     "lightDir",
                     EuthopiarLiquidGlassTokens.KeyLightDirX,
                     EuthopiarLiquidGlassTokens.KeyLightDirY
                 )
-                highlightShader.setFloatUniform("falloff", EuthopiarLiquidGlassTokens.KeyLightFalloff)
-                highlightShader.setFloatUniform("counterScale", EuthopiarLiquidGlassTokens.CounterLightScale)
-                highlightShader.setFloatUniform("counterFalloff", EuthopiarLiquidGlassTokens.CounterLightFalloff)
-                highlightShader.setFloatUniform("ambientRim", EuthopiarLiquidGlassTokens.AmbientPerimeterRim)
+                hlShader.setFloatUniform("falloff", EuthopiarLiquidGlassTokens.KeyLightFalloff)
+                hlShader.setFloatUniform("counterScale", EuthopiarLiquidGlassTokens.CounterLightScale)
+                hlShader.setFloatUniform("counterFalloff", EuthopiarLiquidGlassTokens.CounterLightFalloff)
+                hlShader.setFloatUniform("ambientRim", EuthopiarLiquidGlassTokens.AmbientPerimeterRim)
 
                 // Soft interior curved bevel thickness glow + crisp 360° outer crystal rim
-                highlightShader.setFloatUniform("alphaScale", highlightAlpha * 0.14f)
+                hlShader.setFloatUniform("alphaScale", highlightAlpha * 0.14f)
                 drawIntoCanvas { canvas ->
                     canvas.drawOutline(outline, innerBevelPaint)
                 }
-                highlightShader.setFloatUniform("alphaScale", highlightAlpha)
+                hlShader.setFloatUniform("alphaScale", highlightAlpha)
                 drawIntoCanvas { canvas ->
                     canvas.drawOutline(outline, highlightPaint)
                 }

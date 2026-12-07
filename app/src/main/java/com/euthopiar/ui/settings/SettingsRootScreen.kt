@@ -357,8 +357,11 @@ fun SettingsRootScreen(
                     }
                 }
 
-                // 3b. Google Cloud Sync Card
-                item(key = "google_cloud_sync_card") {
+                // 3b. Google Cloud Sync Card (hidden until GOOGLE_WEB_CLIENT_ID, SUPABASE_URL and SUPABASE_ANON_KEY are set in local.properties)
+                if (com.euthopiar.core.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank() &&
+                    com.euthopiar.core.BuildConfig.SUPABASE_URL.isNotBlank() &&
+                    com.euthopiar.core.BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
+                ) item(key = "google_cloud_sync_card") {
                     Box(
                         modifier = Modifier
                             .padding(horizontal = Dimens.spacing20)
