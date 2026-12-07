@@ -60,11 +60,11 @@ import com.euthopiar.ui.theme.rememberWindowDimensions
 import com.euthopiar.ui.theme.tabularNumbers
 
 /**
- * Redesigned "About Euthopiar" Settings Screen.
+ * Redesigned "About 2%TV" Settings Screen.
  *
  * Strict High-Fidelity Design Specifications:
  * - Editorial Top Bar with 40x40dp glass back button & crossfading collapsed title.
- * - Bold 32sp Medium headline ("About Euthopiar").
+ * - Bold 32sp Medium headline ("About 2%TV").
  * - Hero Brand Block: 52x52dp glass emblem with 24dp pure white outline heart,
  *   EUTHOPIAR brand typography, and dynamic version glass chip.
  * - Open hairline-divided sections (COMMUNITY & SOURCE, ENGINE & BUILD STACK) with zero boxed cards.
@@ -98,7 +98,7 @@ fun AboutSettingsPage(
     }
 
     SettingsScaffold(
-        title = "About Euthopiar",
+        title = "About 2%TV",
         onBack = onBack,
         modifier = modifier,
         overlay = { hazeState ->
@@ -157,7 +157,7 @@ fun AboutSettingsPage(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = "Euthopiar",
+                        text = "2%TV",
                         style = AppTypography.titleLarge.copy(
                             fontWeight = FontWeight.Medium,
                             color = EuthopiarColors.TextWhite96
@@ -197,7 +197,7 @@ fun AboutSettingsPage(
         OpenSettingsSectionHeader(title = "Community & Source")
 
         OpenSettingsRow(
-            title = "Support Euthopiar",
+            title = "Support 2%TV",
             subtitle = "Buy me a coffee and help keep the application free",
             onClick = { showSupportSheet = true },
             trailingContent = {

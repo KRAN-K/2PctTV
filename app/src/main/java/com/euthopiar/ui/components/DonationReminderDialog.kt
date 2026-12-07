@@ -223,7 +223,7 @@ fun DonationReminderDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Enjoying Euthopiar?",
+                        text = "Enjoying 2%TV?",
                         style = AppGlassTypography.sheetTitle,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
@@ -233,7 +233,7 @@ fun DonationReminderDialog(
                     Spacer(modifier = Modifier.height(Dimens.spacing4))
 
                     Text(
-                        text = "Your support keeps Euthopiar free & open source.",
+                        text = "Your support keeps 2%TV free & open source.",
                         style = AppGlassTypography.sheetSubtitle,
                         textAlign = TextAlign.Center,
                         maxLines = 2,

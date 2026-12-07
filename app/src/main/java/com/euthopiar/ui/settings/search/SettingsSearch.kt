@@ -298,7 +298,7 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
     ),
     SettingsSearchEntry(
         id = "about_euthopiar",
-        title = "About Euthopiar",
+        title = "About 2%TV",
         description = "App version, open-source licenses, GitHub repository and acknowledgments",
         category = SettingsCategory.About,
         page = SettingsPage.About,
@@ -325,7 +325,7 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
     ),
     SettingsSearchEntry(
         id = "support_euthopiar",
-        title = "Support Euthopiar",
+        title = "Support 2%TV",
         description = "Buy me a coffee and help keep the application free",
         category = SettingsCategory.About,
         page = SettingsPage.About,

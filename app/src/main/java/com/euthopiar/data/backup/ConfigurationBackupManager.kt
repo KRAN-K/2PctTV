@@ -353,7 +353,7 @@ class ConfigurationBackupManager(private val context: Context) {
             if (root.optString("app") != "Euthopiar") {
                 return@withContext BackupInspectionResult(
                     isValid = false,
-                    errorMessage = "Selected file is not a valid Euthopiar configuration backup"
+                    errorMessage = "Selected file is not a valid 2%TV configuration backup"
                 )
             }
 

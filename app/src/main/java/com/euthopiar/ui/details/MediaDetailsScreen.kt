@@ -657,7 +657,7 @@ fun MediaDetailsScreen(
                                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                                 setType("text/plain")
                                                 putExtra(Intent.EXTRA_SUBJECT, detail.title)
-                                                putExtra(Intent.EXTRA_TEXT, "Watch ${detail.title}$shareYear on Euthopiar")
+                                                putExtra(Intent.EXTRA_TEXT, "Watch ${detail.title}$shareYear on 2%TV")
                                             }
                                             context.startActivity(Intent.createChooser(shareIntent, "Share ${detail.title}"))
                                         },
@@ -1016,7 +1016,7 @@ fun MediaDetailsScreen(
                                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                                     setType("text/plain")
                                                     putExtra(Intent.EXTRA_SUBJECT, detail.title)
-                                                    putExtra(Intent.EXTRA_TEXT, "Watch ${detail.title}$shareYear on Euthopiar")
+                                                    putExtra(Intent.EXTRA_TEXT, "Watch ${detail.title}$shareYear on 2%TV")
                                                 }
                                                 context.startActivity(Intent.createChooser(shareIntent, "Share ${detail.title}"))
                                             },

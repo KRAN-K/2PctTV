@@ -808,7 +808,7 @@ fun HomeScreen(
                 val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_SUBJECT, item.title)
-                    putExtra(android.content.Intent.EXTRA_TEXT, "Watch ${item.title} on Euthopiar")
+                    putExtra(android.content.Intent.EXTRA_TEXT, "Watch ${item.title} on 2%TV")
                 }
                 context.startActivity(android.content.Intent.createChooser(shareIntent, "Share ${item.title}"))
             },

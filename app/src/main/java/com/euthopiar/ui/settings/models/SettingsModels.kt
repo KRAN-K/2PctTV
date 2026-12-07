@@ -95,7 +95,7 @@ enum class SettingsPage(
     ),
     About(
         route = "settings/about",
-        title = "About Euthopiar",
+        title = "About 2%TV",
         subtitle = "Build info, licenses and project links",
         category = SettingsCategory.About,
         icon = androidx.compose.material.icons.Icons.Outlined.Info

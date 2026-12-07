@@ -500,7 +500,7 @@ fun IntegrationsSettingsPage(
 
                 OpenSettingsToggleRow(
                     title = "Plan to Watch",
-                    subtitle = "Two-way sync between your Euthopiar watchlist and Simkl",
+                    subtitle = "Two-way sync between your 2%TV watchlist and Simkl",
                     checked = simklSyncWatchlist,
                     onCheckedChange = { viewModel.setSimklSyncWatchlist(it) },
                     hazeState = hazeState
@@ -576,7 +576,7 @@ fun IntegrationsSettingsPage(
 
                 OpenSettingsToggleRow(
                     title = "Watchlist two-way sync",
-                    subtitle = "Keep bookmarks synchronized between Euthopiar and Trakt",
+                    subtitle = "Keep bookmarks synchronized between 2%TV and Trakt",
                     checked = traktSyncWatchlist,
                     onCheckedChange = { viewModel.setTraktSyncWatchlist(it) },
                     hazeState = hazeState

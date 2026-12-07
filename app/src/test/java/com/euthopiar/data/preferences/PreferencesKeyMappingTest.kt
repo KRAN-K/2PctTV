@@ -173,7 +173,7 @@ class PreferencesKeyMappingTest {
         val entries = com.euthopiar.ui.settings.search.getAllSettingsSearchEntries()
         val supportEntry = entries.firstOrNull { it.id == "support_euthopiar" }
         assertNotNull("support_euthopiar search entry must be present", supportEntry)
-        assertEquals("Support Euthopiar", supportEntry!!.title)
+        assertEquals("Support 2%TV", supportEntry!!.title)
         assertEquals(com.euthopiar.ui.settings.models.SettingsCategory.About, supportEntry.category)
         assertEquals(com.euthopiar.ui.settings.models.SettingsPage.About, supportEntry.page)
 

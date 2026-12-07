@@ -53,8 +53,8 @@ class OnboardingScreenTest {
         continueNode.performClick()
         composeTestRule.waitForIdle()
 
-        // Page 2: Check Enter Euthopiar
-        val enterNode = composeTestRule.onNodeWithText("Enter Euthopiar")
+        // Page 2: Check Enter 2%TV
+        val enterNode = composeTestRule.onNodeWithText("Enter 2%TV")
         enterNode.assertIsDisplayed()
     }
 }
