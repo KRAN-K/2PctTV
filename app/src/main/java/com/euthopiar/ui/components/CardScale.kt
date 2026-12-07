@@ -50,9 +50,9 @@ object CardDimensions {
      * Corner radius for vertical 2:3 posters scaled proportionally to card size.
      */
     fun posterCornerRadius(mode: CardScaleMode): Dp = when (mode) {
-        CardScaleMode.COMPACT -> 9.dp
-        CardScaleMode.BALANCED -> 11.dp
-        CardScaleMode.FLAGSHIP -> 12.dp
+        CardScaleMode.COMPACT -> 6.dp
+        CardScaleMode.BALANCED -> 6.dp
+        CardScaleMode.FLAGSHIP -> 8.dp
     }
 
     /**

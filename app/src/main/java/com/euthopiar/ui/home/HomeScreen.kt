@@ -51,6 +51,7 @@ import com.euthopiar.core.model.MediaItem
 import com.euthopiar.core.registry.PluginRegistry
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Extension
+import com.euthopiar.ui.components.FlickChipRow
 import com.euthopiar.ui.components.EmptyState
 import com.euthopiar.ui.components.SnapWheelSelector
 import com.euthopiar.ui.components.CompactErrorState
@@ -524,7 +525,7 @@ fun HomeScreen(
                             // 2. Category Snap Wheel Selector
                             if (state.availableTabs.size > 1) {
                                 item(key = "category_tabs", contentType = "snap_wheel") {
-                                    SnapWheelSelector(
+                                    FlickChipRow(
                                         options = state.availableTabs.map { it.label },
                                         selectedIndex = currentTabIndex,
                                         onSelected = { index ->
@@ -534,7 +535,7 @@ fun HomeScreen(
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = Dimens.spacing8)
+                                            .padding(vertical = Dimens.spacing12)
                                     )
                                 }
                             }
