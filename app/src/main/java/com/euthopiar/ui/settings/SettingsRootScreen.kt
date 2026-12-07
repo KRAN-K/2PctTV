@@ -99,6 +99,7 @@ fun SettingsRootScreen(
     val reduceMotion = LocalReduceMotion.current
 
     var showProfileSheet by remember { mutableStateOf(false) }
+    var updateDialogRelease by remember { mutableStateOf<com.euthopiar.data.update.ReleaseInfo?>(null) }
     var searchQuery by remember { mutableStateOf("") }
 
     val allSearchEntries = remember { getAllSettingsSearchEntries() }
@@ -357,6 +358,13 @@ fun SettingsRootScreen(
                     }
                 }
 
+                // 3a. Update checker (profile page)
+                item(key = "profile_update_card") {
+                    com.euthopiar.ui.settings.components.ProfileUpdateCard(
+                        onOpenRelease = { updateDialogRelease = it }
+                    )
+                }
+
                 // 3b. Google Cloud Sync Card (hidden until GOOGLE_WEB_CLIENT_ID, SUPABASE_URL and SUPABASE_ANON_KEY are set in local.properties)
                 if (com.euthopiar.core.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank() &&
                     com.euthopiar.core.BuildConfig.SUPABASE_URL.isNotBlank() &&
@@ -604,6 +612,23 @@ fun SettingsRootScreen(
     if (showProfileSheet) {
         ProfileManagementSheet(
             onDismiss = { showProfileSheet = false }
+        )
+    }
+
+    updateDialogRelease?.let { release ->
+        val updateManager = remember(context) { com.euthopiar.data.update.AppUpdateManager.getInstance(context) }
+        val downloadState by updateManager.downloadState.collectAsState()
+        com.euthopiar.ui.components.UpdateInfoDialog(
+            release = release,
+            currentVersion = updateManager.getCurrentVersionName(),
+            downloadState = downloadState,
+            onDismiss = { updateDialogRelease = null },
+            onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
+            onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
+            onSkipVersion = { ver ->
+                updateManager.skipVersion(ver)
+                updateDialogRelease = null
+            }
         )
     }
 }
