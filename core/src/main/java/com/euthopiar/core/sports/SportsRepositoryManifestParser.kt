@@ -10,7 +10,7 @@ import java.net.URI
 object SportsRepositoryManifestParser {
     private val json = Json {
         ignoreUnknownKeys = true
-        is lenient = false
+        isLenient = false
     }
 
     fun parse(
