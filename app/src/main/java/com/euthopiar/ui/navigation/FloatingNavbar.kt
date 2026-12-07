@@ -123,6 +123,7 @@ enum class NavTab(
     HOME("home", "Home", EuthopiarIcons.Home),
     SEARCH("search", "Search", EuthopiarIcons.Search),
     LIBRARY("library", "Library", EuthopiarIcons.Library),
+    SPORTS("sports", "Sports", EuthopiarIcons.Sports),
     PROFILE("profile", "Profile", EuthopiarIcons.Profile);
 
     val selectedIcon: ImageVector get() = iconSet.filled
@@ -139,6 +140,7 @@ fun normalizeNavTabRoute(route: String?): String {
     return when {
         base == "settings" || base.startsWith("settings/") || base == "profile" || base.startsWith("profile/") -> NavTab.PROFILE.route
         base == "downloads" || base.startsWith("downloads/") || base == "library" || base.startsWith("library/") -> NavTab.LIBRARY.route
+        base == "sports" || base.startsWith("sports/") -> NavTab.SPORTS.route
         base == "search" || base.startsWith("search/") -> NavTab.SEARCH.route
         base == "home" || base.startsWith("home/") -> NavTab.HOME.route
         else -> base
