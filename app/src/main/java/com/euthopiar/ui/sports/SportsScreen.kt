@@ -11,16 +11,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
 fun SportsScreen(modifier: Modifier = Modifier, onManageSources: () -> Unit) {
@@ -39,32 +49,85 @@ fun SportsScreen(modifier: Modifier = Modifier, onManageSources: () -> Unit) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Your sports feed is being set up", style = MaterialTheme.typography.titleLarge)
-                Text("The independent Sports system is installed as a separate app feature. No Raspberry Pi is required. Live scores and schedules will appear here when a supported data provider is connected.", style = MaterialTheme.typography.bodyMedium)
+                Text("Sports runs independently inside the app. No Raspberry Pi is required. Connect a supported sports data repository to begin adding feeds.", style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = onManageSources) { Text("Manage Sports Sources") }
             }
         }
-        Text("Planned feed", style = MaterialTheme.typography.titleMedium)
+        Text("Sports coverage", style = MaterialTheme.typography.titleMedium)
         Text("Live scores • Upcoming games • Final results • Standings • Teams and favorites", style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
-fun SportsSourcesScreen(onBack: () -> Unit) {
+fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerViewModel = viewModel()) {
+    val repositoryUrls by viewModel.repositoryUrls.collectAsState()
+    val entries by viewModel.entries.collectAsState()
+    val busy by viewModel.busy.collectAsState()
+    var showAddDialog by remember { mutableStateOf(false) }
+    var urlInput by remember { mutableStateOf("") }
+
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onBack) { Text("Back") }
             Text("Sports Sources", style = MaterialTheme.typography.headlineMedium)
         }
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("No providers connected", style = MaterialTheme.typography.titleLarge)
-                Text("Sports providers are managed separately from movie and TV plugins. The secure provider manifest format is in place; provider discovery, connection testing and saved source controls are the next implementation step.", style = MaterialTheme.typography.bodyMedium)
+        Text("These sources are stored separately from movie and TV plugins.", style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = { showAddDialog = true }, enabled = !busy) { Text("Add Sports Repository") }
+        if (busy) CircularProgressIndicator()
+        if (repositoryUrls.isEmpty()) {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("No sports repositories added", style = MaterialTheme.typography.titleLarge)
+                    Text("Add the HTTPS address of a Sports repository manifest. The app checks its format before saving it.", style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
-        Text("Provider capabilities", style = MaterialTheme.typography.titleMedium)
-        Text("Live scores • Schedules • Leagues • Teams • Standings • Stats • Replays • News", style = MaterialTheme.typography.bodyMedium)
+        repositoryUrls.sorted().forEach { url ->
+            val entry = entries[url]
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(entry?.manifest?.name ?: url, style = MaterialTheme.typography.titleMedium)
+                    Text(url, style = MaterialTheme.typography.bodySmall)
+                    when {
+                        entry?.checking == true -> Text("Checking repository…")
+                        entry?.manifest != null -> {
+                            Text(entry.manifest.description.ifBlank { "Sports repository connected" }, style = MaterialTheme.typography.bodyMedium)
+                            Text("${entry.manifest.plugins.size} provider(s) listed", style = MaterialTheme.typography.bodySmall)
+                        }
+                        entry?.error != null -> Text("Connection error: ${entry.error}", color = MaterialTheme.colorScheme.error)
+                        else -> Text("Loading repository…")
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { viewModel.refresh(url) }) { Text("Check again") }
+                        TextButton(onClick = { viewModel.removeRepository(url) }) { Text("Remove") }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
+    }
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Add Sports Repository") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Enter an HTTPS URL that serves a Sports repository JSON manifest.")
+                    OutlinedTextField(value = urlInput, onValueChange = { urlInput = it },
+                        label = { Text("Manifest URL") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.addRepository(urlInput)
+                    urlInput = ""
+                    showAddDialog = false
+                }, enabled = urlInput.isNotBlank() && !busy) { Text("Add") }
+            },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Cancel") } }
+        )
     }
 }
