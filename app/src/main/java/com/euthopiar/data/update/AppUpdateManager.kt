@@ -30,8 +30,8 @@ import java.util.Locale
 
 object AppUpdateConfig {
     const val GITHUB_OWNER = "KRAN-K"
-    const val GITHUB_REPO = "2PctTV."
-    const val GITHUB_REPO_FALLBACK = "Euthopiar-"
+    const val GITHUB_REPO = "2PctTV"
+    const val GITHUB_REPO_FALLBACK = "Euthopiar"
     const val GITHUB_REPO_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
     const val GITHUB_RELEASES_URL = "$GITHUB_REPO_URL/releases"
     const val GITHUB_LATEST_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
