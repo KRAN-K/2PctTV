@@ -148,9 +148,9 @@ object EuthopiarIcons {
         icon("SportsOutlined") {
             stroked {
                 circle(12f, 12f, 8.5f)
-                moveTo(3.5f, 9f); quadraticTo(8f, 10f, 12f, 6f); quadraticTo(16f, 10f, 20.5f, 9f)
-                moveTo(7f, 4.8f); quadraticTo(10f, 9f, 8f, 13f); quadraticTo(6f, 17f, 9f, 20f)
-                moveTo(17f, 4.8f); quadraticTo(14f, 9f, 16f, 13f); quadraticTo(18f, 17f, 15f, 20f)
+                moveTo(3.5f, 9f); curveTo(6.5f, 8.5f, 9.5f, 6f, 12f, 6f); curveTo(14.5f, 6f, 17.5f, 8.5f, 20.5f, 9f)
+                moveTo(7f, 4.8f); curveTo(10f, 7f, 10f, 10f, 8f, 13f); curveTo(6f, 16f, 6.5f, 18.5f, 9f, 20f)
+                moveTo(17f, 4.8f); curveTo(14f, 7f, 14f, 10f, 16f, 13f); curveTo(18f, 16f, 17.5f, 18.5f, 15f, 20f)
             }
         }
     }
@@ -159,9 +159,9 @@ object EuthopiarIcons {
             path(fill = SolidColor(Color.Black), fillAlpha = 0.18f) { circle(12f, 12f, 8.5f) }
             stroked(width = 2.4f) {
                 circle(12f, 12f, 8.5f)
-                moveTo(3.5f, 9f); quadraticTo(8f, 10f, 12f, 6f); quadraticTo(16f, 10f, 20.5f, 9f)
-                moveTo(7f, 4.8f); quadraticTo(10f, 9f, 8f, 13f); quadraticTo(6f, 17f, 9f, 20f)
-                moveTo(17f, 4.8f); quadraticTo(14f, 9f, 16f, 13f); quadraticTo(18f, 17f, 15f, 20f)
+                moveTo(3.5f, 9f); curveTo(6.5f, 8.5f, 9.5f, 6f, 12f, 6f); curveTo(14.5f, 6f, 17.5f, 8.5f, 20.5f, 9f)
+                moveTo(7f, 4.8f); curveTo(10f, 7f, 10f, 10f, 8f, 13f); curveTo(6f, 16f, 6.5f, 18.5f, 9f, 20f)
+                moveTo(17f, 4.8f); curveTo(14f, 7f, 14f, 10f, 16f, 13f); curveTo(18f, 16f, 17.5f, 18.5f, 15f, 20f)
             }
         }
     }
