@@ -14,7 +14,11 @@ object CardDimensions {
     val BaseHorizontalCardWidth: Dp = 230.dp
     val BaseHorizontalCardHeight: Dp = 130.dp
 
-    fun verticalWidth(mode: CardScaleMode): Dp = (135f * mode.verticalFactor).dp
+    fun verticalWidth(mode: CardScaleMode): Dp = when (mode) {
+        CardScaleMode.COMPACT -> 92.dp
+        CardScaleMode.BALANCED -> 100.dp
+        CardScaleMode.FLAGSHIP -> 108.dp
+    }
     fun horizontalWidth(mode: CardScaleMode): Dp = (230f * mode.horizontalFactor).dp
     fun horizontalHeight(mode: CardScaleMode): Dp = (130f * mode.horizontalFactor).dp
 
@@ -25,7 +29,7 @@ object CardDimensions {
     fun posterGap(mode: CardScaleMode): Dp = when (mode) {
         CardScaleMode.COMPACT -> 10.dp
         CardScaleMode.BALANCED -> 12.dp
-        CardScaleMode.FLAGSHIP -> 14.dp
+        CardScaleMode.FLAGSHIP -> 12.dp
     }
 
     /**
@@ -68,18 +72,18 @@ object CardDimensions {
      * Dynamic title font size below content cards across the 3 card sizes.
      */
     fun titleFontSize(mode: CardScaleMode): TextUnit = when (mode) {
-        CardScaleMode.COMPACT -> 13.sp
-        CardScaleMode.BALANCED -> 14.5.sp
-        CardScaleMode.FLAGSHIP -> 16.sp
+        CardScaleMode.COMPACT -> 12.sp
+        CardScaleMode.BALANCED -> 13.sp
+        CardScaleMode.FLAGSHIP -> 13.sp
     }
 
     /**
      * Dynamic title line height below content cards across the 3 card sizes.
      */
     fun titleLineHeight(mode: CardScaleMode): TextUnit = when (mode) {
-        CardScaleMode.COMPACT -> 17.sp
-        CardScaleMode.BALANCED -> 19.sp
-        CardScaleMode.FLAGSHIP -> 21.sp
+        CardScaleMode.COMPACT -> 16.sp
+        CardScaleMode.BALANCED -> 17.sp
+        CardScaleMode.FLAGSHIP -> 17.sp
     }
 
     /**
@@ -106,36 +110,36 @@ object CardDimensions {
      * than between the header and its own cards below.
      */
     fun railTopSpacing(mode: CardScaleMode): Dp = when (mode) {
-        CardScaleMode.COMPACT -> 16.dp
-        CardScaleMode.BALANCED -> 20.dp
-        CardScaleMode.FLAGSHIP -> 24.dp
+        CardScaleMode.COMPACT -> 10.dp
+        CardScaleMode.BALANCED -> 12.dp
+        CardScaleMode.FLAGSHIP -> 14.dp
     }
 
     /**
      * Bottom breathing room at the foot of each catalogue rail.
      */
     fun railBottomSpacing(mode: CardScaleMode): Dp = when (mode) {
-        CardScaleMode.COMPACT -> 6.dp
-        CardScaleMode.BALANCED -> 8.dp
-        CardScaleMode.FLAGSHIP -> 10.dp
+        CardScaleMode.COMPACT -> 2.dp
+        CardScaleMode.BALANCED -> 4.dp
+        CardScaleMode.FLAGSHIP -> 4.dp
     }
 
     /**
      * Tight grouping space between a catalogue SectionHeader and its cards immediately below.
      */
     fun headerToCardsSpacing(mode: CardScaleMode): Dp = when (mode) {
-        CardScaleMode.COMPACT -> 9.dp
-        CardScaleMode.BALANCED -> 11.dp
-        CardScaleMode.FLAGSHIP -> 13.dp
+        CardScaleMode.COMPACT -> 6.dp
+        CardScaleMode.BALANCED -> 8.dp
+        CardScaleMode.FLAGSHIP -> 8.dp
     }
 
     /**
      * Dynamic catalogue section header title font size across the 3 card sizes.
      */
     fun sectionTitleFontSize(mode: CardScaleMode): TextUnit = when (mode) {
-        CardScaleMode.COMPACT -> 19.sp
-        CardScaleMode.BALANCED -> 20.5.sp
-        CardScaleMode.FLAGSHIP -> 22.sp
+        CardScaleMode.COMPACT -> 16.sp
+        CardScaleMode.BALANCED -> 17.sp
+        CardScaleMode.FLAGSHIP -> 18.sp
     }
 
     /**
@@ -151,8 +155,8 @@ object CardDimensions {
      * Dynamic accent bar height on SectionHeader (AccentBar style) across the 3 card sizes.
      */
     fun sectionAccentBarHeight(mode: CardScaleMode, hasSubtitle: Boolean): Dp = when (mode) {
-        CardScaleMode.COMPACT -> if (hasSubtitle) 36.dp else 20.dp
-        CardScaleMode.BALANCED -> if (hasSubtitle) 39.dp else 22.dp
-        CardScaleMode.FLAGSHIP -> if (hasSubtitle) 42.dp else 24.dp
+        CardScaleMode.COMPACT -> if (hasSubtitle) 34.dp else 18.dp
+        CardScaleMode.BALANCED -> if (hasSubtitle) 36.dp else 20.dp
+        CardScaleMode.FLAGSHIP -> if (hasSubtitle) 38.dp else 20.dp
     }
 }

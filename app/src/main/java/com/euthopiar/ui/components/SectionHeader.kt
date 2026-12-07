@@ -48,7 +48,7 @@ fun SectionHeader(
     eyebrow: String? = null,
     modifier: Modifier = Modifier,
     onSeeAll: (() -> Unit)? = null,
-    actionLabel: String = "See all"
+    actionLabel: String = "View More"
 ) {
     val windowDimensions = rememberWindowDimensions()
     val scaleMode = LocalCardScaleMode.current
@@ -219,7 +219,7 @@ fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     onSeeAll: (() -> Unit)? = null,
-    actionLabel: String = "See all"
+    actionLabel: String = "View More"
 ) {
     SectionHeader(
         title = title,
@@ -252,7 +252,7 @@ private fun SectionHeaderSeeAllButton(
         contentAlignment = Alignment.CenterEnd
     ) {
         Text(
-            text = actionLabel,
+            text = if (actionLabel == "Clear") actionLabel else "$actionLabel  ›",
             style = AppTypography.labelMedium,
             fontWeight = FontWeight.Medium,
             color = TextSecondary,
