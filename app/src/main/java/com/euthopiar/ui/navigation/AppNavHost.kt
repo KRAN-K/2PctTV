@@ -758,6 +758,19 @@ fun AppNavHost(
             }
 
             composable(
+                route = NavTab.SPORTS.route,
+                enterTransition = { EuthopiarNavTransitions.tabEnter(fromRoute = initialState.destination.route, toRoute = targetState.destination.route, reduceMotion = reduceMotion, isLiquidGlass = isLiquidStyleActive, isRtl = isRtl) },
+                exitTransition = { EuthopiarNavTransitions.tabExit(fromRoute = initialState.destination.route, toRoute = targetState.destination.route, reduceMotion = reduceMotion, isLiquidGlass = isLiquidStyleActive, isRtl = isRtl) },
+                popEnterTransition = { EuthopiarNavTransitions.tabEnter(fromRoute = initialState.destination.route, toRoute = targetState.destination.route, reduceMotion = reduceMotion, isLiquidGlass = isLiquidStyleActive, isRtl = isRtl) },
+                popExitTransition = { EuthopiarNavTransitions.tabExit(fromRoute = initialState.destination.route, toRoute = targetState.destination.route, reduceMotion = reduceMotion, isLiquidGlass = isLiquidStyleActive, isRtl = isRtl) }
+            ) {
+                com.euthopiar.ui.sports.SportsScreen(
+                    modifier = Modifier.fillMaxSize().hazeSource(state = navbarHazeState),
+                    onManageSources = { navController.navigateSafely("sports/sources") }
+                )
+            }
+
+            composable(
                 route = NavTab.SEARCH.route,
                 enterTransition = {
                     EuthopiarNavTransitions.tabEnter(
@@ -1446,6 +1459,16 @@ fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onNavigateToUpdates = { navController.navigateSafely("settings/updates") }
                 )
+            }
+
+            composable(
+                route = "sports/sources",
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+            ) {
+                com.euthopiar.ui.sports.SportsSourcesScreen(onBack = { navController.popBackStack() })
             }
 
             composable(
