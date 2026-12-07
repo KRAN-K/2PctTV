@@ -33,28 +33,122 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
-fun SportsScreen(modifier: Modifier = Modifier, onManageSources: () -> Unit) {
+fun SportsScreen(
+    modifier: Modifier = Modifier,
+    onManageSources: () -> Unit,
+    feedViewModel: SportsFeedViewModel = viewModel()
+) {
+    val feed by feedViewModel.state.collectAsState()
+    var selectedFilter by remember { mutableStateOf("All") }
+    val visibleEvents = when (selectedFilter) {
+        "Live" -> feed.events.filter { event ->
+            val status = event.status.orEmpty().lowercase()
+            status.contains("live") || status.contains("progress") ||
+                (event.homeScore != null && event.awayScore != null && status.isBlank())
+        }
+        "Results" -> feed.events.filter { event ->
+            val status = event.status.orEmpty().lowercase()
+            status.contains("final") || status.contains("ft") || status.contains("finished")
+        }
+        "Upcoming" -> feed.events.filter { event ->
+            event.homeScore == null && event.awayScore == null &&
+                !event.status.orEmpty().lowercase().let { it.contains("final") || it.contains("finished") }
+        }
+        else -> feed.events
+    }
+
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
-        Text("Scores, schedules and teams in one place.", style = MaterialTheme.typography.bodyLarge)
+        Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Live", "Upcoming", "Results").forEach { label ->
-                OutlinedButton(onClick = {}, enabled = false) { Text(label) }
+            listOf("All", "Live", "Upcoming", "Results").forEach { label ->
+                if (selectedFilter == label) {
+                    Button(onClick = { selectedFilter = label }) { Text(label) }
+                } else {
+                    OutlinedButton(onClick = { selectedFilter = label }) { Text(label) }
+                }
             }
         }
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Your sports feed is being set up", style = MaterialTheme.typography.titleLarge)
-                Text("Sports runs independently inside the app. No Raspberry Pi is required. Connect a supported sports data repository to begin adding feeds.", style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onManageSources) { Text("Manage Sports Sources") }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Games by date", style = MaterialTheme.typography.titleLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    OutlinedButton(onClick = { feedViewModel.previousDay() }) { Text("‹ Previous") }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(feed.date.toString(), style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = { feedViewModel.today() }) { Text("Today") }
+                    }
+                    OutlinedButton(onClick = { feedViewModel.nextDay() }) { Text("Next ›") }
+                }
             }
         }
-        Text("Sports coverage", style = MaterialTheme.typography.titleMedium)
-        Text("Live scores • Upcoming games • Final results • Standings • Teams and favorites", style = MaterialTheme.typography.bodyMedium)
+        if (feed.loading) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        feed.error?.let { error ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Sports data unavailable", style = MaterialTheme.typography.titleMedium)
+                    Text(error, color = MaterialTheme.colorScheme.onErrorContainer)
+                    OutlinedButton(onClick = { feedViewModel.loadDate() }) { Text("Try again") }
+                }
+            }
+        }
+        if (!feed.loading && feed.error == null && visibleEvents.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("No games found", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "The free schedule feed has no events for this date and filter. Try another date or choose All.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
+        visibleEvents.forEach { event ->
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(event.league.ifBlank { event.sport }, style = MaterialTheme.typography.labelLarge)
+                    Text(event.name, style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(event.homeTeam, style = MaterialTheme.typography.bodyLarge)
+                            Text(event.awayTeam, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(event.homeScore ?: "–", style = MaterialTheme.typography.titleMedium)
+                            Text(event.awayScore ?: "–", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    Text(
+                        listOfNotNull(event.date, event.time, event.status).joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+        Text("Data provided by TheSportsDB free schedule service.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onManageSources) { Text("Manage Sports Sources") }
     }
 }
 
@@ -80,7 +174,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No sports repositories added", style = MaterialTheme.typography.titleLarge)
-                    Text("Add the HTTPS address of a Sports repository manifest. The app checks its format before saving it.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Add the HTTPS address of a Sports repository JSON manifest. The app checks its format before saving it.", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
