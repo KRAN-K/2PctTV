@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,13 +78,13 @@ fun SportsScreen(
     }
 
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
-        val sports = listOf("All sports" to null, "Soccer" to "Soccer", "Basketball" to "Basketball",
-            "American Football" to "American Football", "Baseball" to "Baseball",
+        val sports = listOf("Football" to "American Football", "All sports" to null, "Soccer" to "Soccer", "Basketball" to "Basketball",
+            "Baseball" to "Baseball",
             "Ice Hockey" to "Ice Hockey", "Tennis" to "Tennis", "Motorsport" to "Motorsport")
         Text("Choose a sport", style = MaterialTheme.typography.titleMedium)
         Row(
@@ -92,18 +93,18 @@ fun SportsScreen(
         ) {
             sports.forEach { (label, value) ->
                 if (feed.selectedSport == value) {
-                    Button(onClick = { feedViewModel.selectSport(value) }) { Text(label) }
+                    Button(onClick = { feedViewModel.selectSport(value) }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(label) }
                 } else {
-                    OutlinedButton(onClick = { feedViewModel.selectSport(value) }) { Text(label) }
+                    OutlinedButton(onClick = { feedViewModel.selectSport(value) }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text(label) }
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Live", "Upcoming", "Results").forEach { label ->
                 if (selectedFilter == label) {
-                    Button(onClick = { selectedFilter = label }) { Text(label) }
+                    Button(onClick = { selectedFilter = label }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(label) }
                 } else {
-                    OutlinedButton(onClick = { selectedFilter = label }) { Text(label) }
+                    OutlinedButton(onClick = { selectedFilter = label }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text(label) }
                 }
             }
         }
@@ -217,8 +218,8 @@ fun SportsScreen(
                 }
             }
         }
-        Text("Find Teams", style = MaterialTheme.typography.headlineSmall)
-        Text("Search a team, then save it as a favorite on this device.", style = MaterialTheme.typography.bodyMedium)
+        Text("Find Team", style = MaterialTheme.typography.headlineSmall)
+        Text("Search the team directory, then save your team to My Teams.", style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(
             value = teamQuery,
             onValueChange = { teamQuery = it },
@@ -353,7 +354,7 @@ fun SportsScreen(
                             }
                             event.videoUrl?.takeIf { it.startsWith("https://", ignoreCase = true) }?.let { videoUrl ->
                                 TextButton(onClick = { runCatching { uriHandler.openUri(videoUrl) } }) {
-                                    Text("Watch video / highlights")
+                                    Text("▶ Watch video / highlights")
                                 }
                             }
                         }
