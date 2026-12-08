@@ -1,0 +1,132 @@
+package com.euthopiar.ui.sports
+
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+data class SportsTeam(
+    val id: String,
+    val name: String,
+    val sport: String,
+    val league: String,
+    val country: String,
+    val badgeUrl: String?
+)
+
+data class SportsStanding(
+    val rank: String,
+    val team: String,
+    val played: String,
+    val wins: String,
+    val draws: String,
+    val losses: String,
+    val goalsFor: String,
+    val goalsAgainst: String,
+    val goalDifference: String,
+    val points: String
+)
+
+/** Read-only directory endpoints from TheSportsDB's documented free v1 API. */
+class TheSportsDbDirectoryClient(
+    private val apiKey: String = "123"
+) {
+    fun searchTeams(query: String): List<SportsTeam> {
+        val cleaned = query.trim()
+        require(cleaned.length in 2..80) { "Enter at least 2 characters to search for a team." }
+        val json = getJson("searchteams.php", "t" to cleaned)
+        val teams = json.optJSONArray("teams") ?: return emptyList()
+        return buildList {
+            for (i in 0 until teams.length()) {
+                val item = teams.optJSONObject(i) ?: continue
+                val id = item.value("idTeam") ?: continue
+                val name = item.value("strTeam") ?: continue
+                add(
+                    SportsTeam(
+                        id = id,
+                        name = name,
+                        sport = item.value("strSport").orEmpty(),
+                        league = item.value("strLeague").orEmpty(),
+                        country = item.value("strCountry").orEmpty(),
+                        badgeUrl = item.value("strBadge")?.takeIf { it.startsWith("https://", true) }
+                    )
+                )
+            }
+        }
+    }
+
+    fun leagueTable(leagueId: String): List<SportsStanding> {
+        require(leagueId.matches(Regex("\\d{1,12}"))) { "League ID must contain digits only." }
+        val json = getJson("lookuptable.php", "l" to leagueId)
+        val table = json.optJSONArray("table") ?: return emptyList()
+        return buildList {
+            for (i in 0 until table.length()) {
+                val item = table.optJSONObject(i) ?: continue
+                add(
+                    SportsStanding(
+                        rank = item.value("intRank") ?: (i + 1).toString(),
+                        team = item.value("strTeam") ?: "Unknown team",
+                        played = item.value("intPlayed").orEmpty(),
+                        wins = item.value("intWin").orEmpty(),
+                        draws = item.value("intDraw").orEmpty(),
+                        losses = item.value("intLoss").orEmpty(),
+                        goalsFor = item.value("intGoalsFor").orEmpty(),
+                        goalsAgainst = item.value("intGoalsAgainst").orEmpty(),
+                        goalDifference = item.value("intGoalDifference").orEmpty(),
+                        points = item.value("intPoints").orEmpty()
+                    )
+                )
+            }
+        }
+    }
+
+    private fun getJson(endpoint: String, vararg parameters: Pair<String, String>): JSONObject {
+        require(apiKey.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid sports provider key." }
+        val query = parameters.joinToString("&") { (key, value) ->
+            "$key=${URLEncoder.encode(value, Charsets.UTF_8.name())}"
+        }
+        val connection = (URL("$BASE_URL/$apiKey/$endpoint?$query").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8_000
+            readTimeout = 8_000
+            instanceFollowRedirects = false
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "Euthopiar-Sports/1.0")
+        }
+        try {
+            val code = connection.responseCode
+            require(code in 200..299) {
+                when (code) {
+                    429 -> "Sports provider rate limit reached. Please wait a minute and retry."
+                    else -> "Sports provider returned HTTP $code."
+                }
+            }
+            val output = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_RESPONSE_BYTES) { "Sports provider response was too large." }
+                    output.write(buffer, 0, count)
+                }
+            }
+            return JSONObject(output.toString(Charsets.UTF_8.name()))
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun JSONObject.value(key: String): String? {
+        if (!has(key) || isNull(key)) return null
+        return optString(key).takeIf { it.isNotBlank() && it != "null" }
+    }
+
+    companion object {
+        private const val BASE_URL = "https://www.thesportsdb.com/api/v1/json"
+        private const val MAX_RESPONSE_BYTES = 1_000_000
+    }
+}
