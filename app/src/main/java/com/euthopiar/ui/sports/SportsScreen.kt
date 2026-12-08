@@ -563,6 +563,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
     val repositoryUrls by viewModel.repositoryUrls.collectAsState()
     val entries by viewModel.entries.collectAsState()
     val installed by viewModel.installedProviders.collectAsState()
+    val installStatus by viewModel.providerInstallStatus.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
@@ -586,7 +587,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             Button(onClick = { availableProviders.forEach { (url, plugin) -> viewModel.installProvider(url, plugin.id) } }, enabled = notInstalledCount > 0) {
                 Text(if (notInstalledCount == 0) "All providers added" else "Add All ($notInstalledCount)")
             }
-            Text("One tap saves every listed provider in this app. Providers requiring accounts or external setup will be identified separately.", style = MaterialTheme.typography.bodySmall)
+            Text("Set Up All checks each provider API first. Only reachable providers are added; failed checks show an error and can be retried.", style = MaterialTheme.typography.bodySmall)
         }
         if (busy) CircularProgressIndicator()
         if (repositoryUrls.isEmpty()) {
@@ -612,6 +613,8 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                             entry.manifest.plugins.forEach { plugin ->
                                 val key = viewModel.providerKey(url, plugin.id)
                                 val isInstalled = key in installed
+                                val setupStatus = installStatus[key]
+                                val isCheckingProvider = setupStatus == "checking"
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -621,13 +624,24 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                                         Text(plugin.description.ifBlank { "Sports provider" }, style = MaterialTheme.typography.bodySmall)
                                         Text("v${plugin.version} • ${plugin.sports.joinToString().ifBlank { "Multiple sports" }}",
                                             style = MaterialTheme.typography.labelSmall)
-                                        if (isInstalled) Text("Added to this app", color = MaterialTheme.colorScheme.primary,
-                                            style = MaterialTheme.typography.labelMedium)
+                                        if (isInstalled) {
+                                            Text("Connected • health check passed", color = MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.labelMedium)
+                                        } else if (setupStatus != null && !isCheckingProvider) {
+                                            Text("Setup failed: $setupStatus", color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
                                         Button(
                                             onClick = { viewModel.installProvider(url, plugin.id) },
-                                            enabled = !isInstalled,
+                                            enabled = !isInstalled && !isCheckingProvider,
                                             modifier = Modifier.fillMaxWidth()
-                                        ) { Text(if (isInstalled) "Added" else "Set Up") }
+                                        ) {
+                                            Text(when {
+                                                isInstalled -> "Connected"
+                                                isCheckingProvider -> "Checking provider…"
+                                                else -> "Set Up"
+                                            })
+                                        }
                                         TextButton(onClick = { advanced = plugin to url }) { Text("Advanced options") }
                                         if (copiedManifest == plugin.id) Text("Manifest URL copied",
                                             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
