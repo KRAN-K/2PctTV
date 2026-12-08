@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,16 +44,16 @@ fun SportsScreen(
     val visibleEvents = when (selectedFilter) {
         "Live" -> feed.events.filter { event ->
             val status = event.status.orEmpty().lowercase()
-            status.contains("live") || status.contains("progress") ||
-                (event.homeScore != null && event.awayScore != null && status.isBlank())
+            status.contains("live") || status.contains("progress") || status == "in play" || status == "1h" || status == "2h"
         }
         "Results" -> feed.events.filter { event ->
             val status = event.status.orEmpty().lowercase()
-            status.contains("final") || status.contains("ft") || status.contains("finished")
+            status == "ft" || status == "aet" || status == "pen" || status.contains("final") || status.contains("finished") || status.contains("full time")
         }
         "Upcoming" -> feed.events.filter { event ->
-            event.homeScore == null && event.awayScore == null &&
-                !event.status.orEmpty().lowercase().let { it.contains("final") || it.contains("finished") }
+            val status = event.status.orEmpty().lowercase()
+            status.isBlank() || status.contains("not started") || status.contains("scheduled") ||
+                status.contains("upcoming")
         }
         else -> feed.events
     }
@@ -63,6 +64,22 @@ fun SportsScreen(
     ) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
+        val sports = listOf("All sports" to null, "Soccer" to "Soccer", "Basketball" to "Basketball",
+            "American Football" to "American Football", "Baseball" to "Baseball",
+            "Ice Hockey" to "Ice Hockey", "Tennis" to "Tennis", "Motorsport" to "Motorsport")
+        Text("Choose a sport", style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            sports.forEach { (label, value) ->
+                if (feed.selectedSport == value) {
+                    Button(onClick = { feedViewModel.selectSport(value) }) { Text(label) }
+                } else {
+                    OutlinedButton(onClick = { feedViewModel.selectSport(value) }) { Text(label) }
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Live", "Upcoming", "Results").forEach { label ->
                 if (selectedFilter == label) {
@@ -147,7 +164,7 @@ fun SportsScreen(
                 }
             }
         }
-        Text("Data provided by TheSportsDB free schedule service.", style = MaterialTheme.typography.bodySmall)
+        Text("Data provided by TheSportsDB free schedule service. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onManageSources) { Text("Manage Sports Sources") }
     }
 }
