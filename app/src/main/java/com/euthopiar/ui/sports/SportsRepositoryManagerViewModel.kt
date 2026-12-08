@@ -3,6 +3,7 @@ package com.euthopiar.ui.sports
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.euthopiar.core.sports.SportsPluginManifest
 import com.euthopiar.core.sports.SportsRepositoryManifest
 import com.euthopiar.core.sports.SportsRepositoryManifestParser
 import com.euthopiar.data.preferences.PreferencesRepository
@@ -10,6 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -28,22 +30,15 @@ class SportsRepositoryManagerViewModel(application: Application) : AndroidViewMo
     val repositoryUrls: StateFlow<Set<String>> = preferences.sportsRepositoryUrls
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    private val _entries = kotlinx.coroutines.flow.MutableStateFlow<Map<String, SportsRepositoryEntry>>(emptyMap())
+    private val _entries = MutableStateFlow<Map<String, SportsRepositoryEntry>>(emptyMap())
     val entries: StateFlow<Map<String, SportsRepositoryEntry>> = _entries
     val installedProviders: StateFlow<Set<String>> = preferences.installedSportsProviders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    fun installProvider(repositoryUrl: String, pluginId: String) {
-        viewModelScope.launch { preferences.installSportsProvider(providerKey(repositoryUrl, pluginId)) }
-    }
+    private val _providerInstallStatus = MutableStateFlow<Map<String, String>>(emptyMap())
+    val providerInstallStatus: StateFlow<Map<String, String>> = _providerInstallStatus
 
-    fun uninstallProvider(repositoryUrl: String, pluginId: String) {
-        viewModelScope.launch { preferences.uninstallSportsProvider(providerKey(repositoryUrl, pluginId)) }
-    }
-
-    fun providerKey(repositoryUrl: String, pluginId: String): String = "$repositoryUrl|$pluginId"
-
-    private val _busy = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
 
     init {
@@ -54,6 +49,37 @@ class SportsRepositoryManagerViewModel(application: Application) : AndroidViewMo
             }
         }
     }
+
+    /** Saves a provider only after its declared health endpoint responds with HTTP 2xx. */
+    fun installProvider(repositoryUrl: String, pluginId: String) {
+        val key = providerKey(repositoryUrl, pluginId)
+        if (_providerInstallStatus.value[key] == "checking") return
+        viewModelScope.launch {
+            _providerInstallStatus.value = _providerInstallStatus.value + (key to "checking")
+            try {
+                val manifest = _entries.value[repositoryUrl]?.manifest
+                    ?: error("Load this sports repository before installing a provider.")
+                val plugin = manifest.plugins.firstOrNull { it.id == pluginId }
+                    ?: error("This provider is no longer listed in the repository.")
+                withContext(Dispatchers.IO) { verifyProviderHealth(plugin) }
+                preferences.installSportsProvider(key)
+                _providerInstallStatus.value = _providerInstallStatus.value + (key to "connected")
+            } catch (error: Exception) {
+                _providerInstallStatus.value = _providerInstallStatus.value +
+                    (key to (error.message ?: "Provider setup failed."))
+            }
+        }
+    }
+
+    fun uninstallProvider(repositoryUrl: String, pluginId: String) {
+        val key = providerKey(repositoryUrl, pluginId)
+        viewModelScope.launch {
+            preferences.uninstallSportsProvider(key)
+            _providerInstallStatus.value = _providerInstallStatus.value - key
+        }
+    }
+
+    fun providerKey(repositoryUrl: String, pluginId: String): String = "$repositoryUrl|$pluginId"
 
     fun addRepository(rawUrl: String) {
         val url = rawUrl.trim()
@@ -90,7 +116,29 @@ class SportsRepositoryManagerViewModel(application: Application) : AndroidViewMo
     fun removeRepository(url: String) {
         viewModelScope.launch {
             preferences.removeSportsRepositoryUrl(url)
+            installedProviders.value.filter { it.startsWith("$url|") }
+                .forEach { preferences.uninstallSportsProvider(it) }
             _entries.value = _entries.value - url
+            _providerInstallStatus.value = _providerInstallStatus.value.filterKeys { !it.startsWith("$url|") }
+        }
+    }
+
+    private fun verifyProviderHealth(plugin: SportsPluginManifest) {
+        val base = URI(plugin.apiBaseUrl.trimEnd('/'))
+        val endpoint = base.resolve(plugin.healthCheckPath).toURL()
+        val connection = endpoint.openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 6_000
+            connection.readTimeout = 6_000
+            connection.requestMethod = "GET"
+            connection.setRequestProperty("Accept", "application/json")
+            connection.connect()
+            require(connection.responseCode in 200..299) {
+                "Provider ${plugin.name} did not pass its health check (HTTP ${connection.responseCode})."
+            }
+        } finally {
+            connection.disconnect()
         }
     }
 

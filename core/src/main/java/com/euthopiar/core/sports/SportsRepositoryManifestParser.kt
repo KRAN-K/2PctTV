@@ -4,19 +4,11 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.net.URI
 
-/**
- * Parses remote sports repository metadata without loading or executing provider code.
- */
+/** Parses remote sports repository metadata without loading or executing provider code. */
 object SportsRepositoryManifestParser {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = false
-    }
+    private val json = Json { ignoreUnknownKeys = true; isLenient = false }
 
-    fun parse(
-        rawJson: String,
-        repositoryUrl: String
-    ): Result<SportsRepositoryManifest> = runCatching {
+    fun parse(rawJson: String, repositoryUrl: String): Result<SportsRepositoryManifest> = runCatching {
         require(rawJson.isNotBlank()) { "Sports repository manifest is empty" }
         require(rawJson.length <= MAX_MANIFEST_BYTES) { "Sports repository manifest is too large" }
         require(isSecureRepositoryUrl(repositoryUrl)) { "Repository URL must use HTTPS" }
@@ -38,6 +30,9 @@ object SportsRepositoryManifestParser {
             require(isAllowedApiBaseUrl(plugin.apiBaseUrl)) {
                 "Plugin API URL must use HTTPS or a local/private HTTP address: ${plugin.id}"
             }
+            require(isSafeHealthCheckPath(plugin.healthCheckPath)) {
+                "Plugin health-check path must be a safe absolute path: ${plugin.id}"
+            }
             require(plugin.sports.size <= MAX_TAGS && plugin.leagues.size <= MAX_TAGS) {
                 "Plugin metadata contains too many sport or league tags"
             }
@@ -52,9 +47,7 @@ object SportsRepositoryManifestParser {
 
     private fun isSecureRepositoryUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
-        uri.scheme.equals("https", ignoreCase = true) &&
-            !uri.host.isNullOrBlank() &&
-            uri.userInfo == null
+        uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank() && uri.userInfo == null
     }.getOrDefault(false)
 
     private fun isAllowedApiBaseUrl(value: String): Boolean = runCatching {
@@ -65,18 +58,20 @@ object SportsRepositoryManifestParser {
         isLocalOrPrivateHost(host)
     }.getOrDefault(false)
 
+    private fun isSafeHealthCheckPath(value: String): Boolean = runCatching {
+        val uri = URI(value)
+        value.startsWith("/") && !value.startsWith("//") &&
+            !uri.isAbsolute && uri.rawQuery == null && uri.rawFragment == null &&
+            uri.userInfo == null && uri.path.split("/").none { it == "." || it == ".." }
+    }.getOrDefault(false)
+
     private fun isLocalOrPrivateHost(host: String): Boolean {
-        if (host.equals("localhost", ignoreCase = true) || host.endsWith(".local", ignoreCase = true)) {
-            return true
-        }
+        if (host.equals("localhost", ignoreCase = true) || host.endsWith(".local", ignoreCase = true)) return true
         val octets = host.split(".").mapNotNull { it.toIntOrNull() }
         if (octets.size != 4 || octets.any { it !in 0..255 }) return false
         val (a, b) = octets
-        return a == 10 ||
-            (a == 192 && b == 168) ||
-            (a == 172 && b in 16..31) ||
-            (a == 100 && b in 64..127) ||
-            a == 127
+        return a == 10 || (a == 192 && b == 168) || (a == 172 && b in 16..31) ||
+            (a == 100 && b in 64..127) || a == 127
     }
 
     private const val SUPPORTED_SCHEMA_VERSION = 1

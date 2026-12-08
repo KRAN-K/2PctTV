@@ -33,6 +33,29 @@ class SportsRepositoryManifestParserTest {
         assertEquals("fixture-api", plugin.id)
         assertTrue(plugin.capabilities.contains(SportsCapability.LIVE_SCORES))
         assertEquals(listOf("soccer", "basketball"), plugin.sports)
+        assertEquals("/health", plugin.healthCheckPath)
+    }
+
+
+    @Test
+    fun acceptsCustomSafeHealthCheckPath() {
+        val result = SportsRepositoryManifestParser.parse(
+            """{"id":"repo","name":"Repo","plugins":[{"id":"api","name":"API","version":"1","apiBaseUrl":"https://api.example.org/v1","healthCheckPath":"/status/ready"}]}""",
+            repositoryUrl
+        )
+        assertTrue(result.isSuccess)
+        assertEquals("/status/ready", result.getOrThrow().plugins.single().healthCheckPath)
+    }
+
+    @Test
+    fun rejectsUnsafeHealthCheckPaths() {
+        listOf("//evil.example/health", "/../admin", "/health?token=secret", "https://evil.example/health").forEach { path ->
+            val result = SportsRepositoryManifestParser.parse(
+                """{"id":"repo","name":"Repo","plugins":[{"id":"api","name":"API","version":"1","apiBaseUrl":"https://api.example.org/v1","healthCheckPath":"$path"}]}""",
+                repositoryUrl
+            )
+            assertTrue("Expected unsafe path to be rejected: $path", result.isFailure)
+        }
     }
 
     @Test
