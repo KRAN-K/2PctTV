@@ -54,7 +54,7 @@ object TmdbBridge {
     private val logoCache = ConcurrentHashMap<String, String>()
     private val enrichedCache = ConcurrentHashMap<String, EnrichedMetadata>()
     private val seasonCache = ConcurrentHashMap<String, Map<Int, EpisodeDetail>>()
-    @Volatile var activeRegionPreset: ContentRegionPreset = ContentRegionPreset.UNITED_STATES
+    @Volatile var activeRegionPreset: ContentRegionPreset = ContentRegionPreset.GLOBAL
     private val cachedHomeCatalog = ConcurrentHashMap<String, Pair<Long, List<CatalogRow>>>()
     @Volatile
     private var cachedAnimeCatalog: Pair<Long, List<CatalogRow>>? = null
