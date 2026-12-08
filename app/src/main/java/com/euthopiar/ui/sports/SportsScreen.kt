@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -178,6 +179,37 @@ fun SportsScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+        Text("My Teams", style = MaterialTheme.typography.headlineSmall)
+        if (directory.favoriteTeams.isEmpty()) {
+            Text("Teams you save will stay here when you reopen the app.", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            directory.favoriteTeams.sortedBy { it.name.lowercase() }.forEach { team ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(team.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                listOf(team.league, team.sport, team.country).filter { it.isNotBlank() }.joinToString(" • "),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            TextButton(onClick = { directoryViewModel.openTeam(team.id) }) { Text("Team Profile") }
+                            TextButton(onClick = {
+                                directoryViewModel.setFavorite(
+                                    SportsTeam(team.id, team.name, team.sport, team.league, team.country, team.badgeUrl),
+                                    false
+                                )
+                            }) { Text("Remove") }
+                        }
+                    }
+                }
+            }
+        }
         Text("Find Teams", style = MaterialTheme.typography.headlineSmall)
         Text("Search a team, then save it as a favorite on this device.", style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(
@@ -210,7 +242,7 @@ fun SportsScreen(
                         TextButton(onClick = { directoryViewModel.openTeam(team.id) }) {
                             Text("Team Profile")
                         }
-                        TextButton(onClick = { directoryViewModel.setFavorite(team.id, !favorite) }) {
+                        TextButton(onClick = { directoryViewModel.setFavorite(team, !favorite) }) {
                             Text(if (favorite) "★ Saved" else "☆ Save")
                         }
                     }
