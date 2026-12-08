@@ -89,7 +89,7 @@ fun ProfileAvatarImage(
                     Modifier
                 }
             )
-            .background(EuthopiarColors.SurfaceLow),
+            .background(Color.White),
         contentAlignment = Alignment.Center,
     ) {
         if (avatarId.isBlank()) {
@@ -130,14 +130,14 @@ private fun AvatarPlaceholderBox(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(EuthopiarColors.SurfaceSubtle)
+            .background(Color.White)
             .border(EuthopiarGlassTokens.HairlineWidth, EuthopiarGlassTokens.HairlineBorder, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.Outlined.Person,
             contentDescription = contentDescription,
-            tint = EuthopiarColors.TextWhite54,
+            tint = Color(0xFF555555),
             modifier = Modifier.size(size * 0.5f)
         )
     }
