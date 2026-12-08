@@ -569,6 +569,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
     var showAddDialog by remember { mutableStateOf(false) }
     var urlInput by remember { mutableStateOf("") }
     var configuring by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
+    var advanced by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
     var copiedManifest by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -579,6 +580,14 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
         }
         Text("Sports providers are managed separately from movie and TV plugins.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = { showAddDialog = true }, enabled = !busy) { Text("Add Sports Repository") }
+        val availableProviders = entries.values.flatMap { entry -> entry.manifest?.plugins.orEmpty().map { plugin -> entry.url to plugin } }
+        val notInstalledCount = availableProviders.count { (url, plugin) -> viewModel.providerKey(url, plugin.id) !in installed }
+        if (availableProviders.isNotEmpty()) {
+            Button(onClick = { availableProviders.forEach { (url, plugin) -> viewModel.installProvider(url, plugin.id) } }, enabled = notInstalledCount > 0) {
+                Text(if (notInstalledCount == 0) "All providers are set up" else "Set Up All ($notInstalledCount)")
+            }
+            Text("One tap adds every listed provider to this app. Providers requiring accounts or external setup will be identified separately.", style = MaterialTheme.typography.bodySmall)
+        }
         if (busy) CircularProgressIndicator()
         if (repositoryUrls.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
@@ -612,24 +621,16 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                                         Text(plugin.description.ifBlank { "Sports provider" }, style = MaterialTheme.typography.bodySmall)
                                         Text("v${plugin.version} • ${plugin.sports.joinToString().ifBlank { "Multiple sports" }}",
                                             style = MaterialTheme.typography.labelSmall)
-                                        if (isInstalled) Text("Installed in this client", color = MaterialTheme.colorScheme.primary,
+                                        if (isInstalled) Text("Ready in this app", color = MaterialTheme.colorScheme.primary,
                                             style = MaterialTheme.typography.labelMedium)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick = {
-                                                if (isInstalled) viewModel.uninstallProvider(url, plugin.id)
-                                                else viewModel.installProvider(url, plugin.id)
-                                            }) { Text(if (isInstalled) "Uninstall (client)" else "Install (client)") }
-                                            OutlinedButton(onClick = {
-                                                runCatching { uriHandler.openUri(plugin.homepage ?: plugin.apiBaseUrl) }
-                                            }) { Text("Install (web)") }
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(onClick = { configuring = plugin to url }) { Text("Configure") }
-                                            TextButton(onClick = {
-                                                clipboard.setText(AnnotatedString(url))
-                                                copiedManifest = plugin.id
-                                            }) { Text("Copy manifest URL") }
-                                        }
+                                        Button(
+                                            onClick = {
+                                                if (!isInstalled) viewModel.installProvider(url, plugin.id)
+                                                else advanced = plugin to url
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(if (isInstalled) "Set Up Complete" else "Set Up") }
+                                        TextButton(onClick = { advanced = plugin to url }) { Text("Advanced options") }
                                         if (copiedManifest == plugin.id) Text("Manifest URL copied",
                                             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                                     }
@@ -647,6 +648,33 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+
+    advanced?.let { (plugin, manifestUrl) ->
+        AlertDialog(
+            onDismissRequest = { advanced = null },
+            title = { Text("Advanced options") },
+            text = { Text("These actions are optional. Normal setup is handled by the Set Up button.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    advanced = null
+                    configuring = plugin to manifestUrl
+                }) { Text("Configure") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri(plugin.homepage ?: plugin.apiBaseUrl) }
+                        advanced = null
+                    }) { Text("Open web") }
+                    TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(manifestUrl))
+                        copiedManifest = plugin.id
+                        advanced = null
+                    }) { Text("Copy manifest") }
+                }
+            }
+        )
     }
 
     configuring?.let { (plugin, manifestUrl) ->
