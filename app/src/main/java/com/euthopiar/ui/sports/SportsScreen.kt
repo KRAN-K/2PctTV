@@ -18,6 +18,8 @@ import androidx.compose.material3.DropdownMenuItem
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -560,9 +562,14 @@ fun SportsScreen(
 fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerViewModel = viewModel()) {
     val repositoryUrls by viewModel.repositoryUrls.collectAsState()
     val entries by viewModel.entries.collectAsState()
+    val installed by viewModel.installedProviders.collectAsState()
     val busy by viewModel.busy.collectAsState()
+    val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
     var showAddDialog by remember { mutableStateOf(false) }
     var urlInput by remember { mutableStateOf("") }
+    var configuring by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
+    var copiedManifest by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -570,7 +577,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             OutlinedButton(onClick = onBack) { Text("Back") }
             Text("Sports Sources", style = MaterialTheme.typography.headlineMedium)
         }
-        Text("These sources are stored separately from movie and TV plugins.", style = MaterialTheme.typography.bodyMedium)
+        Text("Sports providers are managed separately from movie and TV plugins.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = { showAddDialog = true }, enabled = !busy) { Text("Add Sports Repository") }
         if (busy) CircularProgressIndicator()
         if (repositoryUrls.isEmpty()) {
@@ -585,7 +592,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
         repositoryUrls.sorted().forEach { url ->
             val entry = entries[url]
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(entry?.manifest?.name ?: url, style = MaterialTheme.typography.titleMedium)
                     Text(url, style = MaterialTheme.typography.bodySmall)
                     when {
@@ -593,6 +600,41 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                         entry?.manifest != null -> {
                             Text(entry.manifest.description.ifBlank { "Sports repository connected" }, style = MaterialTheme.typography.bodyMedium)
                             Text("${entry.manifest.plugins.size} provider(s) listed", style = MaterialTheme.typography.bodySmall)
+                            entry.manifest.plugins.forEach { plugin ->
+                                val key = viewModel.providerKey(url, plugin.id)
+                                val isInstalled = key in installed
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(plugin.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(plugin.description.ifBlank { "Sports provider" }, style = MaterialTheme.typography.bodySmall)
+                                        Text("v${plugin.version} • ${plugin.sports.joinToString().ifBlank { "Multiple sports" }}",
+                                            style = MaterialTheme.typography.labelSmall)
+                                        if (isInstalled) Text("Installed in this client", color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelMedium)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = {
+                                                if (isInstalled) viewModel.uninstallProvider(url, plugin.id)
+                                                else viewModel.installProvider(url, plugin.id)
+                                            }) { Text(if (isInstalled) "Uninstall (client)" else "Install (client)") }
+                                            OutlinedButton(onClick = {
+                                                runCatching { uriHandler.openUri(plugin.homepage ?: plugin.apiBaseUrl) }
+                                            }) { Text("Install (web)") }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { configuring = plugin to url }) { Text("Configure") }
+                                            TextButton(onClick = {
+                                                clipboard.setText(AnnotatedString(url))
+                                                copiedManifest = plugin.id
+                                            }) { Text("Copy manifest URL") }
+                                        }
+                                        if (copiedManifest == plugin.id) Text("Manifest URL copied",
+                                            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
                         }
                         entry?.error != null -> Text("Connection error: ${entry.error}", color = MaterialTheme.colorScheme.error)
                         else -> Text("Loading repository…")
@@ -605,6 +647,27 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+
+    configuring?.let { (plugin, manifestUrl) ->
+        AlertDialog(
+            onDismissRequest = { configuring = null },
+            title = { Text("Configure ${plugin.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(plugin.description.ifBlank { "Sports provider settings" })
+                    Text("API endpoint", style = MaterialTheme.typography.labelLarge)
+                    Text(plugin.apiBaseUrl, style = MaterialTheme.typography.bodySmall)
+                    Text("Sports: ${plugin.sports.joinToString().ifBlank { "Not specified" }}")
+                    Text("Leagues: ${plugin.leagues.joinToString().ifBlank { "Not specified" }}")
+                    Text("Capabilities: ${plugin.capabilities.joinToString { it.name.replace('_', ' ') }.ifBlank { "Not specified" }}")
+                    Text("Manifest: $manifestUrl", style = MaterialTheme.typography.bodySmall)
+                    Text("These settings are read from the provider manifest. Editable credentials and provider-specific options will appear here when supported.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { configuring = null }) { Text("Done") } }
+        )
     }
 
     if (showAddDialog) {
@@ -629,7 +692,6 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
         )
     }
 }
-
 
 @Composable
 private fun SportsPopupPreference(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
