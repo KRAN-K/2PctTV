@@ -630,7 +630,13 @@ class PlayerViewModel(
         val memInfo = ActivityManager.MemoryInfo()
         actManager?.getMemoryInfo(memInfo)
         val totalRamMb = (memInfo.totalMem / (1024 * 1024)).toInt()
-        val isHighRam = (actManager?.memoryClass ?: 192) >= 384 || totalRamMb > 4500
+        val isShield = android.os.Build.MANUFACTURER.contains("NVIDIA", ignoreCase = true) ||
+            android.os.Build.MODEL.contains("SHIELD", ignoreCase = true)
+        val isLowRamDevice = actManager?.isLowRamDevice == true
+        // Shield Pro has 3GB system RAM but is a capable hardware-decoding TV box. Raspberry Pi
+        // Android builds with 4GB+ also qualify for the larger buffer when Android doesn't flag low RAM.
+        val isHighRam = isShield || (!isLowRamDevice &&
+            ((actManager?.memoryClass ?: 192) >= 384 || totalRamMb >= 4096))
         val maxRamBytes = if (isHighRam) 128 * 1024 * 1024 else 64 * 1024 * 1024
         val requestedBytes = bufferMb.coerceIn(25, 100) * 1024 * 1024
         val targetBytes = requestedBytes.coerceAtMost(maxRamBytes)
