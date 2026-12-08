@@ -119,6 +119,10 @@ class PreferencesRepository private constructor(private val context: Context) {
         val SPORTS_REPOSITORY_URLS = stringSetPreferencesKey("sports_repository_urls")
         val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
         val FAVORITE_SPORTS_TEAM_DETAILS = stringPreferencesKey("favorite_sports_team_details")
+        val SPORTS_HOME_POPUP_LIVE = booleanPreferencesKey("sports_home_popup_live")
+        val SPORTS_HOME_POPUP_UPCOMING = booleanPreferencesKey("sports_home_popup_upcoming")
+        val SPORTS_HOME_POPUP_UPDATES = booleanPreferencesKey("sports_home_popup_updates")
+        val SPORTS_HOME_POPUP_SCORES = booleanPreferencesKey("sports_home_popup_scores")
         val ACTIVE_PROVIDER = stringPreferencesKey("active_provider")
         val DISABLED_PLUGINS = stringSetPreferencesKey("disabled_plugins")
         val EXTRA_CONTENT_ENABLED = booleanPreferencesKey("extra_content_enabled")
@@ -430,6 +434,39 @@ class PreferencesRepository private constructor(private val context: Context) {
         }
     }
 
+
+    val sportsHomePopupLive: Flow<Boolean> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_HOME_POPUP_LIVE] ?: true }
+        .distinctUntilChanged()
+
+    val sportsHomePopupUpcoming: Flow<Boolean> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_HOME_POPUP_UPCOMING] ?: true }
+        .distinctUntilChanged()
+
+    val sportsHomePopupUpdates: Flow<Boolean> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_HOME_POPUP_UPDATES] ?: true }
+        .distinctUntilChanged()
+
+    val sportsHomePopupScores: Flow<Boolean> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_HOME_POPUP_SCORES] ?: true }
+        .distinctUntilChanged()
+
+    suspend fun setSportsHomePopupLive(enabled: Boolean) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_POPUP_LIVE] = enabled }
+    }
+    suspend fun setSportsHomePopupUpcoming(enabled: Boolean) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_POPUP_UPCOMING] = enabled }
+    }
+    suspend fun setSportsHomePopupUpdates(enabled: Boolean) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_POPUP_UPDATES] = enabled }
+    }
+    suspend fun setSportsHomePopupScores(enabled: Boolean) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_POPUP_SCORES] = enabled }
+    }
 
     /** Team favorites are independent of movie and TV favorites. */
     val favoriteSportsTeamIds: Flow<Set<String>> = context.preferencesDataStore.data
