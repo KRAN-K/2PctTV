@@ -22,6 +22,7 @@ A repository is a JSON document served over HTTPS:
     "version": "1.0.0",
     "description": "Scores, schedules and standings",
     "apiBaseUrl": "http://192.168.4.112:7000",
+    "healthCheckPath": "/health",
     "sports": ["soccer", "basketball"],
     "leagues": ["MLS", "NBA"],
     "capabilities": ["LIVE_SCORES", "SCHEDULES", "STANDINGS"]
@@ -31,13 +32,13 @@ A repository is a JSON document served over HTTPS:
 
 Allowed capabilities: `LIVE_SCORES`, `SCHEDULES`, `LEAGUES`, `TEAMS`, `ROSTERS`, `STANDINGS`, `PLAYER_STATS`, `TEAM_STATS`, `REPLAYS`, `NEWS`, `AUTHORIZED_STREAMS`, and `NOTIFICATIONS`.
 
-Repository manifest URLs must use HTTPS. Provider API endpoints may use HTTPS, or HTTP only for localhost/private LAN/Tailscale IPv4 hosts so a self-hosted Raspberry Pi service can be used at home. Production service calls still need authentication, timeouts, response-size limits, and server-side outbound destination validation.
+Repository manifest URLs must use HTTPS. Provider API endpoints may use HTTPS, or HTTP only for localhost/private LAN/Tailscale IPv4 hosts so a self-hosted Raspberry Pi service can be used at home. Health-check paths must be safe same-origin absolute paths; query strings, fragments, protocol-relative URLs and path traversal are rejected. The Set Up action calls the declared health endpoint and saves the provider only after an HTTP 2xx response. Redirects are not followed and the request has bounded timeouts.
 
 ## Runtime boundaries
 
 - Android consumes structured JSON APIs; it does not run arbitrary repository JavaScript.
 - Sports providers are isolated from movie/TV scraper storage and plugin settings.
-- Provider priority, enabled state, installed version and health/error state are represented by `SportsProviderState`.
+- Provider priority, enabled state, installed version and health/error state are represented by `SportsProviderState`. The current Set Up flow verifies reachability before persisting an installed provider; a green/connected state means the health endpoint responded, not that every capability is already wired into the app screens.
 - Built-in score/schedule providers should remain available if an optional plugin service is offline.
 - Stream entries must be marked as authorized by the provider. Do not implement protected-stream decryption, DRM circumvention, access-control bypass, or proxying of sources without distribution rights.
 
@@ -49,7 +50,7 @@ The upstream service must remain separate from the existing Railway movie/TV cat
 
 ## Planned follow-on work
 
-1. Implement a sports provider registry/repository store independent from movie/TV plugins.
+1. Finish the sports provider registry/repository store independent from movie/TV plugins and persist health/enable state.
 2. Add a sports service client and normalized endpoints for live, upcoming, results, replays, standings, teams and diagnostics.
 3. Add a Sports Sources manager UI with add/test/enable/disable/update/remove and provider priority controls.
 4. Add Sports Home, Live Now, Upcoming, Replays, My Teams and diagnostics screens.
