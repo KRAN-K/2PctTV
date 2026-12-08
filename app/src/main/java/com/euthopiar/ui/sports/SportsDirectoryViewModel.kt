@@ -22,6 +22,9 @@ data class SportsDirectoryState(
     val favoriteTeams: List<FavoriteSportsTeam> = emptyList(),
     val selectedTeam: SportsTeamProfile? = null,
     val teamRoster: List<SportsPlayer> = emptyList(),
+    val selectedPlayer: SportsPlayerProfile? = null,
+    val playerProfileLoading: Boolean = false,
+    val playerProfileError: String? = null,
     val teamUpcomingEvents: List<TheSportsDbEvent> = emptyList(),
     val teamRecentEvents: List<TheSportsDbEvent> = emptyList(),
     val teamDetailsLoading: Boolean = false,
@@ -39,6 +42,7 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
     private var searchJob: Job? = null
     private var standingsJob: Job? = null
     private var teamDetailsJob: Job? = null
+    private var playerProfileJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -136,10 +140,40 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    fun openPlayer(playerId: String) {
+        playerProfileJob?.cancel()
+        _state.value = _state.value.copy(selectedPlayer = null, playerProfileLoading = true, playerProfileError = null)
+        playerProfileJob = viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { client.playerDetails(playerId) } }
+                .onSuccess { player ->
+                    _state.value = _state.value.copy(
+                        selectedPlayer = player,
+                        playerProfileLoading = false,
+                        playerProfileError = if (player == null) "Player details are not available from the free provider." else null
+                    )
+                }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    _state.value = _state.value.copy(
+                        playerProfileLoading = false,
+                        playerProfileError = error.message ?: "Player profile could not be loaded."
+                    )
+                }
+        }
+    }
+
+    fun closePlayer() {
+        playerProfileJob?.cancel()
+        _state.value = _state.value.copy(selectedPlayer = null, playerProfileLoading = false, playerProfileError = null)
+    }
     fun closeTeam() {
         teamDetailsJob?.cancel()
+        playerProfileJob?.cancel()
         _state.value = _state.value.copy(
             selectedTeam = null,
+            selectedPlayer = null,
+            playerProfileLoading = false,
+            playerProfileError = null,
             teamRoster = emptyList(),
             teamUpcomingEvents = emptyList(),
             teamRecentEvents = emptyList(),
