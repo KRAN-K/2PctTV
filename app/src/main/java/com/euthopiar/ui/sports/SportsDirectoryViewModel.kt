@@ -20,6 +20,8 @@ data class SportsDirectoryState(
     val favoriteTeamIds: Set<String> = emptySet(),
     val selectedTeam: SportsTeamProfile? = null,
     val teamRoster: List<SportsPlayer> = emptyList(),
+    val teamUpcomingEvents: List<TheSportsDbEvent> = emptyList(),
+    val teamRecentEvents: List<TheSportsDbEvent> = emptyList(),
     val teamDetailsLoading: Boolean = false,
     val teamDetailsError: String? = null,
     val error: String? = null,
@@ -93,6 +95,8 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         _state.value = _state.value.copy(
             selectedTeam = null,
             teamRoster = emptyList(),
+            teamUpcomingEvents = emptyList(),
+            teamRecentEvents = emptyList(),
             teamDetailsLoading = true,
             teamDetailsError = null
         )
@@ -101,12 +105,17 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
                 withContext(Dispatchers.IO) {
                     val details = client.teamDetails(teamId)
                         ?: throw IllegalStateException("Team details are not available.")
-                    details to client.teamRoster(teamId)
+                    val roster = client.teamRoster(teamId)
+                    val upcoming = runCatching { client.teamEvents(teamId, upcoming = true) }.getOrDefault(emptyList())
+                    val recent = runCatching { client.teamEvents(teamId, upcoming = false) }.getOrDefault(emptyList())
+                    Triple(details, roster, upcoming to recent)
                 }
-            }.onSuccess { (details, roster) ->
+            }.onSuccess { (details, roster, schedules) ->
                 _state.value = _state.value.copy(
                     selectedTeam = details,
                     teamRoster = roster,
+                    teamUpcomingEvents = schedules.first,
+                    teamRecentEvents = schedules.second,
                     teamDetailsLoading = false,
                     teamDetailsError = null
                 )
@@ -125,6 +134,8 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         _state.value = _state.value.copy(
             selectedTeam = null,
             teamRoster = emptyList(),
+            teamUpcomingEvents = emptyList(),
+            teamRecentEvents = emptyList(),
             teamDetailsLoading = false,
             teamDetailsError = null
         )
