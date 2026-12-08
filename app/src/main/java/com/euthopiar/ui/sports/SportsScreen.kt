@@ -46,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.delay
 
 @Composable
 fun SportsScreen(
@@ -67,12 +66,7 @@ fun SportsScreen(
     val directory by directoryViewModel.state.collectAsState()
     var teamQuery by remember { mutableStateOf("") }
     var leagueId by remember { mutableStateOf("4328") }
-    LaunchedEffect(teamQuery) {
-        if (teamQuery.trim().length >= 2) {
-            delay(450)
-            directoryViewModel.searchTeams(teamQuery)
-        }
-    }
+    var showTeamResults by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("All") }
     val visibleEvents = when (selectedFilter) {
         "Live" -> feed.events.filter { event ->
@@ -246,7 +240,10 @@ fun SportsScreen(
         androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = teamQuery,
-                onValueChange = { teamQuery = it },
+                onValueChange = {
+                    teamQuery = it
+                    showTeamResults = false
+                },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Search or choose a team") },
                 placeholder = { Text("Type at least 2 letters") },
@@ -254,8 +251,8 @@ fun SportsScreen(
                 trailingIcon = { Text(if (teamQuery.isNotBlank()) "⌄" else "⌕") }
             )
             DropdownMenu(
-                expanded = teamQuery.trim().length >= 2 && directory.teams.isNotEmpty(),
-                onDismissRequest = { teamQuery = teamQuery.trim() },
+                expanded = showTeamResults && directory.teams.isNotEmpty(),
+                onDismissRequest = { showTeamResults = false },
                 modifier = Modifier.fillMaxWidth(0.94f)
             ) {
                 directory.teams.take(12).forEach { team ->
@@ -272,19 +269,30 @@ fun SportsScreen(
                         },
                         onClick = {
                             teamQuery = team.name
+                            showTeamResults = false
                             directoryViewModel.openTeam(team.id)
                         }
                     )
                 }
             }
         }
-        if (directory.searching) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                CircularProgressIndicator()
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = {
+                    showTeamResults = false
+                    directoryViewModel.searchTeams(teamQuery)
+                    showTeamResults = true
+                },
+                enabled = teamQuery.trim().length >= 2 && !directory.searching
+            ) { Text(if (directory.searching) "Searching…" else "Find team") }
+            if (directory.searching) CircularProgressIndicator()
         }
         directory.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (teamQuery.trim().length >= 2 && !directory.searching && directory.teams.isEmpty()) {
+        if (showTeamResults && !directory.searching && directory.teams.isEmpty() && directory.error == null) {
             Text("No matching teams found. Try another spelling.", style = MaterialTheme.typography.bodySmall)
         }
         Text("League Standings", style = MaterialTheme.typography.headlineSmall)
