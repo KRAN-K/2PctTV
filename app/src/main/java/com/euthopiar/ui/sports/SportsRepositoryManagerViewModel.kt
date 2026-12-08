@@ -30,6 +30,19 @@ class SportsRepositoryManagerViewModel(application: Application) : AndroidViewMo
 
     private val _entries = kotlinx.coroutines.flow.MutableStateFlow<Map<String, SportsRepositoryEntry>>(emptyMap())
     val entries: StateFlow<Map<String, SportsRepositoryEntry>> = _entries
+    val installedProviders: StateFlow<Set<String>> = preferences.installedSportsProviders
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun installProvider(repositoryUrl: String, pluginId: String) {
+        viewModelScope.launch { preferences.installSportsProvider(providerKey(repositoryUrl, pluginId)) }
+    }
+
+    fun uninstallProvider(repositoryUrl: String, pluginId: String) {
+        viewModelScope.launch { preferences.uninstallSportsProvider(providerKey(repositoryUrl, pluginId)) }
+    }
+
+    fun providerKey(repositoryUrl: String, pluginId: String): String = "$repositoryUrl|$pluginId"
+
     private val _busy = kotlinx.coroutines.flow.MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
 
