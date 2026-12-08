@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 
@@ -106,16 +107,25 @@ fun SportsScreen(
         ) {
             sports.forEach { (label, value) ->
                 if (feed.selectedSport == value) {
-                    Button(onClick = { feedViewModel.selectSport(value) }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(label) }
+                    Button(
+                        onClick = { feedViewModel.selectSport(value) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB00020), contentColor = Color.White)
+                    ) { Text(label, color = Color.White) }
                 } else {
                     OutlinedButton(onClick = { feedViewModel.selectSport(value) }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text(label) }
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             listOf("All", "Live", "Upcoming", "Results").forEach { label ->
                 if (selectedFilter == label) {
-                    Button(onClick = { selectedFilter = label }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(label) }
+                    Button(
+                        onClick = { selectedFilter = label },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB00020), contentColor = Color.White)
+                    ) { Text(label, color = Color.White) }
                 } else {
                     OutlinedButton(onClick = { selectedFilter = label }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text(label) }
                 }
