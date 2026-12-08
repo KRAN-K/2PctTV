@@ -23,6 +23,9 @@ data class SportsDirectoryState(
     val selectedTeam: SportsTeamProfile? = null,
     val teamRoster: List<SportsPlayer> = emptyList(),
     val selectedPlayer: SportsPlayerProfile? = null,
+    val selectedEvent: SportsEventDetails? = null,
+    val eventDetailsLoading: Boolean = false,
+    val eventDetailsError: String? = null,
     val playerProfileLoading: Boolean = false,
     val playerProfileError: String? = null,
     val teamUpcomingEvents: List<TheSportsDbEvent> = emptyList(),
@@ -43,6 +46,7 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
     private var standingsJob: Job? = null
     private var teamDetailsJob: Job? = null
     private var playerProfileJob: Job? = null
+    private var eventDetailsJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -162,6 +166,41 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    fun openEvent(eventId: String) {
+        eventDetailsJob?.cancel()
+        _state.value = _state.value.copy(
+            selectedEvent = null,
+            eventDetailsLoading = true,
+            eventDetailsError = null
+        )
+        eventDetailsJob = viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { client.eventDetails(eventId) } }
+                .onSuccess { event ->
+                    _state.value = _state.value.copy(
+                        selectedEvent = event,
+                        eventDetailsLoading = false,
+                        eventDetailsError = if (event == null) "Event details are not available from the free provider." else null
+                    )
+                }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    _state.value = _state.value.copy(
+                        eventDetailsLoading = false,
+                        eventDetailsError = error.message ?: "Event details could not be loaded."
+                    )
+                }
+        }
+    }
+
+    fun closeEvent() {
+        eventDetailsJob?.cancel()
+        _state.value = _state.value.copy(
+            selectedEvent = null,
+            eventDetailsLoading = false,
+            eventDetailsError = null
+        )
+    }
+
     fun closePlayer() {
         playerProfileJob?.cancel()
         _state.value = _state.value.copy(selectedPlayer = null, playerProfileLoading = false, playerProfileError = null)
@@ -169,6 +208,7 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
     fun closeTeam() {
         teamDetailsJob?.cancel()
         playerProfileJob?.cancel()
+        eventDetailsJob?.cancel()
         _state.value = _state.value.copy(
             selectedTeam = null,
             selectedPlayer = null,
