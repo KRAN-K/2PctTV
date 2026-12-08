@@ -3,12 +3,12 @@ package com.euthopiar.ui.sports
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
 
 data class SportsFeedState(
@@ -45,6 +45,7 @@ class SportsFeedViewModel(
             }.onSuccess { events ->
                 _state.value = _state.value.copy(loading = false, events = events, error = null)
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 _state.value = _state.value.copy(
                     loading = false,
                     error = error.message ?: "Sports data could not be loaded."
