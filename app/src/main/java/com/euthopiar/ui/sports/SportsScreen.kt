@@ -362,7 +362,8 @@ fun SportsScreen(
         )
     }
 
-    if (directory.teamDetailsLoading || directory.teamDetailsError != null || directory.selectedTeam != null) {
+    if (!(directory.eventDetailsLoading || directory.eventDetailsError != null || directory.selectedEvent != null) &&
+        (directory.teamDetailsLoading || directory.teamDetailsError != null || directory.selectedTeam != null)) {
         val team = directory.selectedTeam
         AlertDialog(
             onDismissRequest = { directoryViewModel.closeTeam() },
@@ -393,11 +394,16 @@ fun SportsScreen(
                                 Text("No upcoming fixtures are listed by the free provider.")
                             } else {
                                 directory.teamUpcomingEvents.forEach { event ->
-                                    Text(
-                                        listOfNotNull(event.date, event.time, event.name)
-                                            .filter { it.isNotBlank() }.joinToString(" • "),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            listOfNotNull(event.date, event.time, event.name)
+                                                .filter { it.isNotBlank() }.joinToString(" • "),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
+                                            Text("Event Details")
+                                        }
+                                    }
                                 }
                             }
                             Text("Recent results", style = MaterialTheme.typography.titleMedium)
@@ -407,11 +413,16 @@ fun SportsScreen(
                                 directory.teamRecentEvents.forEach { event ->
                                     val score = listOfNotNull(event.homeScore, event.awayScore)
                                         .takeIf { it.isNotEmpty() }?.joinToString(" – ")
-                                    Text(
-                                        listOfNotNull(event.date, event.name, score)
-                                            .filter { it.isNotBlank() }.joinToString(" • "),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            listOfNotNull(event.date, event.name, score)
+                                                .filter { it.isNotBlank() }.joinToString(" • "),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
+                                            Text("Event Details")
+                                        }
+                                    }
                                 }
                             }
                             Text("Roster", style = MaterialTheme.typography.titleMedium)
