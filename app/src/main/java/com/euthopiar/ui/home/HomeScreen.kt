@@ -77,6 +77,12 @@ import com.euthopiar.ui.components.UpdateInfoDialog
 import com.euthopiar.ui.components.DonationReminderDialog
 import com.euthopiar.data.common.DonationConfig
 import com.euthopiar.data.preferences.PreferencesRepository
+import com.euthopiar.ui.sports.SportsFeedViewModel
+import com.euthopiar.ui.sports.TheSportsDbEvent
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import com.euthopiar.data.update.AppUpdateManager
 import com.euthopiar.data.update.UpdateCheckState
 import kotlinx.coroutines.flow.first
@@ -131,6 +137,10 @@ fun HomeScreen(
     val downloadState by updateManager.downloadState.collectAsState()
     val autoPopupShown by updateManager.autoPopupShownForSession.collectAsState()
     val preferencesRepository = remember(context) { PreferencesRepository.getInstance(context) }
+    val sportsFeedViewModel: SportsFeedViewModel = viewModel()
+    val sportsFeed by sportsFeedViewModel.state.collectAsState()
+    val sportsPopupLive by preferencesRepository.sportsHomePopupLive.collectAsState(initial = true)
+    val sportsPopupUpcoming by preferencesRepository.sportsHomePopupUpcoming.collectAsState(initial = true)
     val autoCheckUpdates by preferencesRepository.autoCheckUpdates.collectAsState(initial = true)
     val skippedUpdateVersion by preferencesRepository.skippedUpdateVersion.collectAsState(initial = "")
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -494,6 +504,24 @@ fun HomeScreen(
                                     .fillMaxSize()
                                     .then(heroStretchModifier)
                             ) {
+                            val liveSportsEvents = sportsFeed.events.filter { event ->
+                                val status = event.status.orEmpty().lowercase()
+                                status.contains("live") || status.contains("progress") || status == "in play" || status == "1h" || status == "2h"
+                            }
+                            val upcomingSportsEvents = sportsFeed.events.filter { event ->
+                                val status = event.status.orEmpty().lowercase()
+                                status.isBlank() || status.contains("not started") || status.contains("scheduled") || status.contains("upcoming")
+                            }
+                            if (sportsPopupLive && liveSportsEvents.isNotEmpty()) {
+                                item(key = "sports_live_alerts", contentType = "sports_alert") {
+                                    HomeSportsAlertCard(title = "Live games", events = liveSportsEvents.take(3))
+                                }
+                            }
+                            if (sportsPopupUpcoming && upcomingSportsEvents.isNotEmpty()) {
+                                item(key = "sports_upcoming_alerts", contentType = "sports_alert") {
+                                    HomeSportsAlertCard(title = "Upcoming games", events = upcomingSportsEvents.take(3))
+                                }
+                            }
                             // 1. Apple TV Style Hero Carousel
                             if (state.heroItems.isNotEmpty()) {
                                 item(key = "hero_carousel", contentType = "hero") {
@@ -1003,6 +1031,20 @@ private fun deduplicateProminentRows(
             }
         } else {
             row
+        }
+    }
+}
+
+@Composable
+private fun HomeSportsAlertCard(title: String, events: List<TheSportsDbEvent>) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            events.forEach { event ->
+                Text(event.name, style = MaterialTheme.typography.bodyMedium)
+                val score = listOfNotNull(event.homeScore, event.awayScore).takeIf { it.isNotEmpty() }?.joinToString(" - ")
+                if (!score.isNullOrBlank()) Text(score, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
