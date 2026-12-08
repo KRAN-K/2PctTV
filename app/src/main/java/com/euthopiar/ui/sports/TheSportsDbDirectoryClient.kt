@@ -83,7 +83,7 @@ class TheSportsDbDirectoryClient(
         val website = item.value("strWebsite")?.let { value ->
             when {
                 value.startsWith("https://", true) -> value
-                value.startsWith("http://", true) -> "https://$value.removePrefix("http://")"
+                value.startsWith("http://", true) -> "https://${value.removePrefix("http://")}"
                 else -> null
             }
         }
