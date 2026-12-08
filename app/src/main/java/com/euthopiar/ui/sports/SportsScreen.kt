@@ -30,7 +30,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.euthopiar.data.preferences.PreferencesRepository
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,6 +55,13 @@ fun SportsScreen(
     feedViewModel: SportsFeedViewModel = viewModel()
 ) {
     val feed by feedViewModel.state.collectAsState()
+    val context = LocalContext.current
+    val preferences = remember(context) { PreferencesRepository.getInstance(context) }
+    val scope = rememberCoroutineScope()
+    val popupLive by preferences.sportsHomePopupLive.collectAsState(initial = true)
+    val popupUpcoming by preferences.sportsHomePopupUpcoming.collectAsState(initial = true)
+    val popupUpdates by preferences.sportsHomePopupUpdates.collectAsState(initial = true)
+    val popupScores by preferences.sportsHomePopupScores.collectAsState(initial = true)
     val uriHandler = LocalUriHandler.current
     val directoryViewModel: SportsDirectoryViewModel = viewModel()
     val directory by directoryViewModel.state.collectAsState()
@@ -314,6 +326,16 @@ fun SportsScreen(
                         }
                     }
                 }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Home screen game popups", style = MaterialTheme.typography.titleMedium)
+                Text("Choose which Sports alerts may appear on the home screen. These preferences are saved on this device.", style = MaterialTheme.typography.bodySmall)
+                SportsPopupPreference("Live games", popupLive) { scope.launch { preferences.setSportsHomePopupLive(it) } }
+                SportsPopupPreference("Upcoming games", popupUpcoming) { scope.launch { preferences.setSportsHomePopupUpcoming(it) } }
+                SportsPopupPreference("Live game updates", popupUpdates) { scope.launch { preferences.setSportsHomePopupUpdates(it) } }
+                SportsPopupPreference("Score changes", popupScores) { scope.launch { preferences.setSportsHomePopupScores(it) } }
             }
         }
         Text("Data provided by TheSportsDB free schedule and directory services. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
@@ -588,5 +610,14 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             },
             dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Cancel") } }
         )
+    }
+}
+
+
+@Composable
+private fun SportsPopupPreference(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
