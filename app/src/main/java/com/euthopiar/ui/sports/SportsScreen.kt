@@ -265,7 +265,7 @@ fun SportsScreen(
                     when {
                         directory.teamDetailsLoading -> CircularProgressIndicator()
                         directory.teamDetailsError != null -> Text(
-                            directory.teamDetailsError,
+                            directory.teamDetailsError.orEmpty(),
                             color = MaterialTheme.colorScheme.error
                         )
                         team != null -> {
