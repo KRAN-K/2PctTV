@@ -568,6 +568,27 @@ fun HomeScreen(
                                 }
                             }
 
+                            // 3. Universal TMDB Top 10 today Row
+                            if (topTenForTab.isNotEmpty()) {
+                                item(key = "universal_top_10", contentType = "top_10") {
+                                    TopTenRow(
+                                        title = if (selectedTab == HomeFilterTab.ANIME) "Top 10 Anime today" else "Top 10 today",
+                                        items = topTenForTab,
+                                        style = top10Style,
+                                        sectionLabelStyle = sectionLabelStyle,
+                                        subtitle = "Updated daily",
+                                        eyebrow = "This week",
+                                        onItemClick = { onMediaClick(it) },
+                                        onItemLongClick = { quickActionItem = it },
+                                        modifier = Modifier.gpuStaggeredEntrance(
+                                            key = "top_10_$selectedTab",
+                                            index = 2,
+                                            revealedKeys = revealedRowKeys
+                                        )
+                                    )
+                                }
+                            }
+
                             // 3. Continue Watching Row
                             if (continueWatching.isNotEmpty()) {
                                 item(key = "continue_watching", contentType = "continue_watching") {
@@ -638,27 +659,6 @@ fun HomeScreen(
                                         modifier = Modifier.gpuStaggeredEntrance(
                                             key = "persistent_watchlist",
                                             index = 1,
-                                            revealedKeys = revealedRowKeys
-                                        )
-                                    )
-                                }
-                            }
-
-                            // 4. Universal TMDB Top 10 today Row
-                            if (topTenForTab.isNotEmpty()) {
-                                item(key = "universal_top_10", contentType = "top_10") {
-                                    TopTenRow(
-                                        title = if (selectedTab == HomeFilterTab.ANIME) "Top 10 Anime today" else "Top 10 today",
-                                        items = topTenForTab,
-                                        style = top10Style,
-                                        sectionLabelStyle = sectionLabelStyle,
-                                        subtitle = "Updated daily",
-                                        eyebrow = "This week",
-                                        onItemClick = { onMediaClick(it) },
-                                        onItemLongClick = { quickActionItem = it },
-                                        modifier = Modifier.gpuStaggeredEntrance(
-                                            key = "top_10_$selectedTab",
-                                            index = 2,
                                             revealedKeys = revealedRowKeys
                                         )
                                     )
