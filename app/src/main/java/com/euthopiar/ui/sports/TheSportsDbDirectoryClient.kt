@@ -15,6 +15,26 @@ data class SportsTeam(
     val badgeUrl: String?
 )
 
+data class SportsTeamProfile(
+    val id: String,
+    val name: String,
+    val description: String,
+    val formed: String,
+    val stadium: String,
+    val location: String,
+    val league: String,
+    val website: String?,
+    val badgeUrl: String?
+)
+
+data class SportsPlayer(
+    val id: String,
+    val name: String,
+    val position: String,
+    val nationality: String,
+    val number: String
+)
+
 data class SportsStanding(
     val rank: String,
     val team: String,
@@ -52,6 +72,51 @@ class TheSportsDbDirectoryClient(
                         badgeUrl = item.value("strBadge")?.takeIf { it.startsWith("https://", true) }
                     )
                 )
+            }
+        }
+    }
+
+    fun teamDetails(teamId: String): SportsTeamProfile? {
+        require(teamId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }
+        val item = getJson("lookupteam.php", "id" to teamId).optJSONArray("teams")
+            ?.optJSONObject(0) ?: return null
+        val website = item.value("strWebsite")?.let { value ->
+            when {
+                value.startsWith("https://", true) -> value
+                value.startsWith("http://", true) -> "https://$value.removePrefix("http://")"
+                else -> null
+            }
+        }
+        return SportsTeamProfile(
+            id = item.value("idTeam") ?: teamId,
+            name = item.value("strTeam") ?: "Unknown team",
+            description = item.value("strDescriptionEN").orEmpty(),
+            formed = item.value("intFormedYear").orEmpty(),
+            stadium = item.value("strStadium").orEmpty(),
+            location = listOfNotNull(item.value("strStadiumLocation"), item.value("strCountry"))
+                .filter { it.isNotBlank() }.joinToString(", "),
+            league = item.value("strLeague").orEmpty(),
+            website = website,
+            badgeUrl = item.value("strBadge")?.takeIf { it.startsWith("https://", true) }
+        )
+    }
+
+    fun teamRoster(teamId: String): List<SportsPlayer> {
+        require(teamId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }
+        val players = getJson("lookup_all_players.php", "id" to teamId).optJSONArray("player")
+            ?: return emptyList()
+        return buildList {
+            for (i in 0 until players.length()) {
+                val item = players.optJSONObject(i) ?: continue
+                val id = item.value("idPlayer") ?: continue
+                val name = item.value("strPlayer") ?: continue
+                add(SportsPlayer(
+                    id = id,
+                    name = name,
+                    position = item.value("strPosition").orEmpty(),
+                    nationality = item.value("strNationality").orEmpty(),
+                    number = item.value("strNumber").orEmpty()
+                ))
             }
         }
     }
