@@ -13,9 +13,20 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 import java.io.IOException
 
 val Context.preferencesDataStore: DataStore<Preferences> by preferencesDataStore(name = "euthopiar_settings")
+
+/** Lightweight team details retained with a Sports favorite for restart-safe display. */
+data class FavoriteSportsTeam(
+    val id: String,
+    val name: String,
+    val sport: String,
+    val league: String,
+    val country: String,
+    val badgeUrl: String?
+)
 
 enum class CardScaleMode(
     val id: String,
@@ -107,6 +118,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val REPOSITORY_URLS = stringSetPreferencesKey("repository_urls")
         val SPORTS_REPOSITORY_URLS = stringSetPreferencesKey("sports_repository_urls")
         val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
+        val FAVORITE_SPORTS_TEAM_DETAILS = stringPreferencesKey("favorite_sports_team_details")
         val ACTIVE_PROVIDER = stringPreferencesKey("active_provider")
         val DISABLED_PLUGINS = stringSetPreferencesKey("disabled_plugins")
         val EXTRA_CONTENT_ENABLED = booleanPreferencesKey("extra_content_enabled")
@@ -429,12 +441,53 @@ class PreferencesRepository private constructor(private val context: Context) {
         }
         .distinctUntilChanged()
 
-    suspend fun setFavoriteSportsTeam(teamId: String, favorite: Boolean) {
-        require(teamId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }
+    /** Saved display metadata lets My Teams render immediately after an app restart. */
+    val favoriteSportsTeams: Flow<List<FavoriteSportsTeam>> = context.preferencesDataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            val json = runCatching {
+                JSONObject(preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] ?: "{}")
+            }.getOrDefault(JSONObject())
+            json.keys().asSequence().mapNotNull { id ->
+                runCatching {
+                    val item = json.getJSONObject(id)
+                    FavoriteSportsTeam(
+                        id = id,
+                        name = item.optString("name"),
+                        sport = item.optString("sport"),
+                        league = item.optString("league"),
+                        country = item.optString("country"),
+                        badgeUrl = item.optString("badgeUrl").takeIf { it.startsWith("https://", true) }
+                    ).takeIf { it.name.isNotBlank() }
+                }.getOrNull()
+            }.toList()
+        }
+        .distinctUntilChanged()
+
+    suspend fun setFavoriteSportsTeam(team: FavoriteSportsTeam, favorite: Boolean) {
+        require(team.id.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }
         context.preferencesDataStore.edit { preferences ->
             val current = preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] ?: emptySet()
             preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] =
-                if (favorite) current + teamId else current - teamId
+                if (favorite) current + team.id else current - team.id
+
+            val details = runCatching {
+                JSONObject(preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] ?: "{}")
+            }.getOrDefault(JSONObject())
+            if (favorite) {
+                details.put(team.id, JSONObject().apply {
+                    put("name", team.name)
+                    put("sport", team.sport)
+                    put("league", team.league)
+                    put("country", team.country)
+                    put("badgeUrl", team.badgeUrl)
+                })
+            } else {
+                details.remove(team.id)
+            }
+            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] = details.toString()
         }
     }
 

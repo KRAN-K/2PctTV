@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.euthopiar.data.preferences.PreferencesRepository
+import com.euthopiar.data.preferences.FavoriteSportsTeam
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,6 +19,7 @@ data class SportsDirectoryState(
     val standingsLoading: Boolean = false,
     val standings: List<SportsStanding> = emptyList(),
     val favoriteTeamIds: Set<String> = emptySet(),
+    val favoriteTeams: List<FavoriteSportsTeam> = emptyList(),
     val selectedTeam: SportsTeamProfile? = null,
     val teamRoster: List<SportsPlayer> = emptyList(),
     val teamUpcomingEvents: List<TheSportsDbEvent> = emptyList(),
@@ -42,6 +44,11 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         viewModelScope.launch {
             preferences.favoriteSportsTeamIds.collect { ids ->
                 _state.value = _state.value.copy(favoriteTeamIds = ids)
+            }
+        }
+        viewModelScope.launch {
+            preferences.favoriteSportsTeams.collect { teams ->
+                _state.value = _state.value.copy(favoriteTeams = teams)
             }
         }
     }
@@ -141,9 +148,17 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         )
     }
 
-    fun setFavorite(teamId: String, favorite: Boolean) {
+    fun setFavorite(team: SportsTeam, favorite: Boolean) {
         viewModelScope.launch {
-            runCatching { preferences.setFavoriteSportsTeam(teamId, favorite) }
+            val savedTeam = FavoriteSportsTeam(
+                id = team.id,
+                name = team.name,
+                sport = team.sport,
+                league = team.league,
+                country = team.country,
+                badgeUrl = team.badgeUrl
+            )
+            runCatching { preferences.setFavoriteSportsTeam(savedTeam, favorite) }
                 .onFailure { error ->
                     _state.value = _state.value.copy(error = error.message ?: "Could not update favorite.")
                 }
