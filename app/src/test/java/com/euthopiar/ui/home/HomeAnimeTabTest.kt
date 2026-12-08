@@ -10,7 +10,7 @@ import org.junit.Test
 class HomeAnimeTabTest {
 
     @Test
-    fun computeHomeTabs_alwaysIncludesAnimeAfterTvShows() {
+    fun computeHomeTabs_onlyShowsAllMoviesTvAndTrending() {
         val movieRow = CatalogRow(
             title = "Trending Movies",
             items = listOf(MediaItem(id = "1", title = "Dune", url = "tmdb://1", posterUrl = null, type = MediaType.MOVIE))
@@ -27,12 +27,12 @@ class HomeAnimeTabTest {
                 HomeFilterTab.ALL,
                 HomeFilterTab.MOVIES,
                 HomeFilterTab.TV_SHOWS,
-                HomeFilterTab.ANIME,
                 HomeFilterTab.TRENDING
             ),
             tabs
         )
-        assertTrue(HomeFilterTab.ANIME in tabs)
+        assertTrue(HomeFilterTab.ANIME !in tabs)
+        assertTrue(HomeFilterTab.SPORTS !in tabs)
     }
 
     @Test
