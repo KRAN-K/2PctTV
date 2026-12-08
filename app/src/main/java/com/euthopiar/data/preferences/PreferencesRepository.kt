@@ -106,6 +106,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val FIRST_DOWNLOAD_ALERT_DISMISSED = booleanPreferencesKey("first_download_alert_dismissed")
         val REPOSITORY_URLS = stringSetPreferencesKey("repository_urls")
         val SPORTS_REPOSITORY_URLS = stringSetPreferencesKey("sports_repository_urls")
+        val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
         val ACTIVE_PROVIDER = stringPreferencesKey("active_provider")
         val DISABLED_PLUGINS = stringSetPreferencesKey("disabled_plugins")
         val EXTRA_CONTENT_ENABLED = booleanPreferencesKey("extra_content_enabled")
@@ -414,6 +415,26 @@ class PreferencesRepository private constructor(private val context: Context) {
         context.preferencesDataStore.edit { preferences ->
             val current = preferences[PreferencesKeys.SPORTS_REPOSITORY_URLS] ?: emptySet()
             preferences[PreferencesKeys.SPORTS_REPOSITORY_URLS] = current - url
+        }
+    }
+
+
+    /** Team favorites are independent of movie and TV favorites. */
+    val favoriteSportsTeamIds: Flow<Set<String>> = context.preferencesDataStore.data
+        .catch { exception ->
+            if (exception is IOException) emit(emptyPreferences()) else throw exception
+        }
+        .map { preferences ->
+            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] ?: emptySet()
+        }
+        .distinctUntilChanged()
+
+    suspend fun setFavoriteSportsTeam(teamId: String, favorite: Boolean) {
+        require(teamId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }
+        context.preferencesDataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] ?: emptySet()
+            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] =
+                if (favorite) current + teamId else current - teamId
         }
     }
 
