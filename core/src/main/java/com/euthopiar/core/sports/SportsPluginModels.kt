@@ -2,24 +2,11 @@ package com.euthopiar.core.sports
 
 import kotlinx.serialization.Serializable
 
-/**
- * Sports plugins are API adapters, not executable Android/JavaScript bundles.
- * This domain is intentionally separate from movie/TV PluginManifest.
- */
+/** Sports plugins are API adapters, not executable Android/JavaScript bundles. */
 @Serializable
 enum class SportsCapability {
-    LIVE_SCORES,
-    SCHEDULES,
-    LEAGUES,
-    TEAMS,
-    ROSTERS,
-    STANDINGS,
-    PLAYER_STATS,
-    TEAM_STATS,
-    REPLAYS,
-    NEWS,
-    AUTHORIZED_STREAMS,
-    NOTIFICATIONS
+    LIVE_SCORES, SCHEDULES, LEAGUES, TEAMS, ROSTERS, STANDINGS,
+    PLAYER_STATS, TEAM_STATS, REPLAYS, NEWS, AUTHORIZED_STREAMS, NOTIFICATIONS
 }
 
 @Serializable
@@ -29,6 +16,7 @@ data class SportsPluginManifest(
     val version: String,
     val description: String = "",
     val apiBaseUrl: String,
+    val healthCheckPath: String = "/health",
     val sports: List<String> = emptyList(),
     val leagues: List<String> = emptyList(),
     val capabilities: Set<SportsCapability> = emptySet(),
@@ -57,12 +45,7 @@ data class SportsProviderState(
 )
 
 @Serializable
-data class SportsTeam(
-    val id: String,
-    val name: String,
-    val shortName: String? = null,
-    val logoUrl: String? = null
-)
+data class SportsTeam(val id: String, val name: String, val shortName: String? = null, val logoUrl: String? = null)
 
 @Serializable
 data class SportsEvent(
