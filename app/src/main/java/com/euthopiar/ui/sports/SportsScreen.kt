@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -382,6 +384,14 @@ fun SportsScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                         player != null -> {
+                            (player.thumbUrl ?: player.cutoutUrl)?.let { imageUrl ->
+                                AsyncImage(
+                                    model = imageUrl,
+                                    contentDescription = "${player.name} player photo",
+                                    modifier = Modifier.fillMaxWidth().height(180.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
                             if (player.team.isNotBlank()) Text("Team: ${player.team}")
                             if (player.sport.isNotBlank()) Text("Sport: ${player.sport}")
                             if (player.position.isNotBlank()) Text("Position: ${player.position}")
