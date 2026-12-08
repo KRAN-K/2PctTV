@@ -201,7 +201,7 @@ fun OnboardingScreen(
     var profilePinHash by remember { mutableStateOf<String?>(null) }
     var profilePlainPin by remember { mutableStateOf<String?>(null) }
 
-    val initialRegionPreset by preferencesRepository.contentRegionPreset.collectAsState(initial = ContentRegionPreset.GLOBAL)
+    val initialRegionPreset by preferencesRepository.contentRegionPreset.collectAsState(initial = ContentRegionPreset.UNITED_STATES)
     var selectedRegionPreset by remember(initialRegionPreset) { mutableStateOf(initialRegionPreset) }
 
     // Page 3: Customize State
