@@ -18,6 +18,10 @@ data class SportsDirectoryState(
     val standingsLoading: Boolean = false,
     val standings: List<SportsStanding> = emptyList(),
     val favoriteTeamIds: Set<String> = emptySet(),
+    val selectedTeam: SportsTeamProfile? = null,
+    val teamRoster: List<SportsPlayer> = emptyList(),
+    val teamDetailsLoading: Boolean = false,
+    val teamDetailsError: String? = null,
     val error: String? = null,
     val standingsError: String? = null
 )
@@ -30,6 +34,7 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
 
     private var searchJob: Job? = null
     private var standingsJob: Job? = null
+    private var teamDetailsJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -81,6 +86,48 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
                     )
                 }
         }
+    }
+
+    fun openTeam(teamId: String) {
+        teamDetailsJob?.cancel()
+        _state.value = _state.value.copy(
+            selectedTeam = null,
+            teamRoster = emptyList(),
+            teamDetailsLoading = true,
+            teamDetailsError = null
+        )
+        teamDetailsJob = viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val details = client.teamDetails(teamId)
+                        ?: throw IllegalStateException("Team details are not available.")
+                    details to client.teamRoster(teamId)
+                }
+            }.onSuccess { (details, roster) ->
+                _state.value = _state.value.copy(
+                    selectedTeam = details,
+                    teamRoster = roster,
+                    teamDetailsLoading = false,
+                    teamDetailsError = null
+                )
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                _state.value = _state.value.copy(
+                    teamDetailsLoading = false,
+                    teamDetailsError = error.message ?: "Team details could not be loaded."
+                )
+            }
+        }
+    }
+
+    fun closeTeam() {
+        teamDetailsJob?.cancel()
+        _state.value = _state.value.copy(
+            selectedTeam = null,
+            teamRoster = emptyList(),
+            teamDetailsLoading = false,
+            teamDetailsError = null
+        )
     }
 
     fun setFavorite(teamId: String, favorite: Boolean) {
