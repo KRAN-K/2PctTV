@@ -117,6 +117,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val FIRST_DOWNLOAD_ALERT_DISMISSED = booleanPreferencesKey("first_download_alert_dismissed")
         val REPOSITORY_URLS = stringSetPreferencesKey("repository_urls")
         val SPORTS_REPOSITORY_URLS = stringSetPreferencesKey("sports_repository_urls")
+        val INSTALLED_SPORTS_PROVIDERS = stringSetPreferencesKey("installed_sports_providers")
         val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
         val FAVORITE_SPORTS_TEAM_DETAILS = stringPreferencesKey("favorite_sports_team_details")
         val SPORTS_HOME_POPUP_LIVE = booleanPreferencesKey("sports_home_popup_live")
@@ -410,6 +411,25 @@ class PreferencesRepository private constructor(private val context: Context) {
         .map { preferences ->
             preferences[PreferencesKeys.FIRST_DOWNLOAD_ALERT_DISMISSED] ?: false
         }
+
+    val installedSportsProviders: Flow<Set<String>> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.INSTALLED_SPORTS_PROVIDERS] ?: emptySet() }
+        .distinctUntilChanged()
+
+    suspend fun installSportsProvider(providerKey: String) {
+        context.preferencesDataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.INSTALLED_SPORTS_PROVIDERS] ?: emptySet()
+            preferences[PreferencesKeys.INSTALLED_SPORTS_PROVIDERS] = current + providerKey
+        }
+    }
+
+    suspend fun uninstallSportsProvider(providerKey: String) {
+        context.preferencesDataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.INSTALLED_SPORTS_PROVIDERS] ?: emptySet()
+            preferences[PreferencesKeys.INSTALLED_SPORTS_PROVIDERS] = current - providerKey
+        }
+    }
 
     /** Sports repositories are stored separately from movie/TV addon repositories. */
     val sportsRepositoryUrls: Flow<Set<String>> = context.preferencesDataStore.data
