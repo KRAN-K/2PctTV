@@ -868,12 +868,111 @@ fun PluginsSettingsPage(
                                         )
                                     )
                                     Text(
-                                        text = "Install any Stremio HTTP addon (manifest.json or stremio://) for additional Movies, Series, Anime, Debrid, and Torrent catalogs & streams.",
+                                        text = "Install compatible Stremio addons by manifest URL, or browse the community catalog to discover more.",
                                         style = TextStyle(
                                             color = PluginsGlassTokens.TextSecondary,
                                             fontSize = 12.sp
                                         )
                                     )
+
+                                    // Featured community addon and catalog discovery shortcuts.
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(PluginsGlassTokens.RadiusCard))
+                                                .background(PluginsGlassTokens.SurfaceLow)
+                                                .border(
+                                                    PluginsGlassTokens.HairlineWidth,
+                                                    PluginsGlassTokens.HairlineBorder,
+                                                    RoundedCornerShape(PluginsGlassTokens.RadiusCard)
+                                                )
+                                                .clickable {
+                                                    runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://stremio-addons.net/addons/nuvio-live-sports"))
+                                                        )
+                                                    }
+                                                }
+                                                .padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Sports,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Nuvio Live Sports",
+                                                    color = Color.White,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = "Open the community listing to view details and its install link",
+                                                    color = PluginsGlassTokens.TextSecondary,
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
+                                                contentDescription = "Open Nuvio Live Sports listing",
+                                                tint = Color.White.copy(alpha = 0.65f),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(PluginsGlassTokens.RadiusCard))
+                                                .background(PluginsGlassTokens.SurfaceLow)
+                                                .border(
+                                                    PluginsGlassTokens.HairlineWidth,
+                                                    PluginsGlassTokens.HairlineBorder,
+                                                    RoundedCornerShape(PluginsGlassTokens.RadiusCard)
+                                                )
+                                                .clickable {
+                                                    runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://stremio-addons.net/addons"))
+                                                        )
+                                                    }
+                                                }
+                                                .padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Explore,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Browse all community addons",
+                                                    color = Color.White,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = "Explore categories, popularity and recently updated addons",
+                                                    color = PluginsGlassTokens.TextSecondary,
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
+                                                contentDescription = "Browse addon catalog",
+                                                tint = Color.White.copy(alpha = 0.65f),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
 
                                     PluginsGlassInputField(
                                         value = addonUrlInput,
