@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,6 +47,7 @@ fun SportsScreen(
     feedViewModel: SportsFeedViewModel = viewModel()
 ) {
     val feed by feedViewModel.state.collectAsState()
+    val uriHandler = LocalUriHandler.current
     val directoryViewModel: SportsDirectoryViewModel = viewModel()
     val directory by directoryViewModel.state.collectAsState()
     var teamQuery by remember { mutableStateOf("") }
@@ -349,8 +351,10 @@ fun SportsScreen(
                                 Text("About", style = MaterialTheme.typography.titleMedium)
                                 Text(event.description)
                             }
-                            if (event.videoUrl != null) {
-                                Text("Video link: ${event.videoUrl}", style = MaterialTheme.typography.bodySmall)
+                            event.videoUrl?.takeIf { it.startsWith("https://", ignoreCase = true) }?.let { videoUrl ->
+                                TextButton(onClick = { runCatching { uriHandler.openUri(videoUrl) } }) {
+                                    Text("Watch video / highlights")
+                                }
                             }
                         }
                     }
