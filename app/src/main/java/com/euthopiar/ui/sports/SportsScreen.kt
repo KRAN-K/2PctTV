@@ -584,9 +584,9 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
         val notInstalledCount = availableProviders.count { (url, plugin) -> viewModel.providerKey(url, plugin.id) !in installed }
         if (availableProviders.isNotEmpty()) {
             Button(onClick = { availableProviders.forEach { (url, plugin) -> viewModel.installProvider(url, plugin.id) } }, enabled = notInstalledCount > 0) {
-                Text(if (notInstalledCount == 0) "All providers are set up" else "Set Up All ($notInstalledCount)")
+                Text(if (notInstalledCount == 0) "All providers added" else "Add All ($notInstalledCount)")
             }
-            Text("One tap adds every listed provider to this app. Providers requiring accounts or external setup will be identified separately.", style = MaterialTheme.typography.bodySmall)
+            Text("One tap saves every listed provider in this app. Providers requiring accounts or external setup will be identified separately.", style = MaterialTheme.typography.bodySmall)
         }
         if (busy) CircularProgressIndicator()
         if (repositoryUrls.isEmpty()) {
@@ -621,15 +621,13 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                                         Text(plugin.description.ifBlank { "Sports provider" }, style = MaterialTheme.typography.bodySmall)
                                         Text("v${plugin.version} • ${plugin.sports.joinToString().ifBlank { "Multiple sports" }}",
                                             style = MaterialTheme.typography.labelSmall)
-                                        if (isInstalled) Text("Ready in this app", color = MaterialTheme.colorScheme.primary,
+                                        if (isInstalled) Text("Added to this app", color = MaterialTheme.colorScheme.primary,
                                             style = MaterialTheme.typography.labelMedium)
                                         Button(
-                                            onClick = {
-                                                if (!isInstalled) viewModel.installProvider(url, plugin.id)
-                                                else advanced = plugin to url
-                                            },
+                                            onClick = { viewModel.installProvider(url, plugin.id) },
+                                            enabled = !isInstalled,
                                             modifier = Modifier.fillMaxWidth()
-                                        ) { Text(if (isInstalled) "Set Up Complete" else "Set Up") }
+                                        ) { Text(if (isInstalled) "Added" else "Set Up") }
                                         TextButton(onClick = { advanced = plugin to url }) { Text("Advanced options") }
                                         if (copiedManifest == plugin.id) Text("Manifest URL copied",
                                             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
