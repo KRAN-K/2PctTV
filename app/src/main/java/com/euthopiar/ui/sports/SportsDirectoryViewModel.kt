@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.euthopiar.data.preferences.PreferencesRepository
 import com.euthopiar.data.preferences.FavoriteSportsTeam
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,12 +120,19 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         teamDetailsJob = viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val details = client.teamDetails(teamId)
-                        ?: throw IllegalStateException("Team details are not available.")
-                    val roster = client.teamRoster(teamId)
-                    val upcoming = runCatching { client.teamEvents(teamId, upcoming = true) }.getOrDefault(emptyList())
-                    val recent = runCatching { client.teamEvents(teamId, upcoming = false) }.getOrDefault(emptyList())
-                    Triple(details, roster, upcoming to recent)
+                    coroutineScope {
+                        val detailsTask = async { client.teamDetails(teamId) }
+                        val rosterTask = async { client.teamRoster(teamId) }
+                        val upcomingTask = async {
+                            runCatching { client.teamEvents(teamId, upcoming = true) }.getOrDefault(emptyList())
+                        }
+                        val recentTask = async {
+                            runCatching { client.teamEvents(teamId, upcoming = false) }.getOrDefault(emptyList())
+                        }
+                        val details = detailsTask.await()
+                            ?: throw IllegalStateException("Team details are not available.")
+                        Triple(details, rosterTask.await(), upcomingTask.await() to recentTask.await())
+                    }
                 }
             }.onSuccess { (details, roster, schedules) ->
                 _state.value = _state.value.copy(

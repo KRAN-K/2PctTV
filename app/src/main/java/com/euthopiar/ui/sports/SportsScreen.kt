@@ -18,6 +18,8 @@ import androidx.compose.material3.DropdownMenuItem
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.delay
 
 @Composable
 fun SportsScreen(
@@ -67,12 +68,7 @@ fun SportsScreen(
     val directory by directoryViewModel.state.collectAsState()
     var teamQuery by remember { mutableStateOf("") }
     var leagueId by remember { mutableStateOf("4328") }
-    LaunchedEffect(teamQuery) {
-        if (teamQuery.trim().length >= 2) {
-            delay(450)
-            directoryViewModel.searchTeams(teamQuery)
-        }
-    }
+    var showTeamResults by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("All") }
     val visibleEvents = when (selectedFilter) {
         "Live" -> feed.events.filter { event ->
@@ -246,7 +242,10 @@ fun SportsScreen(
         androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = teamQuery,
-                onValueChange = { teamQuery = it },
+                onValueChange = {
+                    teamQuery = it
+                    showTeamResults = false
+                },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Search or choose a team") },
                 placeholder = { Text("Type at least 2 letters") },
@@ -254,8 +253,8 @@ fun SportsScreen(
                 trailingIcon = { Text(if (teamQuery.isNotBlank()) "⌄" else "⌕") }
             )
             DropdownMenu(
-                expanded = teamQuery.trim().length >= 2 && directory.teams.isNotEmpty(),
-                onDismissRequest = { teamQuery = teamQuery.trim() },
+                expanded = showTeamResults && directory.teams.isNotEmpty(),
+                onDismissRequest = { showTeamResults = false },
                 modifier = Modifier.fillMaxWidth(0.94f)
             ) {
                 directory.teams.take(12).forEach { team ->
@@ -272,19 +271,30 @@ fun SportsScreen(
                         },
                         onClick = {
                             teamQuery = team.name
+                            showTeamResults = false
                             directoryViewModel.openTeam(team.id)
                         }
                     )
                 }
             }
         }
-        if (directory.searching) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                CircularProgressIndicator()
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = {
+                    showTeamResults = false
+                    directoryViewModel.searchTeams(teamQuery)
+                    showTeamResults = true
+                },
+                enabled = teamQuery.trim().length >= 2 && !directory.searching
+            ) { Text(if (directory.searching) "Searching…" else "Find team") }
+            if (directory.searching) CircularProgressIndicator()
         }
         directory.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (teamQuery.trim().length >= 2 && !directory.searching && directory.teams.isEmpty()) {
+        if (showTeamResults && !directory.searching && directory.teams.isEmpty() && directory.error == null) {
             Text("No matching teams found. Try another spelling.", style = MaterialTheme.typography.bodySmall)
         }
         Text("League Standings", style = MaterialTheme.typography.headlineSmall)
@@ -552,9 +562,15 @@ fun SportsScreen(
 fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerViewModel = viewModel()) {
     val repositoryUrls by viewModel.repositoryUrls.collectAsState()
     val entries by viewModel.entries.collectAsState()
+    val installed by viewModel.installedProviders.collectAsState()
     val busy by viewModel.busy.collectAsState()
+    val uriHandler = LocalUriHandler.current
+    val clipboard = LocalClipboardManager.current
     var showAddDialog by remember { mutableStateOf(false) }
     var urlInput by remember { mutableStateOf("") }
+    var configuring by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
+    var advanced by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
+    var copiedManifest by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -562,8 +578,16 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             OutlinedButton(onClick = onBack) { Text("Back") }
             Text("Sports Sources", style = MaterialTheme.typography.headlineMedium)
         }
-        Text("These sources are stored separately from movie and TV plugins.", style = MaterialTheme.typography.bodyMedium)
+        Text("Sports providers are managed separately from movie and TV plugins.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = { showAddDialog = true }, enabled = !busy) { Text("Add Sports Repository") }
+        val availableProviders = entries.values.flatMap { entry -> entry.manifest?.plugins.orEmpty().map { plugin -> entry.url to plugin } }
+        val notInstalledCount = availableProviders.count { (url, plugin) -> viewModel.providerKey(url, plugin.id) !in installed }
+        if (availableProviders.isNotEmpty()) {
+            Button(onClick = { availableProviders.forEach { (url, plugin) -> viewModel.installProvider(url, plugin.id) } }, enabled = notInstalledCount > 0) {
+                Text(if (notInstalledCount == 0) "All providers added" else "Add All ($notInstalledCount)")
+            }
+            Text("One tap saves every listed provider in this app. Providers requiring accounts or external setup will be identified separately.", style = MaterialTheme.typography.bodySmall)
+        }
         if (busy) CircularProgressIndicator()
         if (repositoryUrls.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
@@ -577,7 +601,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
         repositoryUrls.sorted().forEach { url ->
             val entry = entries[url]
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(entry?.manifest?.name ?: url, style = MaterialTheme.typography.titleMedium)
                     Text(url, style = MaterialTheme.typography.bodySmall)
                     when {
@@ -585,6 +609,31 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                         entry?.manifest != null -> {
                             Text(entry.manifest.description.ifBlank { "Sports repository connected" }, style = MaterialTheme.typography.bodyMedium)
                             Text("${entry.manifest.plugins.size} provider(s) listed", style = MaterialTheme.typography.bodySmall)
+                            entry.manifest.plugins.forEach { plugin ->
+                                val key = viewModel.providerKey(url, plugin.id)
+                                val isInstalled = key in installed
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(plugin.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(plugin.description.ifBlank { "Sports provider" }, style = MaterialTheme.typography.bodySmall)
+                                        Text("v${plugin.version} • ${plugin.sports.joinToString().ifBlank { "Multiple sports" }}",
+                                            style = MaterialTheme.typography.labelSmall)
+                                        if (isInstalled) Text("Added to this app", color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelMedium)
+                                        Button(
+                                            onClick = { viewModel.installProvider(url, plugin.id) },
+                                            enabled = !isInstalled,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text(if (isInstalled) "Added" else "Set Up") }
+                                        TextButton(onClick = { advanced = plugin to url }) { Text("Advanced options") }
+                                        if (copiedManifest == plugin.id) Text("Manifest URL copied",
+                                            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
                         }
                         entry?.error != null -> Text("Connection error: ${entry.error}", color = MaterialTheme.colorScheme.error)
                         else -> Text("Loading repository…")
@@ -597,6 +646,54 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+
+    advanced?.let { (plugin, manifestUrl) ->
+        AlertDialog(
+            onDismissRequest = { advanced = null },
+            title = { Text("Advanced options") },
+            text = { Text("These actions are optional. Normal setup is handled by the Set Up button.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    advanced = null
+                    configuring = plugin to manifestUrl
+                }) { Text("Configure") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        runCatching { uriHandler.openUri(plugin.homepage ?: plugin.apiBaseUrl) }
+                        advanced = null
+                    }) { Text("Open web") }
+                    TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(manifestUrl))
+                        copiedManifest = plugin.id
+                        advanced = null
+                    }) { Text("Copy manifest") }
+                }
+            }
+        )
+    }
+
+    configuring?.let { (plugin, manifestUrl) ->
+        AlertDialog(
+            onDismissRequest = { configuring = null },
+            title = { Text("Configure ${plugin.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(plugin.description.ifBlank { "Sports provider settings" })
+                    Text("API endpoint", style = MaterialTheme.typography.labelLarge)
+                    Text(plugin.apiBaseUrl, style = MaterialTheme.typography.bodySmall)
+                    Text("Sports: ${plugin.sports.joinToString().ifBlank { "Not specified" }}")
+                    Text("Leagues: ${plugin.leagues.joinToString().ifBlank { "Not specified" }}")
+                    Text("Capabilities: ${plugin.capabilities.joinToString { it.name.replace('_', ' ') }.ifBlank { "Not specified" }}")
+                    Text("Manifest: $manifestUrl", style = MaterialTheme.typography.bodySmall)
+                    Text("These settings are read from the provider manifest. Editable credentials and provider-specific options will appear here when supported.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { configuring = null }) { Text("Done") } }
+        )
     }
 
     if (showAddDialog) {
@@ -621,7 +718,6 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
         )
     }
 }
-
 
 @Composable
 private fun SportsPopupPreference(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
