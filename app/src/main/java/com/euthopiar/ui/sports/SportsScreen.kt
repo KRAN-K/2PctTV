@@ -268,17 +268,36 @@ fun SportsScreen(
             }
         }
         directory.standingsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (directory.standings.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                listOf("GP", "W", "D", "L", "GF", "GA", "GD", "PTS").forEach { label ->
+                    Text(label, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         directory.standings.forEach { standing ->
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("${standing.rank}. ${standing.team}", modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium)
-                    Text("${standing.played} GP  •  ${standing.points} PTS",
-                        style = MaterialTheme.typography.labelMedium)
+                    Text("${standing.rank}. ${standing.team}",
+                        style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        listOf(
+                            standing.played, standing.wins, standing.draws, standing.losses,
+                            standing.goalsFor, standing.goalsAgainst, standing.goalDifference, standing.points
+                        ).forEach { value ->
+                            Text(value.ifBlank { "–" }, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
         }
