@@ -3,6 +3,8 @@ package com.euthopiar.ui.sports
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.ByteArrayOutputStream
+import java.time.LocalDate
 import java.net.URLEncoder
 
 /**
@@ -27,7 +29,9 @@ class TheSportsDbClient(
     private val apiKey: String = FREE_API_KEY
 ) {
     fun eventsForDate(date: String, sport: String? = null): List<TheSportsDbEvent> {
-        require(date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Date must use YYYY-MM-DD." }
+        require(runCatching { LocalDate.parse(date) }.isSuccess) { "Date must use YYYY-MM-DD." }
+        require(apiKey.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid sports provider key." }
+        require(sport == null || sport.length <= 60) { "Sport filter is too long." }
         val query = buildString {
             append("d=").append(encode(date))
             if (!sport.isNullOrBlank()) append("&s=").append(encode(sport))
@@ -44,10 +48,19 @@ class TheSportsDbClient(
         try {
             val code = connection.responseCode
             require(code in 200..299) { "Sports provider returned HTTP $code." }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            require(body.toByteArray(Charsets.UTF_8).size <= MAX_RESPONSE_BYTES) {
-                "Sports provider response was too large."
+            val bodyBytes = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_RESPONSE_BYTES) { "Sports provider response was too large." }
+                    bodyBytes.write(buffer, 0, count)
+                }
             }
+            val body = bodyBytes.toString(Charsets.UTF_8.name())
             val events = JSONObject(body).optJSONArray("events") ?: return emptyList()
             return buildList {
                 for (index in 0 until events.length()) {
