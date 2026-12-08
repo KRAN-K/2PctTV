@@ -121,6 +121,34 @@ class TheSportsDbDirectoryClient(
         }
     }
 
+    /** Recent and upcoming fixtures for a team, using documented v1 endpoints. */
+    fun teamEvents(teamId: String, upcoming: Boolean): List<TheSportsDbEvent> {
+        require(teamId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }
+        val endpoint = if (upcoming) "eventsnext.php" else "eventslast.php"
+        val events = getJson(endpoint, "id" to teamId).optJSONArray("events") ?: return emptyList()
+        return buildList {
+            for (index in 0 until events.length()) {
+                val item = events.optJSONObject(index) ?: continue
+                val id = item.value("idEvent") ?: continue
+                add(
+                    TheSportsDbEvent(
+                        id = id,
+                        name = item.value("strEvent") ?: "Event",
+                        sport = item.value("strSport").orEmpty(),
+                        league = item.value("strLeague").orEmpty(),
+                        homeTeam = item.value("strHomeTeam") ?: "TBD",
+                        awayTeam = item.value("strAwayTeam") ?: "TBD",
+                        homeScore = item.value("intHomeScore"),
+                        awayScore = item.value("intAwayScore"),
+                        date = item.value("dateEvent").orEmpty(),
+                        time = item.value("strTime"),
+                        status = item.value("strStatus")
+                    )
+                )
+            }
+        }
+    }
+
     fun leagueTable(leagueId: String): List<SportsStanding> {
         require(leagueId.matches(Regex("\\d{1,12}"))) { "League ID must contain digits only." }
         val json = getJson("lookuptable.php", "l" to leagueId)

@@ -278,6 +278,32 @@ fun SportsScreen(
                                 Text("About", style = MaterialTheme.typography.titleMedium)
                                 Text(team.description)
                             }
+                            Text("Upcoming games", style = MaterialTheme.typography.titleMedium)
+                            if (directory.teamUpcomingEvents.isEmpty()) {
+                                Text("No upcoming fixtures are listed by the free provider.")
+                            } else {
+                                directory.teamUpcomingEvents.forEach { event ->
+                                    Text(
+                                        listOfNotNull(event.date, event.time, event.name)
+                                            .filter { it.isNotBlank() }.joinToString(" • "),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                            Text("Recent results", style = MaterialTheme.typography.titleMedium)
+                            if (directory.teamRecentEvents.isEmpty()) {
+                                Text("No recent results are listed by the free provider.")
+                            } else {
+                                directory.teamRecentEvents.forEach { event ->
+                                    val score = listOfNotNull(event.homeScore, event.awayScore)
+                                        .takeIf { it.isNotEmpty() }?.joinToString(" – ")
+                                    Text(
+                                        listOfNotNull(event.date, event.name, score)
+                                            .filter { it.isNotBlank() }.joinToString(" • "),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
                             Text("Roster", style = MaterialTheme.typography.titleMedium)
                             if (directory.teamRoster.isEmpty()) {
                                 Text("No player roster is available from the free provider.")
