@@ -89,7 +89,7 @@ fun ProfileAvatarImage(
                     Modifier
                 }
             )
-            .background(Color.White),
+            .background(EuthopiarColors.SurfaceLow),
         contentAlignment = Alignment.Center,
     ) {
         if (avatarId.isBlank()) {
