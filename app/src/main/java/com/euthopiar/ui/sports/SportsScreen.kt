@@ -177,6 +177,9 @@ fun SportsScreen(
                         listOfNotNull(event.date, event.time, event.status).joinToString(" • "),
                         style = MaterialTheme.typography.bodySmall
                     )
+                    TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
+                        Text("Event Details")
+                    }
                 }
             }
         }
@@ -303,6 +306,60 @@ fun SportsScreen(
         }
         Text("Data provided by TheSportsDB free schedule and directory services. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onManageSources) { Text("Manage Sports Sources") }
+    }
+
+    if (directory.eventDetailsLoading || directory.eventDetailsError != null || directory.selectedEvent != null) {
+        val event = directory.selectedEvent
+        AlertDialog(
+            onDismissRequest = { directoryViewModel.closeEvent() },
+            title = { Text(event?.name ?: "Event Details") },
+            text = {
+                Column(
+                    modifier = Modifier.height(380.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when {
+                        directory.eventDetailsLoading -> CircularProgressIndicator()
+                        directory.eventDetailsError != null -> Text(
+                            directory.eventDetailsError.orEmpty(),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        event != null -> {
+                            (event.posterUrl ?: event.thumbnailUrl)?.let { imageUrl ->
+                                AsyncImage(
+                                    model = imageUrl,
+                                    contentDescription = "${event.name} event image",
+                                    modifier = Modifier.fillMaxWidth().height(170.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                            if (event.league.isNotBlank()) Text("League: ${event.league}")
+                            if (event.season.isNotBlank()) Text("Season: ${event.season}")
+                            if (event.sport.isNotBlank()) Text("Sport: ${event.sport}")
+                            Text(
+                                "${event.homeTeam}  ${event.homeScore ?: "–"}  -  ${event.awayScore ?: "–"}  ${event.awayTeam}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            val timing = listOfNotNull(event.date, event.time, event.status)
+                                .filter { it.isNotBlank() }.joinToString(" • ")
+                            if (timing.isNotBlank()) Text(timing)
+                            if (event.venue.isNotBlank()) Text("Venue: ${event.venue}")
+                            if (event.location.isNotBlank()) Text("Location: ${event.location}")
+                            if (event.description.isNotBlank()) {
+                                Text("About", style = MaterialTheme.typography.titleMedium)
+                                Text(event.description)
+                            }
+                            if (event.videoUrl != null) {
+                                Text("Video link: ${event.videoUrl}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { directoryViewModel.closeEvent() }) { Text("Close") }
+            }
+        )
     }
 
     if (directory.teamDetailsLoading || directory.teamDetailsError != null || directory.selectedTeam != null) {
