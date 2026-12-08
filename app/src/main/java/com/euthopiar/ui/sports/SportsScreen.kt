@@ -217,7 +217,7 @@ fun SportsScreen(
             style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(
             value = leagueId,
-            onValueChange = { leagueId = it.filter(Char::isDigit).take(12) },
+            onValueChange = { leagueId = it.filter { character -> character.isDigit() }.take(12) },
             label = { Text("League ID") },
             singleLine = true
         )
