@@ -708,8 +708,6 @@ internal fun computeHomeTabs(rows: List<CatalogRow>): List<HomeFilterTab> {
     val tabs = mutableListOf(HomeFilterTab.ALL)
     if (hasMovies) tabs.add(HomeFilterTab.MOVIES)
     if (hasTv) tabs.add(HomeFilterTab.TV_SHOWS)
-    tabs.add(HomeFilterTab.ANIME)
-    tabs.add(HomeFilterTab.SPORTS)
     if (hasTrending) tabs.add(HomeFilterTab.TRENDING)
     return tabs
 }
