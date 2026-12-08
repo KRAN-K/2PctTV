@@ -292,27 +292,30 @@ fun SpotlightWalkthroughOverlay(
                 }
         )
 
-        // 2. Background Touch Blocker
-        val tolerancePx = with(density) { Dimens.spacing8.toPx() }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(1f)
-                .pointerInput(target) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                        val inHole = target != null && (
-                            down.position.x >= (target.bounds.left - tolerancePx) &&
-                            down.position.x <= (target.bounds.right + tolerancePx) &&
-                            down.position.y >= (target.bounds.top - tolerancePx) &&
-                            down.position.y <= (target.bounds.bottom + tolerancePx)
-                        )
-                        if (!inHole) {
-                            down.consume()
+        // Keep the repository step scrollable so first-run users can reach the setup controls.
+        // Earlier steps remain modal; step 3 deliberately lets vertical scrolling pass through.
+        if (step != WalkthroughStep.STEP_3_INSTALL_REPO) {
+            val tolerancePx = with(density) { Dimens.spacing8.toPx() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(1f)
+                    .pointerInput(target) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                            val inHole = target != null && (
+                                down.position.x >= (target.bounds.left - tolerancePx) &&
+                                down.position.x <= (target.bounds.right + tolerancePx) &&
+                                down.position.y >= (target.bounds.top - tolerancePx) &&
+                                down.position.y <= (target.bounds.bottom + tolerancePx)
+                            )
+                            if (!inHole) {
+                                down.consume()
+                            }
                         }
                     }
-                }
-        )
+            )
+        }
 
         // 3. Highlight Click Handler (For Step 1 Profile & Step 2 Plugins)
         if (target != null && !target.isInteractive && cutoutAlpha.value > 0.4f) {

@@ -44,6 +44,8 @@ jobs:
 
       - name: Build release APK
         if: env.SKIP != 'true'
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
           chmod +x gradlew
           EUTHOPIAR_KEYSTORE="$HOME/.android/debug.keystore" ./gradlew :app:assembleRelease --no-daemon
