@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -220,42 +222,49 @@ fun SportsScreen(
         }
         Text("Find Team", style = MaterialTheme.typography.headlineSmall)
         Text("Search the team directory, then save your team to My Teams.", style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(
-            value = teamQuery,
-            onValueChange = { teamQuery = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Team name") },
-            singleLine = true
-        )
+        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = teamQuery,
+                onValueChange = { teamQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Search or choose a team") },
+                placeholder = { Text("Type at least 2 letters") },
+                singleLine = true,
+                trailingIcon = { Text(if (teamQuery.isNotBlank()) "⌄" else "⌕") }
+            )
+            DropdownMenu(
+                expanded = teamQuery.trim().length >= 2 && directory.teams.isNotEmpty(),
+                onDismissRequest = { teamQuery = teamQuery.trim() },
+                modifier = Modifier.fillMaxWidth(0.94f)
+            ) {
+                directory.teams.take(12).forEach { team ->
+                    DropdownMenuItem(
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(team.name, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    listOf(team.league, team.sport, team.country)
+                                        .filter { it.isNotBlank() }.joinToString(" • "),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        },
+                        onClick = {
+                            teamQuery = team.name
+                            directoryViewModel.openTeam(team.id)
+                        }
+                    )
+                }
+            }
+        }
         if (directory.searching) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 CircularProgressIndicator()
             }
         }
         directory.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        directory.teams.forEach { team ->
-            val favorite = team.id in directory.favoriteTeamIds
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(team.name, style = MaterialTheme.typography.titleMedium)
-                        Text(listOf(team.league, team.sport, team.country).filter { it.isNotBlank() }.joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        TextButton(onClick = { directoryViewModel.openTeam(team.id) }) {
-                            Text("Team Profile")
-                        }
-                        TextButton(onClick = { directoryViewModel.setFavorite(team, !favorite) }) {
-                            Text(if (favorite) "★ Saved" else "☆ Save")
-                        }
-                    }
-                }
-            }
+        if (teamQuery.trim().length >= 2 && !directory.searching && directory.teams.isEmpty()) {
+            Text("No matching teams found. Try another spelling.", style = MaterialTheme.typography.bodySmall)
         }
         Text("League Standings", style = MaterialTheme.typography.headlineSmall)
         Text("Enter a TheSportsDB league ID. Featured soccer leagues have the broadest free-tier table coverage.",
