@@ -1,0 +1,32 @@
+# Google sign-in build configuration
+
+Google Cloud Sync uses Credential Manager with a Google **Web application OAuth client ID** as its server client ID. The app cannot create this ID automatically; it must come from the Google Cloud project that is configured as the Google identity provider for the Supabase project.
+
+## Configure a local build
+
+Add this entry to the untracked `local.properties` file at the repository root:
+
+```properties
+GOOGLE_WEB_CLIENT_ID=YOUR_WEB_APPLICATION_CLIENT_ID.apps.googleusercontent.com
+```
+
+The Gradle build also accepts the same value from the `GOOGLE_WEB_CLIENT_ID` environment variable or Gradle property.
+
+## Configure GitHub release builds
+
+In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret** and create:
+
+- Name: `GOOGLE_WEB_CLIENT_ID`
+- Value: the Web application OAuth client ID from Google Cloud Console (not the Android OAuth client ID, API key, or client secret).
+
+The APK release workflow passes this secret into the Gradle build. If the secret is absent, the app still builds, but Google Cloud Sync sign-in reports that the client ID is not configured.
+
+## Google Cloud / Supabase checks
+
+1. In Google Cloud Console, select the same project used for Supabase Google authentication.
+2. Create or identify an OAuth client of type **Web application**.
+3. Ensure the authorized redirect URI matches the callback URL configured by the Supabase Google provider.
+4. In Supabase Dashboard → Authentication → Providers → Google, enable Google and configure its Client ID and Client Secret.
+5. Store only the Web client ID in this app's build configuration. Keep the Google client secret in Supabase; never put it in the APK or GitHub workflow.
+
+The Web client ID is an identifier, not a secret. The Google client secret must never be committed or packaged.
