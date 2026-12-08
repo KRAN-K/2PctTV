@@ -35,6 +35,22 @@ data class SportsPlayer(
     val number: String
 )
 
+data class SportsPlayerProfile(
+    val id: String,
+    val name: String,
+    val team: String,
+    val sport: String,
+    val position: String,
+    val nationality: String,
+    val number: String,
+    val dateBorn: String,
+    val birthLocation: String,
+    val height: String,
+    val weight: String,
+    val description: String,
+    val thumbUrl: String?,
+    val cutoutUrl: String?
+)
 data class SportsStanding(
     val rank: String,
     val team: String,
@@ -121,6 +137,28 @@ class TheSportsDbDirectoryClient(
         }
     }
 
+    /** Loads a single player profile only after a roster entry is selected. */
+    fun playerDetails(playerId: String): SportsPlayerProfile? {
+        require(playerId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid player ID." }
+        val item = getJson("lookupplayer.php", "id" to playerId).optJSONArray("players")
+            ?.optJSONObject(0) ?: return null
+        return SportsPlayerProfile(
+            id = item.value("idPlayer") ?: playerId,
+            name = item.value("strPlayer") ?: "Unknown player",
+            team = item.value("strTeam").orEmpty(),
+            sport = item.value("strSport").orEmpty(),
+            position = item.value("strPosition").orEmpty(),
+            nationality = item.value("strNationality").orEmpty(),
+            number = item.value("strNumber").orEmpty(),
+            dateBorn = item.value("dateBorn").orEmpty(),
+            birthLocation = item.value("strBirthLocation").orEmpty(),
+            height = item.value("strHeight").orEmpty(),
+            weight = item.value("strWeight").orEmpty(),
+            description = item.value("strDescriptionEN").orEmpty(),
+            thumbUrl = item.value("strThumb")?.takeIf { it.startsWith("https://", true) },
+            cutoutUrl = item.value("strCutout")?.takeIf { it.startsWith("https://", true) }
+        )
+    }
     /** Recent and upcoming fixtures for a team, using documented v1 endpoints. */
     fun teamEvents(teamId: String, upcoming: Boolean): List<TheSportsDbEvent> {
         require(teamId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }

@@ -342,13 +342,14 @@ fun SportsScreen(
                             } else {
                                 directory.teamRoster.forEach { player ->
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            listOfNotNull(
-                                                player.number.takeIf { it.isNotBlank() }?.let { "#$it" },
-                                                player.name
-                                            ).joinToString("  "),
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
+                                        TextButton(onClick = { directoryViewModel.openPlayer(player.id) }) {
+                                            Text(
+                                                listOfNotNull(
+                                                    player.number.takeIf { it.isNotBlank() }?.let { "#$it" },
+                                                    player.name
+                                                ).joinToString("  ")
+                                            )
+                                        }
                                         val meta = listOf(player.position, player.nationality)
                                             .filter { it.isNotBlank() }.joinToString(" • ")
                                         if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodySmall)
@@ -361,6 +362,45 @@ fun SportsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { directoryViewModel.closeTeam() }) { Text("Close") }
+            }
+        )
+    }
+    if (directory.playerProfileLoading || directory.playerProfileError != null || directory.selectedPlayer != null) {
+        val player = directory.selectedPlayer
+        AlertDialog(
+            onDismissRequest = { directoryViewModel.closePlayer() },
+            title = { Text(player?.name ?: "Player Profile") },
+            text = {
+                Column(
+                    modifier = Modifier.height(360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when {
+                        directory.playerProfileLoading -> CircularProgressIndicator()
+                        directory.playerProfileError != null -> Text(
+                            directory.playerProfileError.orEmpty(),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        player != null -> {
+                            if (player.team.isNotBlank()) Text("Team: ${player.team}")
+                            if (player.sport.isNotBlank()) Text("Sport: ${player.sport}")
+                            if (player.position.isNotBlank()) Text("Position: ${player.position}")
+                            if (player.number.isNotBlank()) Text("Number: ${player.number}")
+                            if (player.nationality.isNotBlank()) Text("Nationality: ${player.nationality}")
+                            if (player.dateBorn.isNotBlank()) Text("Date of birth: ${player.dateBorn}")
+                            if (player.birthLocation.isNotBlank()) Text("Birthplace: ${player.birthLocation}")
+                            if (player.height.isNotBlank()) Text("Height: ${player.height}")
+                            if (player.weight.isNotBlank()) Text("Weight: ${player.weight}")
+                            if (player.description.isNotBlank()) {
+                                Text("About", style = MaterialTheme.typography.titleMedium)
+                                Text(player.description)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { directoryViewModel.closePlayer() }) { Text("Close") }
             }
         )
     }
