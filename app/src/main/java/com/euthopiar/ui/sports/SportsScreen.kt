@@ -206,8 +206,13 @@ fun SportsScreen(
                         Text(listOf(team.league, team.sport, team.country).filter { it.isNotBlank() }.joinToString(" • "),
                             style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton(onClick = { directoryViewModel.setFavorite(team.id, !favorite) }) {
-                        Text(if (favorite) "★ Saved" else "☆ Save")
+                    Column(horizontalAlignment = Alignment.End) {
+                        TextButton(onClick = { directoryViewModel.openTeam(team.id) }) {
+                            Text("Team Profile")
+                        }
+                        TextButton(onClick = { directoryViewModel.setFavorite(team.id, !favorite) }) {
+                            Text(if (favorite) "★ Saved" else "☆ Save")
+                        }
                     }
                 }
             }
@@ -245,6 +250,61 @@ fun SportsScreen(
         }
         Text("Data provided by TheSportsDB free schedule and directory services. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onManageSources) { Text("Manage Sports Sources") }
+    }
+
+    if (directory.teamDetailsLoading || directory.teamDetailsError != null || directory.selectedTeam != null) {
+        val team = directory.selectedTeam
+        AlertDialog(
+            onDismissRequest = { directoryViewModel.closeTeam() },
+            title = { Text(team?.name ?: "Team Profile") },
+            text = {
+                Column(
+                    modifier = Modifier.height(420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when {
+                        directory.teamDetailsLoading -> CircularProgressIndicator()
+                        directory.teamDetailsError != null -> Text(
+                            directory.teamDetailsError,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        team != null -> {
+                            if (team.league.isNotBlank()) Text("League: ${team.league}")
+                            if (team.formed.isNotBlank()) Text("Founded: ${team.formed}")
+                            if (team.stadium.isNotBlank()) Text("Stadium: ${team.stadium}")
+                            if (team.location.isNotBlank()) Text("Location: ${team.location}")
+                            team.website?.let { Text("Website: $it", style = MaterialTheme.typography.bodySmall) }
+                            if (team.description.isNotBlank()) {
+                                Text("About", style = MaterialTheme.typography.titleMedium)
+                                Text(team.description)
+                            }
+                            Text("Roster", style = MaterialTheme.typography.titleMedium)
+                            if (directory.teamRoster.isEmpty()) {
+                                Text("No player roster is available from the free provider.")
+                            } else {
+                                directory.teamRoster.forEach { player ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            listOfNotNull(
+                                                player.number.takeIf { it.isNotBlank() }?.let { "#$it" },
+                                                player.name
+                                            ).joinToString("  "),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        val meta = listOf(player.position, player.nationality)
+                                            .filter { it.isNotBlank() }.joinToString(" • ")
+                                        if (meta.isNotBlank()) Text(meta, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { directoryViewModel.closeTeam() }) { Text("Close") }
+            }
+        )
     }
 }
 
