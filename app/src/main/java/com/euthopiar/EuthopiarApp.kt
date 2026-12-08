@@ -12,6 +12,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.bitmapConfig
 import coil3.request.crossfade
 import com.euthopiar.app.plugin.PluginRepositoryService
+import com.euthopiar.app.DevicePerformanceProfile
 import com.euthopiar.core.network.DohDns
 import com.euthopiar.core.registry.PluginRegistry
 import com.euthopiar.core.util.AppSessionManager
@@ -25,6 +26,8 @@ import okio.Path.Companion.toOkioPath
 import java.util.concurrent.TimeUnit
 
 class EuthopiarApp : Application(), SingletonImageLoader.Factory {
+    private lateinit var performanceProfile: DevicePerformanceProfile
+
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences("euthopiar_session", Context.MODE_PRIVATE)
@@ -33,7 +36,14 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
         prefs.edit().putInt("launch_session_index", nextIndex).apply()
         AppSessionManager.initialize(nextIndex)
 
-        // Initialize 50MB HTTP disk cache and connection pool immediately
+        // Detect the hardware before networking and image loading initialize. Keep concurrency
+        // bounded on small ARM devices while allowing the Shield's TV-sized catalog workload.
+        performanceProfile = DevicePerformanceProfile.detect(this)
+        DohDns.defaultDispatcher.maxRequests = performanceProfile.httpMaxRequests
+        DohDns.defaultDispatcher.maxRequestsPerHost = performanceProfile.httpMaxRequestsPerHost
+        android.util.Log.i("EuthopiarApp", "Device profile: TV=${performanceProfile.isAndroidTv}, Shield=${performanceProfile.isNvidiaShield}, Pi-Android=${performanceProfile.isRaspberryPiAndroid}, lowRam=${performanceProfile.isLowRam}")
+
+        // Initialize the metadata HTTP disk cache before catalog requests begin.
         DohDns.initHttpCache(cacheDir)
 
         // Immediately warm DNS in parallel for all critical media, poster CDN, and metadata hosts
@@ -187,8 +197,8 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
             .readTimeout(15, TimeUnit.SECONDS)
             .dispatcher(
                 okhttp3.Dispatcher().apply {
-                    maxRequests = 64
-                    maxRequestsPerHost = 20
+                    maxRequests = performanceProfile.imageMaxRequests
+                    maxRequestsPerHost = performanceProfile.imageMaxRequestsPerHost
                 }
             )
             .addInterceptor { chain ->
@@ -230,7 +240,7 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
             }
             .memoryCache {
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.25)
+                    .maxSizePercent(context, performanceProfile.imageMemoryCachePercent)
                     .build()
             }
             .diskCache {
@@ -240,7 +250,7 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
                     .build()
             }
             .bitmapConfig(Bitmap.Config.HARDWARE)
-            .crossfade(220)
+            .crossfade(performanceProfile.imageCrossfadeMs)
             .build()
     }
 
