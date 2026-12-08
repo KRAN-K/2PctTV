@@ -558,7 +558,7 @@ fun PluginsSettingsPage(
                                             .clip(RoundedCornerShape(PluginsGlassTokens.RadiusPill))
                                             .background(PluginsGlassTokens.GlassFill)
                                             .border(
-                                                PluginsGlassTokens.HairlineWidth,
+                                                Dimens.HairlineWidth,
                                                 PluginsGlassTokens.HairlineBorder,
                                                 RoundedCornerShape(PluginsGlassTokens.RadiusPill)
                                             )
@@ -880,12 +880,12 @@ fun PluginsSettingsPage(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(PluginsGlassTokens.RadiusCard))
-                                                .background(PluginsGlassTokens.SurfaceLow)
+                                                .clip(ShapeL)
+                                                .background(EuthopiarColors.SurfaceLow)
                                                 .border(
-                                                    PluginsGlassTokens.HairlineWidth,
+                                                    Dimens.HairlineWidth,
                                                     PluginsGlassTokens.HairlineBorder,
-                                                    RoundedCornerShape(PluginsGlassTokens.RadiusCard)
+                                                    ShapeL
                                                 )
                                                 .clickable {
                                                     runCatching {
@@ -928,12 +928,12 @@ fun PluginsSettingsPage(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(PluginsGlassTokens.RadiusCard))
-                                                .background(PluginsGlassTokens.SurfaceLow)
+                                                .clip(ShapeL)
+                                                .background(EuthopiarColors.SurfaceLow)
                                                 .border(
-                                                    PluginsGlassTokens.HairlineWidth,
+                                                    Dimens.HairlineWidth,
                                                     PluginsGlassTokens.HairlineBorder,
-                                                    RoundedCornerShape(PluginsGlassTokens.RadiusCard)
+                                                    ShapeL
                                                 )
                                                 .clickable {
                                                     runCatching {
@@ -1335,7 +1335,7 @@ fun PluginsSettingsPage(
                                         .clip(RoundedCornerShape(PluginsGlassTokens.RadiusInput))
                                         .background(PluginsGlassTokens.GlassFill)
                                         .border(
-                                            PluginsGlassTokens.HairlineWidth,
+                                            Dimens.HairlineWidth,
                                             PluginsGlassTokens.HairlineBorder,
                                             RoundedCornerShape(PluginsGlassTokens.RadiusInput)
                                         )
