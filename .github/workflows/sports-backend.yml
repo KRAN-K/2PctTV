@@ -1,0 +1,28 @@
+name: Sports Backend CI
+
+on:
+  pull_request:
+    paths:
+      - "sports-backend/**"
+      - ".github/workflows/sports-backend.yml"
+  push:
+    branches: [main]
+    paths:
+      - "sports-backend/**"
+      - ".github/workflows/sports-backend.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sports-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check server syntax
+        run: npm run check
+      - name: Build container
+        run: docker build -t 2pct-sports-api:test .
