@@ -284,7 +284,7 @@ fun SportsScreen(
                             } else {
                                 directory.teamUpcomingEvents.forEach { event ->
                                     Text(
-                                        listOf(event.date, event.time, event.name)
+                                        listOfNotNull(event.date, event.time, event.name)
                                             .filter { it.isNotBlank() }.joinToString(" • "),
                                         style = MaterialTheme.typography.bodyMedium
                                     )
