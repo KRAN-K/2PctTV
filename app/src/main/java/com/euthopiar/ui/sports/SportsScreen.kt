@@ -20,9 +20,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun SportsScreen(
@@ -40,6 +43,16 @@ fun SportsScreen(
     feedViewModel: SportsFeedViewModel = viewModel()
 ) {
     val feed by feedViewModel.state.collectAsState()
+    val directoryViewModel: SportsDirectoryViewModel = viewModel()
+    val directory by directoryViewModel.state.collectAsState()
+    var teamQuery by remember { mutableStateOf("") }
+    var leagueId by remember { mutableStateOf("4328") }
+    LaunchedEffect(teamQuery) {
+        if (teamQuery.trim().length >= 2) {
+            delay(450)
+            directoryViewModel.searchTeams(teamQuery)
+        }
+    }
     var selectedFilter by remember { mutableStateOf("All") }
     val visibleEvents = when (selectedFilter) {
         "Live" -> feed.events.filter { event ->
@@ -164,7 +177,73 @@ fun SportsScreen(
                 }
             }
         }
-        Text("Data provided by TheSportsDB free schedule service. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        Text("Find Teams", style = MaterialTheme.typography.headlineSmall)
+        Text("Search a team, then save it as a favorite on this device.", style = MaterialTheme.typography.bodyMedium)
+        OutlinedTextField(
+            value = teamQuery,
+            onValueChange = { teamQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Team name") },
+            singleLine = true
+        )
+        if (directory.searching) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        directory.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        directory.teams.forEach { team ->
+            val favorite = team.id in directory.favoriteTeamIds
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(team.name, style = MaterialTheme.typography.titleMedium)
+                        Text(listOf(team.league, team.sport, team.country).filter { it.isNotBlank() }.joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { directoryViewModel.setFavorite(team.id, !favorite) }) {
+                        Text(if (favorite) "★ Saved" else "☆ Save")
+                    }
+                }
+            }
+        }
+        Text("League Standings", style = MaterialTheme.typography.headlineSmall)
+        Text("Enter a TheSportsDB league ID. Featured soccer leagues have the broadest free-tier table coverage.",
+            style = MaterialTheme.typography.bodyMedium)
+        OutlinedTextField(
+            value = leagueId,
+            onValueChange = { leagueId = it.filter(Char::isDigit).take(12) },
+            label = { Text("League ID") },
+            singleLine = true
+        )
+        Button(onClick = { directoryViewModel.loadStandings(leagueId) },
+            enabled = leagueId.isNotBlank() && !directory.standingsLoading) { Text("Load Standings") }
+        if (directory.standingsLoading) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        directory.standingsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        directory.standings.forEach { standing ->
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("${standing.rank}. ${standing.team}", modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text("${standing.played} GP  •  ${standing.points} PTS",
+                        style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Text("Data provided by TheSportsDB free schedule and directory services. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onManageSources) { Text("Manage Sports Sources") }
     }
 }
