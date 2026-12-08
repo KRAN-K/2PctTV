@@ -64,6 +64,27 @@ data class SportsStanding(
     val points: String
 )
 
+data class SportsEventDetails(
+    val id: String,
+    val name: String,
+    val sport: String,
+    val league: String,
+    val season: String,
+    val homeTeam: String,
+    val awayTeam: String,
+    val homeScore: String?,
+    val awayScore: String?,
+    val date: String,
+    val time: String?,
+    val status: String?,
+    val venue: String,
+    val location: String,
+    val description: String,
+    val thumbnailUrl: String?,
+    val posterUrl: String?,
+    val videoUrl: String?
+)
+
 /** Read-only directory endpoints from TheSportsDB's documented free v1 API. */
 class TheSportsDbDirectoryClient(
     private val apiKey: String = "123"
@@ -185,6 +206,36 @@ class TheSportsDbDirectoryClient(
                 )
             }
         }
+    }
+
+    /** Loads one event's extended information only when a user opens its details. */
+    fun eventDetails(eventId: String): SportsEventDetails? {
+        require(eventId.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid event ID." }
+        val item = getJson("lookupevent.php", "id" to eventId).optJSONArray("events")
+            ?.optJSONObject(0) ?: return null
+        fun secureUrl(key: String): String? =
+            item.value(key)?.takeIf { it.startsWith("https://", true) }
+        return SportsEventDetails(
+            id = item.value("idEvent") ?: eventId,
+            name = item.value("strEvent") ?: "Event",
+            sport = item.value("strSport").orEmpty(),
+            league = item.value("strLeague").orEmpty(),
+            season = item.value("strSeason").orEmpty(),
+            homeTeam = item.value("strHomeTeam").orEmpty(),
+            awayTeam = item.value("strAwayTeam").orEmpty(),
+            homeScore = item.value("intHomeScore"),
+            awayScore = item.value("intAwayScore"),
+            date = item.value("dateEvent").orEmpty(),
+            time = item.value("strTime"),
+            status = item.value("strStatus"),
+            venue = item.value("strVenue").orEmpty(),
+            location = listOfNotNull(item.value("strCity"), item.value("strCountry"))
+                .filter { it.isNotBlank() }.joinToString(", "),
+            description = item.value("strDescriptionEN").orEmpty(),
+            thumbnailUrl = secureUrl("strThumb"),
+            posterUrl = secureUrl("strPoster"),
+            videoUrl = secureUrl("strVideo")
+        )
     }
 
     fun leagueTable(leagueId: String): List<SportsStanding> {
