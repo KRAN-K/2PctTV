@@ -468,4 +468,11 @@ class PlayerPlaybackNetworkingTest {
             secondarySocket.close()
         }
     }
+
+    @Test
+    fun testPlaybackClientAllowsSlowSegmentReadsWhileProbeRemainsShort() {
+        assertEquals(30_000, PlayerPlaybackNetworking.playbackHttpClient.readTimeoutMillis)
+        assertEquals(5_000, PlayerPlaybackNetworking.probeHttpClient.readTimeoutMillis)
+    }
+
 }
