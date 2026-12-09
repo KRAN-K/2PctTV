@@ -181,7 +181,7 @@ class ProfileManager private constructor(context: Context) {
     val profiles: StateFlow<List<UserProfile>> = _profiles.asStateFlow()
 
     private val _activeProfile = MutableStateFlow(
-        UserProfile(id = "default_user", name = "Primary", avatarId = "avatar_1", avatarPresetId = "avatar_1", type = ProfileType.ADMIN)
+        UserProfile(id = "default_user", name = "WhiteD", avatarId = "avatar_1", avatarPresetId = "avatar_1", type = ProfileType.ADMIN)
     )
     val activeProfile: StateFlow<UserProfile> = _activeProfile.asStateFlow()
 
@@ -220,12 +220,21 @@ class ProfileManager private constructor(context: Context) {
         } else {
             defaultProfiles()
         }
-        val normalizedList = list.map { if (it.id == "primary_profile") it.copy(id = "default_user") else it }
+        val normalizedList = list.map { profile ->
+            when {
+                profile.id == "primary_profile" -> profile.copy(id = "default_user")
+                profile.id == "default_user" && profile.name in setOf("Primary", "Cinephile") -> profile.copy(name = "WhiteD")
+                else -> profile
+            }
+        }
+        if (normalizedList != list) {
+            prefs.edit().putString(KEY_PROFILES, json.encodeToString(normalizedList)).apply()
+        }
         _profiles.value = normalizedList
 
         val activeId = (prefs.getString(KEY_ACTIVE_ID, normalizedList.firstOrNull()?.id ?: "default_user") ?: "default_user").let { if (it == "primary_profile") "default_user" else it }
         _activeProfileId.value = activeId
-        _activeProfile.value = list.firstOrNull { it.id == activeId } ?: list.firstOrNull() ?: defaultProfiles().first()
+        _activeProfile.value = normalizedList.firstOrNull { it.id == activeId } ?: normalizedList.firstOrNull() ?: defaultProfiles().first()
     }
 
     private fun defaultProfiles(): List<UserProfile> {
@@ -367,7 +376,7 @@ class ProfileManager private constructor(context: Context) {
         }
         val mainProfile = UserProfile(
             id = "default_user",
-            name = name.trim().ifEmpty { existingPrimary?.name ?: "Cinephile" },
+            name = name.trim().ifEmpty { existingPrimary?.name?.takeIf { it !in setOf("Primary", "Cinephile") } ?: "WhiteD" },
             type = type,
             isLocked = isLocked && !finalPinHash.isNullOrBlank(),
             pin = null,
@@ -419,7 +428,7 @@ class ProfileManager private constructor(context: Context) {
             val resolvedPinHash = remote.pinHash?.takeIf { it.isNotBlank() } ?: existing?.pinHash
             currentMap[normId] = UserProfile(
                 id = normId,
-                name = remote.name.ifBlank { existing?.name ?: "Primary" },
+                name = if (normId == "default_user" && remote.name in setOf("", "Primary", "Cinephile")) "WhiteD" else remote.name.ifBlank { existing?.name ?: if (normId == "default_user") "WhiteD" else "Profile" },
                 type = role,
                 isLocked = !resolvedPinHash.isNullOrBlank(),
                 pin = null,
@@ -517,7 +526,7 @@ object ProfileRepository {
     private var manager: ProfileManager? = null
 
     private val fallbackProfiles = listOf(
-        UserProfile(id = "default_user", name = "Primary", avatarId = "avatar_1", avatarPresetId = "avatar_1")
+        UserProfile(id = "default_user", name = "WhiteD", avatarId = "avatar_1", avatarPresetId = "avatar_1")
     )
     private val _profiles = MutableStateFlow(fallbackProfiles)
     val profiles: StateFlow<List<UserProfile>>

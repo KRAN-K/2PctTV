@@ -194,7 +194,7 @@ fun OnboardingScreen(
     var googleSignInError by remember { mutableStateOf<String?>(null) }
 
     // Page 2: Profile Creation State
-    var profileName by remember { mutableStateOf("") }
+    var profileName by remember { mutableStateOf("WhiteD") }
     var profileAvatarId by remember { mutableStateOf("avatar_1") }
     var profileRole by remember { mutableStateOf(ProfileType.STANDARD) }
     var isKidsProfile by remember { mutableStateOf(false) }
@@ -229,7 +229,7 @@ fun OnboardingScreen(
         isSubmitting = true
         coroutineScope.launch {
             profileManager.setInitialPrimaryProfile(
-                name = profileName.trim().ifEmpty { "Cinephile" },
+                name = profileName.trim().ifEmpty { "WhiteD" },
                 avatarId = profileAvatarId,
                 type = if (isKidsProfile) ProfileType.KIDS else profileRole,
                 isLocked = !profilePinHash.isNullOrBlank() || !profilePlainPin.isNullOrBlank(),
