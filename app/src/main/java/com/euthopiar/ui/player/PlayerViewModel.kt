@@ -6133,17 +6133,10 @@ class PlayerViewModel(
                     m >= 0.65 -> 1
                     else -> 2
                 }
-            }.thenBy { opt ->
-                val res = opt.resolutionLabel.lowercase()
-                when {
-                    res.contains("4k") || res.contains("2160") -> 0
-                    res.contains("1440") || res.contains("2k") -> 1
-                    res.contains("1080") || res.contains("fhd") -> 2
-                    res.contains("720") || res.contains("hd") -> 3
-                    res.contains("auto") -> 4
-                    res.contains("480") || res.contains("sd") -> 5
-                    else -> 6
-                }
+            }.thenByDescending { opt ->
+                userScores[opt.id] ?: 0.0
+            }.thenByDescending { opt ->
+                opt.streamSource.matchScore
             }.thenBy { opt ->
                 val combined = "${opt.serverName} ${opt.label}".lowercase()
                 when {
@@ -6154,10 +6147,6 @@ class PlayerViewModel(
                     combined.contains("bluray") || combined.contains("bdrip") -> 4
                     else -> 5
                 }
-            }.thenByDescending { opt ->
-                userScores[opt.id] ?: 0.0
-            }.thenByDescending { opt ->
-                opt.streamSource.matchScore
             }.thenByDescending { opt ->
                 opt.seeders ?: opt.streamSource.seeders ?: 0
             }.thenBy { opt ->

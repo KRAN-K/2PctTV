@@ -44,6 +44,45 @@ class PlayerSmartFailoverTest {
     }
 
     @Test
+    fun sourceRankingUsesHealthAndPreferredQualityBeforeReleaseResolution() {
+        val healthy1080p = ServerSourceOption(
+            id = "healthy_1080p",
+            label = "1080p WEB-DL",
+            serverName = "Reliable CDN",
+            resolutionLabel = "1080p",
+            healthCategory = ServerHealthCategory.EXCELLENT,
+            streamSource = StreamSource(
+                url = "https://cdn.example.com/healthy-1080p.mp4",
+                quality = "1080p",
+                matchScore = 0.90
+            )
+        )
+        val poor4k = ServerSourceOption(
+            id = "poor_4k",
+            label = "4K REMUX",
+            serverName = "Slow Host",
+            resolutionLabel = "4K 2160p",
+            healthCategory = ServerHealthCategory.POOR,
+            streamSource = StreamSource(
+                url = "https://cdn.example.com/poor-4k.mkv",
+                quality = "4K",
+                matchScore = 0.90
+            )
+        )
+
+        val sorted = viewModel.deduplicateAndSortServers(
+            listOf(poor4k, healthy1080p),
+            hasDebrid = false
+        )
+
+        assertEquals(
+            "Healthy source matching the default 1080p preference should outrank a slow 4K remux",
+            "healthy_1080p",
+            sorted.first().id
+        )
+    }
+
+    @Test
     fun testSmartFailoverInitialStateAndToggle() {
         val state = viewModel.uiState.value
         assertFalse("Smart Failover should default to disabled", state.smartFailoverEnabled)
