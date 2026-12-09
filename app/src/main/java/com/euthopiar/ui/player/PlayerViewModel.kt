@@ -1316,13 +1316,27 @@ class PlayerViewModel(
 
                 if (isTransientIo && currentServer != null && transientIoRetryCount < 3) {
                     transientIoRetryCount++
-                    val resumePos = (pendingDeferredSeekMs ?: exoPlayer?.currentPosition?.takeIf { it > 0L } ?: _uiState.value.currentPositionMs).coerceAtLeast(0L)
-                    android.util.Log.i("PlayerViewModel", "Transient playback IO error ($transientIoRetryCount/3) on ${currentServer.serverName}. Auto-recovering at ${resumePos}ms...")
+                    val retryPlayer = exoPlayer
+                    val retryServerId = currentServer.id
+                    val retryNumber = transientIoRetryCount
+                    val retryDelayMs = (350L shl (retryNumber - 1).coerceIn(0, 2)).coerceAtMost(1_400L)
+                    val resumePos = (pendingDeferredSeekMs ?: retryPlayer?.currentPosition?.takeIf { it > 0L } ?: _uiState.value.currentPositionMs).coerceAtLeast(0L)
+                    android.util.Log.i(
+                        "PlayerViewModel",
+                        "Transient playback IO error ($retryNumber/3) on ${currentServer.serverName}. Retrying in ${retryDelayMs}ms at ${resumePos}ms..."
+                    )
                     viewModelScope.launch {
-                        kotlinx.coroutines.delay(200L)
-                        exoPlayer?.seekTo(resumePos)
-                        exoPlayer?.prepare()
-                        exoPlayer?.play()
+                        kotlinx.coroutines.delay(retryDelayMs)
+                        val activePlayer = exoPlayer ?: return@launch
+                        // A source switch or player replacement makes this retry stale.
+                        if (activePlayer !== retryPlayer || _uiState.value.selectedServer?.id != retryServerId) {
+                            return@launch
+                        }
+                        // Keep the user's latest play/pause choice; prepare() preserves playWhenReady.
+                        val shouldResume = activePlayer.playWhenReady
+                        activePlayer.seekTo(resumePos)
+                        activePlayer.prepare()
+                        activePlayer.playWhenReady = shouldResume
                     }
                     return
                 }
