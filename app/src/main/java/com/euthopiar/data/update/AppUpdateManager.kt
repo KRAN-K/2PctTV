@@ -577,8 +577,10 @@ class AppUpdateManager private constructor(private val context: Context) {
             }
 
             context.startActivity(installIntent)
-        } catch (_: Exception) {
-            openInBrowser(fallbackUrl)
+        } catch (e: Exception) {
+            _downloadState.value = ApkDownloadState.Error(
+                "Android could not start the package installer: ${e.message ?: e.javaClass.simpleName}. The APK is still available in the app's update cache; try again after checking install-permission settings."
+            )
         }
     }
 
