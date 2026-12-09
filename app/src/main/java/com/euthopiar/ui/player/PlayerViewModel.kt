@@ -1402,9 +1402,17 @@ class PlayerViewModel(
                 loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
                 mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
             ) {
+                // Never log media URLs: provider links can contain signed tokens, cookies, or private query data.
+                // The transfer rate is enough to correlate network throughput with Pi playback stalls.
+                val durationMs = loadEventInfo.loadDurationMs.coerceAtLeast(0L)
+                val rateKbps = if (durationMs > 0L) {
+                    (loadEventInfo.bytesLoaded.coerceAtLeast(0L) * 8L) / durationMs
+                } else {
+                    null
+                }
                 android.util.Log.d(
                     "PlayerAnalytics",
-                    "onLoadCompleted: trackType=${mediaLoadData.trackType}, uri=${loadEventInfo.uri}, bytes=${loadEventInfo.bytesLoaded}, durationMs=${loadEventInfo.loadDurationMs}"
+                    "onLoadCompleted: trackType=${mediaLoadData.trackType}, bytes=${loadEventInfo.bytesLoaded}, durationMs=$durationMs, averageRateKbps=${rateKbps ?: "unknown"}"
                 )
             }
 
