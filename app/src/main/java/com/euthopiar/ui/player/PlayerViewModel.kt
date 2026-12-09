@@ -277,6 +277,9 @@ data class MediaFormatInfo(
         get() = !resolutionBadge.isNullOrBlank() || !dynamicRangeBadge.isNullOrBlank() || !audioBadge.isNullOrBlank()
 }
 
+internal fun sequentialNetworkBytes(socketBytes: Long, sequentialHighWaterMark: Long): Long =
+    maxOf(socketBytes.coerceAtLeast(0L), sequentialHighWaterMark.coerceAtLeast(0L))
+
 class PlayerViewModel(
     application: Application
 ) : AndroidViewModel(application) {
@@ -5138,7 +5141,7 @@ class PlayerViewModel(
                             lastBytesLoaded = totalBytesLoadedCumulative
                             val seqSession = com.euthopiar.ui.player.sequential.SequentialStreamManager.getActiveSession()
                             lastSeqHighWaterMark = seqSession?.highWaterMark ?: 0L
-                            stallInitialBytesLoaded = totalBytesLoadedCumulative + lastSeqHighWaterMark
+                            stallInitialBytesLoaded = sequentialNetworkBytes(totalBytesLoadedCumulative, lastSeqHighWaterMark)
                             lastActiveDownloadTimeMs = nowMs
                             lastBufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L)
                             lastP2pBufferProgress = _uiState.value.p2pBufferProgress
@@ -5168,7 +5171,7 @@ class PlayerViewModel(
                             // Fast-failover zero-byte circuit breaker for non-torrent streams:
                             // If a non-P2P stream is in startup buffering and has received 0 bytes for 6.5s, fail over immediately instead of waiting 15s-25s.
                             val currentSeqHwm = com.euthopiar.ui.player.sequential.SequentialStreamManager.getActiveSession()?.highWaterMark ?: 0L
-                            val totalBytesSinceStallStart = (totalBytesLoadedCumulative + currentSeqHwm) - stallInitialBytesLoaded
+                            val totalBytesSinceStallStart = sequentialNetworkBytes(totalBytesLoadedCumulative, currentSeqHwm) - stallInitialBytesLoaded
                             if (!isP2p && isStartup && elapsedMs >= 6_500L && totalBytesSinceStallStart <= 0L && player.bufferedPosition <= 0L) {
                                 android.util.Log.w("PlayerViewModel", "Zero-byte non-torrent stream detected at ${elapsedMs}ms on ${curServer?.serverName}. Triggering fast failover.")
                                 bufferingStallStartTime = null
@@ -5185,7 +5188,7 @@ class PlayerViewModel(
                                 lastSeqHighWaterMark = currentHwm
 
                                 val socketBytesDelta = (totalBytesLoadedCumulative - lastBytesLoaded).coerceAtLeast(0L)
-                                val bytesDelta = socketBytesDelta + seqBytesDelta
+                                val bytesDelta = if (seqSession != null) maxOf(socketBytesDelta, seqBytesDelta) else socketBytesDelta
                                 if (bytesDelta > 0L) {
                                     lastActiveDownloadTimeMs = nowMs
                                 }
@@ -5254,7 +5257,7 @@ class PlayerViewModel(
                     val isBufferingStarvationCandidate = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
                     if (isBufferingStarvationCandidate) {
                         val activeSeqSession = com.euthopiar.ui.player.sequential.SequentialStreamManager.getActiveSession()
-                        val currentTotalBytes = totalBytesLoadedCumulative + (activeSeqSession?.highWaterMark ?: 0L)
+                        val currentTotalBytes = if (activeSeqSession != null) sequentialNetworkBytes(totalBytesLoadedCumulative, activeSeqSession.highWaterMark) else totalBytesLoadedCumulative
                         if (activeSeqSession?.bridgeState?.value is com.euthopiar.ui.player.sequential.BridgeState.FastForwarding) {
                             starvationConsecutiveSeconds = 0
                         }
