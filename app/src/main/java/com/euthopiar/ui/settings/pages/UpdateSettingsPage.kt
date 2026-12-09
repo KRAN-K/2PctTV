@@ -329,8 +329,7 @@ fun UpdateSettingsPage(
                         text = if (displayRelease.apkDownloadUrl != null) "Download" else "Open",
                         isSolidWhite = false,
                         onClick = {
-                            activeDialogRelease = displayRelease
-                            showUpdateDialog = true
+                            displayRelease.apkDownloadUrl?.let { updateManager.downloadApkToDownloads(displayRelease) }
                         },
                         hazeState = hazeState
                     )
