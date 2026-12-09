@@ -382,6 +382,11 @@ class AppUpdateManager private constructor(private val context: Context) {
         scope.launch(Dispatchers.IO) {
             var pendingUri: Uri? = null
             try {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    _downloadState.value = ApkDownloadState.Error("Direct Downloads saving requires Android 10 or newer. Opening the APK link in your browser instead.")
+                    withContext(Dispatchers.Main) { openInBrowser(downloadUrl) }
+                    return@launch
+                }
                 val displayName = "Euthopiar-${release.versionName}.apk"
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, displayName)
