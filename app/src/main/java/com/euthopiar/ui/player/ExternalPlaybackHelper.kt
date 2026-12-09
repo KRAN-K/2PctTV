@@ -13,6 +13,22 @@ data class ExternalPlayerOption(
 
 object ExternalPlaybackHelper {
 
+    /**
+     * Opens Android/OEM wireless-display controls. Google Cast and Miracast /
+     * Samsung Smart View are available when provided by the device firmware.
+     * The user completes pairing in system UI; this does not claim playback started.
+     */
+    fun openSystemTvSettings(context: Context, action: String): Boolean {
+        val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+
     val POPULAR_PLAYERS = listOf(
         ExternalPlayerOption("vlc", "VLC for Android", "org.videolan.vlc"),
         ExternalPlayerOption("mx", "MX Player", "com.mxtech.videoplayer.ad"),
