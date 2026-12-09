@@ -307,7 +307,7 @@ class AppUpdateManager private constructor(private val context: Context) {
                     updatesDir.mkdirs()
                 }
 
-                val apkFile = File(updatesDir, "Euthopiar-${release.versionName}.apk")
+                val apkFile = File(updatesDir, "2%TV-${release.versionName}.apk")
                 if (apkFile.exists()) {
                     apkFile.delete()
                 }
@@ -387,12 +387,12 @@ class AppUpdateManager private constructor(private val context: Context) {
                     withContext(Dispatchers.Main) { openInBrowser(downloadUrl) }
                     return@launch
                 }
-                val displayName = "Euthopiar-${release.versionName}.apk"
+                val displayName = "2%TV-${release.versionName}.apk"
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, displayName)
                     put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Euthopiar")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/2%TV")
                         put(MediaStore.Downloads.IS_PENDING, 1)
                     }
                 }
