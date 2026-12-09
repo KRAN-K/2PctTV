@@ -1,9 +1,12 @@
 package com.euthopiar.data.update
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import androidx.core.content.FileProvider
@@ -66,6 +69,7 @@ sealed interface ApkDownloadState {
     data class Downloading(val progressFraction: Float, val downloadedBytes: Long, val totalBytes: Long) : ApkDownloadState
     data class ReadyToInstall(val apkFile: File) : ApkDownloadState
     data class Error(val message: String) : ApkDownloadState
+    data class SavedToDownloads(val displayName: String) : ApkDownloadState
 }
 
 fun isRemoteVersionNewer(currentVersion: String, remoteTag: String): Boolean {
@@ -359,6 +363,77 @@ class AppUpdateManager private constructor(private val context: Context) {
                 }
             } catch (e: Exception) {
                 _downloadState.value = ApkDownloadState.Error(e.message ?: "Download failed")
+            }
+        }
+    }
+
+    /**
+     * Downloads the release APK into the public Downloads collection without launching
+     * the package installer. MediaStore handles scoped storage on Android 10+.
+     */
+    fun downloadApkToDownloads(release: ReleaseInfo) {
+        val downloadUrl = release.apkDownloadUrl
+        if (downloadUrl.isNullOrBlank()) {
+            openInBrowser(release.htmlUrl)
+            return
+        }
+
+        scope.launch(Dispatchers.IO) {
+            var pendingUri: Uri? = null
+            try {
+                val displayName = "Euthopiar-${release.versionName}.apk"
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Euthopiar")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                }
+                val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                pendingUri = context.contentResolver.insert(collection, values)
+                    ?: throw IllegalStateException("Android could not create the Downloads file")
+                _downloadState.value = ApkDownloadState.Downloading(0f, 0L, release.apkSizeBytes)
+
+                val request = Request.Builder()
+                    .url(downloadUrl)
+                    .header("User-Agent", "Euthopiar-App")
+                    .build()
+                DohDns.sharedBaseClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("HTTP download error: ${response.code}")
+                    val body = response.body ?: throw IOException("Empty response body from GitHub")
+                    val totalBytes = if (body.contentLength() > 0) body.contentLength() else release.apkSizeBytes
+                    var downloadedBytes = 0L
+                    val output = context.contentResolver.openOutputStream(pendingUri!!, "w")
+                        ?: throw IOException("Could not open the Downloads file")
+                    body.byteStream().use { input ->
+                        output.use { stream ->
+                            val buffer = ByteArray(16 * 1024)
+                            var count: Int
+                            var lastProgress = 0L
+                            while (input.read(buffer).also { count = it } != -1) {
+                                stream.write(buffer, 0, count)
+                                downloadedBytes += count
+                                val now = System.currentTimeMillis()
+                                if (now - lastProgress >= 120L || (totalBytes > 0L && downloadedBytes >= totalBytes)) {
+                                    lastProgress = now
+                                    val fraction = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
+                                    _downloadState.value = ApkDownloadState.Downloading(fraction, downloadedBytes, totalBytes)
+                                }
+                            }
+                            stream.flush()
+                        }
+                    }
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val complete = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+                    context.contentResolver.update(pendingUri!!, complete, null, null)
+                }
+                _downloadState.value = ApkDownloadState.SavedToDownloads(displayName)
+            } catch (e: Exception) {
+                pendingUri?.let { try { context.contentResolver.delete(it, null, null) } catch (_: Exception) {} }
+                _downloadState.value = ApkDownloadState.Error(e.message ?: "APK download failed")
             }
         }
     }
