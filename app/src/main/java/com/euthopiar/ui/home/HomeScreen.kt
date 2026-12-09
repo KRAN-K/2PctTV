@@ -493,6 +493,39 @@ fun HomeScreen(
                             0.dp
                         }
 
+                        // Use the artwork from the catalog rail currently entering the viewport
+                        // as a shared cinematic backdrop for the whole browsing surface.
+                        val scrollingBackdrop by remember(contentRowsForTab, selectedTab) {
+                            derivedStateOf {
+                                val visibleRailKey = lazyListState.layoutInfo.visibleItemsInfo
+                                    .firstOrNull { it.key.toString().startsWith("stremio_") }
+                                    ?.key?.toString()
+                                val visibleRail = contentRowsForTab.firstOrNull { row ->
+                                    "stremio_${row.title}_${row.subtitle.orEmpty()}_${row.eyebrow.orEmpty()}" == visibleRailKey
+                                }
+                                visibleRail?.items?.firstOrNull { !it.backdropUrl.isNullOrBlank() || !it.posterUrl.isNullOrBlank() }
+                            }
+                        }
+
+                        Box(Modifier.fillMaxSize()) {
+                            scrollingBackdrop?.let { backdrop ->
+                                com.euthopiar.ui.components.AppAsyncImage(
+                                    model = backdrop.backdropUrl ?: backdrop.posterUrl,
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    titleForFallback = backdrop.title,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { alpha = 0.34f }
+                                )
+                            }
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.74f))
+                            )
+                        }
+
                         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
                         androidx.compose.runtime.CompositionLocalProvider(
                             androidx.compose.foundation.LocalOverscrollConfiguration provides null
