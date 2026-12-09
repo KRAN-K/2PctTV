@@ -1387,6 +1387,26 @@ class PlayerViewModel(
 
         // Diagnostic AnalyticsListener for format tracking, decoder initialization, and playback state monitoring
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onBandwidthEstimate(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                totalLoadTimeMs: Int,
+                totalBytesLoaded: Long,
+                bitrateEstimate: Long
+            ) {
+                android.util.Log.d(
+                    "PlayerAnalytics",
+                    "onBandwidthEstimate: bitrateKbps=${bitrateEstimate.coerceAtLeast(0L) / 1_000L}, bytesLoaded=${totalBytesLoaded.coerceAtLeast(0L)}, loadTimeMs=${totalLoadTimeMs.coerceAtLeast(0)}"
+                )
+            }
+
+
+            override fun onIsLoadingChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                isLoading: Boolean
+            ) {
+                android.util.Log.d("PlayerAnalytics", "onIsLoadingChanged: isLoading=$isLoading")
+            }
+
             override fun onDownstreamFormatChanged(
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
                 mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData
