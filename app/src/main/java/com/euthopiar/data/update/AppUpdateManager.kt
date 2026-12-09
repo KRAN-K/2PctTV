@@ -401,12 +401,25 @@ class AppUpdateManager private constructor(private val context: Context) {
                     ?: throw IllegalStateException("Android could not create the Downloads file")
                 _downloadState.value = ApkDownloadState.Downloading(0f, 0L, release.apkSizeBytes)
 
+                // GitHub release assets redirect to a signed objects.githubusercontent.com URL.
+                // Use a dedicated redirect-following client so custom DNS/client policies cannot
+                // leave the request at the redirect response instead of the APK bytes.
+                val downloadClient = okhttp3.OkHttpClient.Builder()
+                    .followRedirects(true)
+                    .followSslRedirects(true)
+                    .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
                 val request = Request.Builder()
                     .url(downloadUrl)
-                    .header("User-Agent", "Euthopiar-App")
+                    .header("User-Agent", "2PercentTV-Android")
+                    .header("Accept", "application/octet-stream")
                     .build()
-                DohDns.sharedBaseClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP download error: ${response.code}")
+                downloadClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("GitHub APK download failed (HTTP ${response.code})")
+                    if (response.request.url.host !in setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")) {
+                        throw IOException("GitHub returned an unexpected download host")
+                    }
                     val body = response.body ?: throw IOException("Empty response body from GitHub")
                     val totalBytes = if (body.contentLength() > 0) body.contentLength() else release.apkSizeBytes
                     var downloadedBytes = 0L
@@ -430,6 +443,28 @@ class AppUpdateManager private constructor(private val context: Context) {
                             stream.flush()
                         }
                     }
+                }
+
+                // Reject HTML/error pages or truncated responses before exposing a broken APK.
+                val savedSize = pendingUri?.let { uri ->
+                    context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+                } ?: -1L
+                if (savedSize < 1_000_000L) throw IOException("Downloaded file is too small to be a valid APK")
+                val verifyStream = context.contentResolver.openInputStream(pendingUri!!)
+                    ?: throw IOException("Could not verify the downloaded APK")
+                val apkHeader = verifyStream.use { input -> ByteArray(4).also { buffer ->
+                    var offset = 0
+                    while (offset < buffer.size) {
+                        val count = input.read(buffer, offset, buffer.size - offset)
+                        if (count < 0) break
+                        offset += count
+                    }
+                } }
+                if (apkHeader.size < 4 || apkHeader[0] != 0x50.toByte() || apkHeader[1] != 0x4B.toByte()) {
+                    throw IOException("GitHub did not return a valid APK file")
+                }
+                if (release.apkSizeBytes > 0L && savedSize != release.apkSizeBytes) {
+                    throw IOException("APK download was incomplete. Expected ${release.apkSizeBytes} bytes, received $savedSize")
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
