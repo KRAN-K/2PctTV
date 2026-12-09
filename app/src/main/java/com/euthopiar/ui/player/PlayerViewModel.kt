@@ -2023,7 +2023,9 @@ class PlayerViewModel(
                                         }
                                     }
                                 } else if (hasStartedPlayback && !userExplicitServerSelection && !autoUpgradedOnce && curSelected != null) {
-                                    val withinUpgradeWindow = !videoFrameRendered || (System.currentTimeMillis() - playbackStartTimestampMs <= 8_000L)
+                                    // Do not replace the active stream after its first decoded frame. Late source upgrades
+                                        // restart the decoder and can look like resolution/bitrate changes on lower-power devices.
+                                        val withinUpgradeWindow = !videoFrameRendered
                                     if (withinUpgradeWindow && option.id !in failedServerIds && option.healthCategory != ServerHealthCategory.UNWATCHABLE) {
                                         val prefQualityStr = userDefaultQuality
                                         val prefHeight = sortPrefHeight
