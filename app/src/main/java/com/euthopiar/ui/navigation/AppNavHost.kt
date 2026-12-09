@@ -460,6 +460,9 @@ fun AppNavHost(
 
         val showNavRail = windowDimensions.useSideNavigationRail && !isFullscreen
         val showBottomNav = !windowDimensions.useSideNavigationRail && !isFullscreen
+        // TV interfaces (including Raspberry Pi TV builds) use a compact icon-only rail
+        // so the navigation chrome does not consume the usable viewing width.
+        val compactSideRail = windowDimensions.isCompactHeight || windowDimensions.isTV
 
         val layoutDirection = LocalLayoutDirection.current
         val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -469,7 +472,7 @@ fun AppNavHost(
         val sideRailStartClearance = if (showNavRail) {
             calculateSideRailStartClearance(
                 style = navbarStyle,
-                isCompactHeight = windowDimensions.isCompactHeight,
+                isCompactHeight = compactSideRail,
                 leftSysInset = leftSysInset
             )
         } else {
@@ -484,7 +487,7 @@ fun AppNavHost(
             hasBottomNav = showBottomNav,
             hasSideRail = showNavRail,
             isRailFloating = showNavRail && navbarStyle == com.euthopiar.data.preferences.NavbarStyle.FLOATING,
-            isCompactRail = windowDimensions.isCompactHeight,
+            isCompactRail = compactSideRail,
             sideRailStartClearance = sideRailStartClearance,
             bottomNavClearance = navBottomClearanceBase + navBarBottomInset
         )
@@ -1500,7 +1503,7 @@ fun AppNavHost(
                 FrostedNavigationRail(
                     currentRoute = currentRoute,
                     style = navbarStyle,
-                    isCompactHeight = windowDimensions.isCompactHeight,
+                    isCompactHeight = compactSideRail,
                     isVisible = navbarVisible.value,
                     onTabSelected = onSelectNavTab,
                     onTabReselected = onReselectNavTab,
