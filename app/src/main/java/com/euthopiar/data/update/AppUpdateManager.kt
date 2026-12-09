@@ -373,7 +373,16 @@ class AppUpdateManager private constructor(private val context: Context) {
                 if (release.apkSizeBytes > 0L && apkFile.length() != release.apkSizeBytes) {
                     throw IOException("APK download was incomplete. Expected ${release.apkSizeBytes} bytes, received ${apkFile.length()}")
                 }
-                val header = apkFile.inputStream().use { it.readNBytes(4) }
+                val header = apkFile.inputStream().use { input ->
+                    ByteArray(4).also { bytes ->
+                        var offset = 0
+                        while (offset < bytes.size) {
+                            val count = input.read(bytes, offset, bytes.size - offset)
+                            if (count < 0) break
+                            offset += count
+                        }
+                    }
+                }
                 if (header.size < 4 || header[0] != 0x50.toByte() || header[1] != 0x4B.toByte()) {
                     throw IOException("GitHub did not return a valid APK file")
                 }
