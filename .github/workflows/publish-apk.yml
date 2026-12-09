@@ -26,8 +26,15 @@ jobs:
         run: |
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
           echo "VER=$V" >> "$GITHUB_ENV"
-          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "SKIP=true" >> "$GITHUB_ENV"; echo "Release v$V already exists"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" > release.json 2>/dev/null; then
+            if jq -e --arg expected "2%TV-$V.apk" --arg normalized "2.TV-$V.apk" \
+              '.assets[]? | select((.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000)' \
+              release.json >/dev/null; then
+              echo "SKIP=true" >> "$GITHUB_ENV"
+              echo "Release v$V already has a verified APK asset"
+            else
+              echo "Release v$V exists but has no valid APK asset; will repair it"
+            fi
           fi
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,10 +72,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Create the release without an asset. Upload through the Releases API
-          # with an explicitly URL-encoded name so the literal percent sign survives.
-          gh release create "v$VER" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "2%TV $VER" --generate-notes
+          # Reuse an existing tag if an earlier upload partially succeeded.
+          if ! gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "v$VER" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "2%TV $VER" --generate-notes
+          fi
           RELEASE_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VER" --jq '.id')
           ASSET_NAME="2%TV-$VER.apk"
           ENCODED_NAME=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$ASSET_NAME")
@@ -81,4 +89,8 @@ jobs:
             "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$ENCODED_NAME" \
             --output asset.json
           echo "Uploaded asset:"
-          jq -e --arg expected "$ASSET_NAME" '.name == $expected and .state == "uploaded"' asset.json
+          # GitHub currently strips the literal percent sign from release asset
+          # names. Accept that server-normalized form; the Android downloader
+          # saves the downloaded file locally as 2%TV.apk.
+          jq -e --arg expected "$ASSET_NAME" --arg normalized "2.TV-$VER.apk" \
+            '(.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000' asset.json
