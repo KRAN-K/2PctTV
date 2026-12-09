@@ -18,11 +18,11 @@ fun TvCompanionSettingsPage(
     val snackbarController = LocalSnackbarController.current
 
     SettingsScaffold(
-        title = "Euthopiar TV",
+        title = "2%TV on Your TV",
         onBack = onBack,
         modifier = modifier
     ) { _ ->
-        OpenSettingsSectionHeader(title = "TV Companion & Remote")
+        OpenSettingsSectionHeader(title = "2%TV Companion & Remote")
 
         Spacer(modifier = Modifier.height(Dimens.spacing12))
 
