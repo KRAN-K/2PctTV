@@ -1399,19 +1399,6 @@ class PlayerViewModel(
                 )
             }
 
-            override fun onPlaybackStateChanged(
-                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
-                state: Int
-            ) {
-                val stateLabel = when (state) {
-                    Player.STATE_IDLE -> "idle"
-                    Player.STATE_BUFFERING -> "buffering"
-                    Player.STATE_READY -> "ready"
-                    Player.STATE_ENDED -> "ended"
-                    else -> "unknown"
-                }
-                android.util.Log.d("PlayerAnalytics", "onPlaybackStateChanged: state=$stateLabel")
-            }
 
             override fun onIsLoadingChanged(
                 eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
