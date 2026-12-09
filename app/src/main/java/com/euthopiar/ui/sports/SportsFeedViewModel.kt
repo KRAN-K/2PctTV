@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 
 data class SportsFeedState(
@@ -20,19 +22,26 @@ data class SportsFeedState(
 )
 
 class SportsFeedViewModel(
-    private val client: TheSportsDbClient = TheSportsDbClient()
+    private val client: TheSportsDbClient = TheSportsDbClient(),
+    private val liveClient: ApiFootballClient = ApiFootballClient()
 ) : ViewModel() {
     private val _state = MutableStateFlow(SportsFeedState())
     val state: StateFlow<SportsFeedState> = _state
 
     private var loadJob: Job? = null
+    private var liveRefreshJob: Job? = null
 
     init { loadDate(_state.value.date) }
 
     fun selectSport(sport: String?) {
         if (_state.value.selectedSport == sport) return
         _state.value = _state.value.copy(selectedSport = sport)
-        loadDate(_state.value.date)
+        if (liveRefreshJob?.isActive == true && sport == "Soccer") {
+            loadLiveOnce()
+        } else {
+            stopLiveUpdates()
+            loadDate(_state.value.date)
+        }
     }
 
     fun loadDate(date: LocalDate = _state.value.date) {
@@ -54,7 +63,55 @@ class SportsFeedViewModel(
         }
     }
 
+    /** Live scores are soccer-only on the current API-Football backend. */
+    fun startLiveUpdates() {
+        if (liveRefreshJob?.isActive == true) return
+        _state.value = _state.value.copy(selectedSport = "Soccer")
+        loadLiveOnce()
+        liveRefreshJob = viewModelScope.launch {
+            while (isActive) {
+                delay(LIVE_REFRESH_INTERVAL_MS)
+                loadLiveOnce()
+            }
+        }
+    }
+
+    fun stopLiveUpdates() {
+        liveRefreshJob?.cancel()
+        liveRefreshJob = null
+    }
+
+    private fun loadLiveOnce() {
+        loadJob?.cancel()
+        val today = LocalDate.now()
+        _state.value = _state.value.copy(loading = true, date = today, error = null)
+        loadJob = viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { liveClient.liveFixtures() }
+            }.onSuccess { events ->
+                _state.value = _state.value.copy(loading = false, events = events, error = null)
+            }.onFailure { error ->
+                if (error is CancellationException) throw error
+                _state.value = _state.value.copy(
+                    loading = false,
+                    events = emptyList(),
+                    error = error.message ?: "Live scores could not be loaded."
+                )
+            }
+        }
+    }
+
     fun previousDay() = loadDate(_state.value.date.minusDays(1))
     fun nextDay() = loadDate(_state.value.date.plusDays(1))
     fun today() = loadDate(LocalDate.now())
+
+    override fun onCleared() {
+        stopLiveUpdates()
+        loadJob?.cancel()
+        super.onCleared()
+    }
+
+    companion object {
+        private const val LIVE_REFRESH_INTERVAL_MS = 60_000L
+    }
 }
