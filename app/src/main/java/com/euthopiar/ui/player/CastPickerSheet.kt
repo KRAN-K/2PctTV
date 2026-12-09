@@ -559,7 +559,77 @@ fun CastPickerSheet(
 
             Spacer(modifier = Modifier.height(Dimens.spacing16))
 
-            // Section 3: Discovered Smart TVs (DLNA / UPnP)
+            // Section 3: Built-in wireless display routes (Google Cast / Miracast / OEM Smart View)
+            Text(
+                text = "More ways to connect",
+                style = AppGlassTypography.sectionLabel,
+                modifier = Modifier.padding(bottom = Dimens.spacing8)
+            )
+
+            listOf(
+                Triple("Google Cast settings", "Open Android's Cast device picker", "android.settings.CAST_SETTINGS"),
+                Triple("Wireless display / Smart View", "Use Miracast or your TV manufacturer's wireless display feature", "android.settings.WIFI_DISPLAY_SETTINGS")
+            ).forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = Dimens.minTouchTarget)
+                        .padding(vertical = Dimens.spacing4)
+                        .videoOverlayGlass(shape = PlayerTokens.RadiusMedium)
+                        .playerPressable(
+                            role = Role.Button,
+                            onClickLabel = option.first,
+                            onClick = {
+                                val opened = ExternalPlaybackHelper.openSystemTvSettings(context, option.third)
+                                if (!opened) {
+                                    snackbarController.show("This wireless-display option is not available on this device. Try the other connection methods below.")
+                                }
+                            }
+                        )
+                        .padding(horizontal = Dimens.spacing16, vertical = Dimens.spacing12),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f).padding(end = Dimens.spacing8)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tv,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(Dimens.iconM)
+                        )
+                        Spacer(modifier = Modifier.width(Dimens.spacing12))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = option.first,
+                                style = PlayerTokens.RowTitle.copy(fontSize = 14.sp),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = option.second,
+                                style = PlayerTokens.SheetSubtitle,
+                                color = EuthopiarColors.TextWhite54,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.OpenInNew,
+                        contentDescription = null,
+                        tint = EuthopiarColors.TextWhite54,
+                        modifier = Modifier.size(Dimens.iconS)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(Dimens.spacing16))
+
+            // Section 4: Discovered Smart TVs (DLNA / UPnP)
             Text(
                 text = stringResource(R.string.cast_network_header),
                 style = AppGlassTypography.sectionLabel,
