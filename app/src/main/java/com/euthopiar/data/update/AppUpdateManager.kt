@@ -301,56 +301,64 @@ class AppUpdateManager private constructor(private val context: Context) {
         }
 
         scope.launch(Dispatchers.IO) {
+            val apkFile = File(File(context.cacheDir, "updates"), "2%TV.apk")
             try {
                 _downloadState.value = ApkDownloadState.Downloading(0f, 0L, release.apkSizeBytes)
-                val updatesDir = File(context.cacheDir, "updates")
-                if (!updatesDir.exists()) {
-                    updatesDir.mkdirs()
+                val updatesDir = apkFile.parentFile
+                    ?: throw IOException("Could not create the update cache directory")
+                if (!updatesDir.exists() && !updatesDir.mkdirs()) {
+                    throw IOException("Could not create the update cache directory")
+                }
+                apkFile.delete()
+
+                val sourceUri = Uri.parse(downloadUrl)
+                if (sourceUri.scheme != "https" || sourceUri.host !in setOf(
+                        "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"
+                    )) {
+                    throw IOException("GitHub provided an untrusted APK download link")
                 }
 
-                val apkFile = File(updatesDir, "2%TV.apk")
-                if (apkFile.exists()) {
-                    apkFile.delete()
-                }
-
-                val client = DohDns.sharedBaseClient
+                // Release assets redirect to GitHub's signed object-storage hosts. The
+                // shared DoH client may intentionally disable redirects, so use a dedicated
+                // client for this trusted, HTTPS-only download.
+                val downloadClient = okhttp3.OkHttpClient.Builder()
+                    .followRedirects(true)
+                    .followSslRedirects(true)
+                    .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
                 val request = Request.Builder()
                     .url(downloadUrl)
-                    .header("User-Agent", "Euthopiar-App")
+                    .header("User-Agent", "2PercentTV-Android")
+                    .header("Accept", "application/octet-stream")
                     .build()
 
-                client.newCall(request).execute().use { response ->
+                downloadClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
-                        _downloadState.value = ApkDownloadState.Error("HTTP download error: ${response.code}")
-                        return@launch
+                        throw IOException("GitHub APK download failed (HTTP ${response.code})")
                     }
-
-                    val body = response.body ?: run {
-                        _downloadState.value = ApkDownloadState.Error("Empty response body from GitHub")
-                        return@launch
+                    if (response.request.url.isHttps.not() || response.request.url.host !in setOf(
+                            "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"
+                        )) {
+                        throw IOException("GitHub redirected the APK download to an untrusted host")
                     }
-
+                    val body = response.body ?: throw IOException("GitHub returned an empty APK response")
                     val totalBytes = if (body.contentLength() > 0) body.contentLength() else release.apkSizeBytes
                     var downloadedBytes = 0L
-
                     body.byteStream().use { input ->
                         FileOutputStream(apkFile).use { output ->
-                            val buffer = ByteArray(8 * 1024)
-                            var bytesRead: Int
-                            var lastProgressUpdate = 0L
-
-                            while (input.read(buffer).also { bytesRead = it } != -1) {
-                                output.write(buffer, 0, bytesRead)
-                                downloadedBytes += bytesRead
-
+                            val buffer = ByteArray(16 * 1024)
+                            var count: Int
+                            var lastProgress = 0L
+                            while (input.read(buffer).also { count = it } != -1) {
+                                output.write(buffer, 0, count)
+                                downloadedBytes += count
                                 val now = System.currentTimeMillis()
-                                if (now - lastProgressUpdate > 100 || downloadedBytes == totalBytes) {
-                                    lastProgressUpdate = now
-                                    val fraction = if (totalBytes > 0) {
+                                if (now - lastProgress >= 120L || (totalBytes > 0L && downloadedBytes >= totalBytes)) {
+                                    lastProgress = now
+                                    val fraction = if (totalBytes > 0L) {
                                         (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
-                                    } else {
-                                        0f
-                                    }
+                                    } else 0f
                                     _downloadState.value = ApkDownloadState.Downloading(fraction, downloadedBytes, totalBytes)
                                 }
                             }
@@ -359,11 +367,32 @@ class AppUpdateManager private constructor(private val context: Context) {
                     }
                 }
 
+                if (apkFile.length() < 1_000_000L) {
+                    throw IOException("Downloaded file is too small to be a valid APK")
+                }
+                if (release.apkSizeBytes > 0L && apkFile.length() != release.apkSizeBytes) {
+                    throw IOException("APK download was incomplete. Expected ${release.apkSizeBytes} bytes, received ${apkFile.length()}")
+                }
+                val header = apkFile.inputStream().use { input ->
+                    ByteArray(4).also { bytes ->
+                        var offset = 0
+                        while (offset < bytes.size) {
+                            val count = input.read(bytes, offset, bytes.size - offset)
+                            if (count < 0) break
+                            offset += count
+                        }
+                    }
+                }
+                if (header.size < 4 || header[0] != 0x50.toByte() || header[1] != 0x4B.toByte()) {
+                    throw IOException("GitHub did not return a valid APK file")
+                }
+
                 _downloadState.value = ApkDownloadState.ReadyToInstall(apkFile)
                 withContext(Dispatchers.Main) {
                     triggerInstallApk(apkFile, release.htmlUrl)
                 }
             } catch (e: Exception) {
+                apkFile.delete()
                 _downloadState.value = ApkDownloadState.Error(e.message ?: "Download failed")
             }
         }
