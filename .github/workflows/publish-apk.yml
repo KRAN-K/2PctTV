@@ -58,13 +58,13 @@ jobs:
           $APKSIGNER verify --print-certs "$APK" | tee certs.txt
           grep -q "3ba3182fa4455a6fa0b259873c68a1edc8b16323423427b503710b8d8038cb44" certs.txt \
             || { echo "Signing key does not match the expected key"; exit 1; }
-          cp "$APK" "Euthopiar-$VER.apk"
+          cp "$APK" "2%TV-$VER.apk"
 
       - name: Publish release
         if: env.SKIP != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VER" Euthopiar-*.apk \
+          gh release create "v$VER" 2%TV-*.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Euthopiar $VER" --generate-notes
+            --title "2%TV $VER" --generate-notes
