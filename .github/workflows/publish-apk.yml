@@ -91,6 +91,6 @@ jobs:
           echo "Uploaded asset:"
           # GitHub currently strips the literal percent sign from release asset
           # names. Accept that server-normalized form; the Android downloader
-          # saves the file locally as 2%TV-<version>.apk.
+          # saves the downloaded file locally as 2%TV.apk.
           jq -e --arg expected "$ASSET_NAME" --arg normalized "2.TV-$VER.apk" \
             '(.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000' asset.json
