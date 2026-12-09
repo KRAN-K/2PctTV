@@ -307,7 +307,7 @@ class AppUpdateManager private constructor(private val context: Context) {
                     updatesDir.mkdirs()
                 }
 
-                val apkFile = File(updatesDir, "2%TV-${release.versionName}.apk")
+                val apkFile = File(updatesDir, "2%TV.apk")
                 if (apkFile.exists()) {
                     apkFile.delete()
                 }
@@ -387,7 +387,7 @@ class AppUpdateManager private constructor(private val context: Context) {
                     withContext(Dispatchers.Main) { openInBrowser(downloadUrl) }
                     return@launch
                 }
-                val displayName = "2%TV-${release.versionName}.apk"
+                val displayName = "2%TV.apk"
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, displayName)
                     put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
