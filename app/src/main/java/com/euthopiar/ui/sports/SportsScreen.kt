@@ -79,11 +79,8 @@ fun SportsScreen(
         onDispose { feedViewModel.stopLiveUpdates() }
     }
     val visibleEvents = when (selectedFilter) {
-        "Live" -> feed.events.filter { event ->
-            val status = event.status.orEmpty().lowercase()
-            status.contains("live") || status.contains("progress") || status == "in play" ||
-                status in setOf("1h", "ht", "2h", "et", "p", "int", "bt", "susp")
-        }
+        // Providers return only in-progress events; do not apply soccer-only status codes.
+        "Live" -> feed.events
         "Results" -> feed.events.filter { event ->
             val status = event.status.orEmpty().lowercase()
             status == "ft" || status == "aet" || status == "pen" || status.contains("final") || status.contains("finished") || status.contains("full time")
