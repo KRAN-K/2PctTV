@@ -3,6 +3,7 @@ package com.euthopiar.data.update
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -479,10 +480,70 @@ class AppUpdateManager private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * Validate the downloaded package before handing it to Android's installer.
+     * This turns common package/signature failures into actionable messages.
+     */
+    private fun validateApkForInstall(apkFile: File): String? {
+        if (!apkFile.exists() || apkFile.length() < 1_000_000L) {
+            return "The downloaded APK is missing or incomplete. Download it again."
+        }
+
+        val archiveInfo = context.packageManager.getPackageArchiveInfo(
+            apkFile.absolutePath,
+            PackageManager.GET_SIGNING_CERTIFICATES
+        ) ?: return "Android could not read this APK. It may be damaged or invalid."
+
+        if (archiveInfo.packageName != context.packageName) {
+            return "This APK is for ${archiveInfo.packageName}, but this installation is ${context.packageName}. It cannot update this app."
+        }
+
+        val installedInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_SIGNING_CERTIFICATES
+        )
+        val installedVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installedInfo.longVersionCode else {
+            @Suppress("DEPRECATION")
+            installedInfo.versionCode.toLong()
+        }
+        val downloadedVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archiveInfo.longVersionCode else {
+            @Suppress("DEPRECATION")
+            archiveInfo.versionCode.toLong()
+        }
+        if (downloadedVersion < installedVersion) {
+            return "This APK is older than the installed version. Android will not install it as an update."
+        }
+
+        fun certificates(info: android.content.pm.PackageInfo): Set<String> {
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures
+            }
+            return signatures.orEmpty().map { it.toCharsString() }.toSet()
+        }
+
+        val installedCertificates = certificates(installedInfo)
+        val downloadedCertificates = certificates(archiveInfo)
+        if (installedCertificates.isEmpty() || downloadedCertificates.isEmpty()) {
+            return "Android could not verify the APK signing certificate. The update was stopped for safety."
+        }
+        if (installedCertificates != downloadedCertificates) {
+            return "Android cannot update this installation because the APK was signed with a different certificate. Keep the installed app; do not uninstall it until we confirm the correct signing key."
+        }
+        return null
+    }
+
     fun triggerInstallApk(apkFile: File, fallbackUrl: String) {
         try {
             if (!apkFile.exists()) {
-                openInBrowser(fallbackUrl)
+                _downloadState.value = ApkDownloadState.Error("The downloaded APK could not be found. Download it again.")
+                return
+            }
+
+            validateApkForInstall(apkFile)?.let { message ->
+                _downloadState.value = ApkDownloadState.Error(message)
                 return
             }
 
