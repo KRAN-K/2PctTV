@@ -827,6 +827,8 @@ class PlayerViewModel(
                     .setAllowVideoNonSeamlessAdaptiveness(true)
                     .setAllowAudioMixedMimeTypeAdaptiveness(true)
                     .setAllowAudioMixedChannelCountAdaptiveness(true)
+                    // Embedded subtitle tracks must never appear until the viewer selects one.
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             )
         }
 
@@ -1658,6 +1660,15 @@ class PlayerViewModel(
         lastReportedTracks = null
         exoPlayer?.stop()
         exoPlayer?.clearMediaItems()
+        // A new title starts with subtitles off, even if the previous title used captions.
+        try {
+            exoPlayer?.let { player ->
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            }
+        } catch (_: Throwable) {}
         exoPlayer?.playbackParameters = PlaybackParameters(1.0f)
         pre2xSpeed = 1.0f
         activeSubtitleCues = emptyList()
@@ -2100,16 +2111,11 @@ class PlayerViewModel(
                                         url = emission.track.url,
                                         headers = emission.track.headers
                                     )
-                                    val isEng = emission.track.language.contains("eng", ignoreCase = true)
-                                    val shouldAutoSelect = _uiState.value.selectedSubtitle.id == "off" && (isEng || collectedSubtitles.size == 1)
+                                    // Discover subtitle tracks, but never activate one automatically.
                                     _uiState.update { state ->
                                         state.copy(
-                                            availableSubtitles = (state.availableSubtitles + opt).distinctBy { it.url ?: it.id },
-                                            selectedSubtitle = if (shouldAutoSelect) opt else state.selectedSubtitle
+                                            availableSubtitles = (state.availableSubtitles + opt).distinctBy { it.url ?: it.id }
                                         )
-                                    }
-                                    if (shouldAutoSelect && opt.url != null) {
-                                        loadSubtitleCues(opt.url, opt.headers)
                                     }
                                 }
                             }
@@ -2210,16 +2216,11 @@ class PlayerViewModel(
                                                     url = emission.track.url,
                                                     headers = emission.track.headers
                                                 )
-                                                val isEng = emission.track.language.contains("eng", ignoreCase = true)
-                                                val shouldAutoSelect = _uiState.value.selectedSubtitle.id == "off" && (isEng || collectedSubtitles.size == 1)
+                                                // Discover subtitle tracks, but never activate one automatically.
                                                 _uiState.update { state ->
                                                     state.copy(
-                                                        availableSubtitles = (state.availableSubtitles + opt).distinctBy { it.url ?: it.id },
-                                                        selectedSubtitle = if (shouldAutoSelect) opt else state.selectedSubtitle
+                                                        availableSubtitles = (state.availableSubtitles + opt).distinctBy { it.url ?: it.id }
                                                     )
-                                                }
-                                                if (shouldAutoSelect && opt.url != null) {
-                                                    loadSubtitleCues(opt.url, opt.headers)
                                                 }
                                             }
                                         }
@@ -5912,19 +5913,11 @@ class PlayerViewModel(
                 }
                 if (newOptions.isNotEmpty()) {
                     withContext(Dispatchers.Main) {
-                        val shouldAutoSelect = _uiState.value.selectedSubtitle.id == "off"
-                        val autoSub = if (shouldAutoSelect) {
-                            newOptions.firstOrNull { it.language?.contains("eng", ignoreCase = true) == true } ?: newOptions.first()
-                        } else null
-
+                        // Keep discovered external subtitles available for manual selection only.
                         _uiState.update { state ->
                             state.copy(
-                                availableSubtitles = (state.availableSubtitles + newOptions).distinctBy { it.url ?: it.id },
-                                selectedSubtitle = autoSub ?: state.selectedSubtitle
+                                availableSubtitles = (state.availableSubtitles + newOptions).distinctBy { it.url ?: it.id }
                             )
-                        }
-                        if (autoSub?.url != null) {
-                            loadSubtitleCues(autoSub.url, autoSub.headers)
                         }
                     }
                 }
