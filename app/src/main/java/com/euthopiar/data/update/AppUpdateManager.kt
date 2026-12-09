@@ -489,9 +489,15 @@ class AppUpdateManager private constructor(private val context: Context) {
             return "The downloaded APK is missing or incomplete. Download it again."
         }
 
+        val signingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
         val archiveInfo = context.packageManager.getPackageArchiveInfo(
             apkFile.absolutePath,
-            PackageManager.GET_SIGNING_CERTIFICATES
+            signingFlags
         ) ?: return "Android could not read this APK. It may be damaged or invalid."
 
         if (archiveInfo.packageName != context.packageName) {
@@ -500,7 +506,7 @@ class AppUpdateManager private constructor(private val context: Context) {
 
         val installedInfo = context.packageManager.getPackageInfo(
             context.packageName,
-            PackageManager.GET_SIGNING_CERTIFICATES
+            signingFlags
         )
         val installedVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installedInfo.longVersionCode else {
             @Suppress("DEPRECATION")
