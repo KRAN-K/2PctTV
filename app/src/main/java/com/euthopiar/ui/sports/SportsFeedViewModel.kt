@@ -23,7 +23,8 @@ data class SportsFeedState(
 
 class SportsFeedViewModel(
     private val client: TheSportsDbClient = TheSportsDbClient(),
-    private val liveClient: ApiFootballClient = ApiFootballClient()
+    private val liveClient: ApiFootballClient = ApiFootballClient(),
+    private val americanFootballClient: AmericanFootballClient = AmericanFootballClient()
 ) : ViewModel() {
     private val _state = MutableStateFlow(SportsFeedState())
     val state: StateFlow<SportsFeedState> = _state
@@ -36,12 +37,8 @@ class SportsFeedViewModel(
     fun selectSport(sport: String?) {
         if (_state.value.selectedSport == sport) return
         _state.value = _state.value.copy(selectedSport = sport)
-        if (liveRefreshJob?.isActive == true && sport == "Soccer") {
-            loadLiveOnce()
-        } else {
-            stopLiveUpdates()
-            loadDate(_state.value.date)
-        }
+        if (liveRefreshJob?.isActive == true) loadLiveOnce()
+        else loadDate(_state.value.date)
     }
 
     fun loadDate(date: LocalDate = _state.value.date) {
@@ -50,7 +47,10 @@ class SportsFeedViewModel(
         _state.value = _state.value.copy(loading = true, date = date, error = null)
         loadJob = viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { client.eventsForDate(date.toString(), sport) }
+                withContext(Dispatchers.IO) {
+                    if (sport == "American Football") americanFootballClient.eventsForDate(date)
+                    else client.eventsForDate(date.toString(), sport)
+                }
             }.onSuccess { events ->
                 _state.value = _state.value.copy(loading = false, events = events, error = null)
             }.onFailure { error ->
@@ -63,10 +63,10 @@ class SportsFeedViewModel(
         }
     }
 
-    /** Live scores are soccer-only on the current API-Football backend. */
+    /** Keep the selected sport when opening the live feed. */
     fun startLiveUpdates() {
         if (liveRefreshJob?.isActive == true) return
-        _state.value = _state.value.copy(selectedSport = "Soccer")
+        if (_state.value.selectedSport == null) _state.value = _state.value.copy(selectedSport = "American Football")
         loadLiveOnce()
         liveRefreshJob = viewModelScope.launch {
             while (isActive) {
@@ -87,7 +87,13 @@ class SportsFeedViewModel(
         _state.value = _state.value.copy(loading = true, date = today, error = null)
         loadJob = viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { liveClient.liveFixtures() }
+                withContext(Dispatchers.IO) {
+                    when (_state.value.selectedSport) {
+                        "American Football" -> americanFootballClient.liveEvents()
+                        "Soccer" -> liveClient.liveFixtures()
+                        else -> client.eventsForDate(LocalDate.now().toString(), _state.value.selectedSport)
+                    }
+                }
             }.onSuccess { events ->
                 _state.value = _state.value.copy(loading = false, events = events, error = null)
             }.onFailure { error ->

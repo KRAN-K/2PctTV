@@ -71,7 +71,7 @@ fun SportsScreen(
     var showTeamResults by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("All") }
 
-    LaunchedEffect(selectedFilter) {
+    LaunchedEffect(selectedFilter, feed.selectedSport) {
         if (selectedFilter == "Live") feedViewModel.startLiveUpdates()
         else feedViewModel.stopLiveUpdates()
     }
@@ -79,11 +79,8 @@ fun SportsScreen(
         onDispose { feedViewModel.stopLiveUpdates() }
     }
     val visibleEvents = when (selectedFilter) {
-        "Live" -> feed.events.filter { event ->
-            val status = event.status.orEmpty().lowercase()
-            status.contains("live") || status.contains("progress") || status == "in play" ||
-                status in setOf("1h", "ht", "2h", "et", "p", "int", "bt", "susp")
-        }
+        // Providers return only in-progress events; do not apply soccer-only status codes.
+        "Live" -> feed.events
         "Results" -> feed.events.filter { event ->
             val status = event.status.orEmpty().lowercase()
             status == "ft" || status == "aet" || status == "pen" || status.contains("final") || status.contains("finished") || status.contains("full time")
@@ -104,7 +101,7 @@ fun SportsScreen(
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
         if (selectedFilter == "Live") {
             Text(
-                "Live score feed: Soccer. Scores refresh automatically about once per minute.",
+                "Live score feed: ${feed.selectedSport ?: "American Football"}. Scores refresh automatically about once per minute.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -186,7 +183,7 @@ fun SportsScreen(
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No games found", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        if (selectedFilter == "Live") "No soccer matches are live right now. Live scores will refresh automatically."
+                        if (selectedFilter == "Live") "No ${feed.selectedSport ?: "American Football"} games are live right now. Live scores will refresh automatically."
                         else "The free schedule feed has no events for this date and filter. Try another date or choose All.",
                         style = MaterialTheme.typography.bodyMedium
                     )
