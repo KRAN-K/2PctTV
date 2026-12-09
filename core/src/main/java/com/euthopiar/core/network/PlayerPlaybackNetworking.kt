@@ -27,7 +27,7 @@ import javax.net.ssl.X509TrustManager
  *    to preserve carrier-local edge routing and ECS, with in-memory TTL caching (180s floor).
  *    Fallback to DoH (1.1.1.1 / 8.8.8.8) on UnknownHostException or sinkhole IPs.
  * 2. Unified ConnectionPool (20 idle, 5 min keep-alive) shared across probe and ExoPlayer clients.
- * 3. Snappy timeouts: 8s connectTimeout, 10s readTimeout (inactivity between bytes).
+ * 3. Playback-tolerant timeouts: 8s connectTimeout, 30s readTimeout (inactivity between bytes); probes override this.
  * 4. IPv4-First Interleaving + fastFallback(true) (Happy Eyeballs) to defeat mobile carrier IPv6 blackholes.
  */
 object PlayerPlaybackNetworking {
@@ -211,7 +211,7 @@ object PlayerPlaybackNetworking {
             .hostnameVerifier { _, _ -> true }
             .dns(playbackDns)
             .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(8, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
