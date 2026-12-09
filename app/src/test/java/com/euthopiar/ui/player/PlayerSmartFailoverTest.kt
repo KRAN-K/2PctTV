@@ -22,6 +22,14 @@ class PlayerSmartFailoverTest {
     private lateinit var application: Application
     private lateinit var viewModel: PlayerViewModel
 
+    @Test
+    fun sequentialThroughputDoesNotDoubleCountBufferedAndDeliveredBytes() {
+        assertEquals(8_000L, sequentialNetworkBytes(8_000L, 8_000L))
+        assertEquals(12_000L, sequentialNetworkBytes(8_000L, 12_000L))
+        assertEquals(15_000L, sequentialNetworkBytes(15_000L, 9_000L))
+        assertEquals(0L, sequentialNetworkBytes(-1L, -5L))
+    }
+
     @Before
     fun setUp() {
         application = ApplicationProvider.getApplicationContext()
