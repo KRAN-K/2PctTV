@@ -2007,20 +2007,12 @@ class PlayerViewModel(
                                     val prefQualityStr = preferencesRepository.defaultQuality.firstOrNull() ?: "Auto"
                                     val prefHeight = qualityPreferenceHeight(prefQualityStr)
 
-                                    if (isPrimeCandidate(option, hasDebrid, prefHeight)) {
-                                        // Immediate 0ms start for prime candidate
-                                        fastStartJob?.cancel()
-                                        fastStartJob = null
-                                        hasStartedPlayback = true
-                                        playbackStartTimestampMs = System.currentTimeMillis()
-                                        withContext(Dispatchers.Main) {
-                                            _uiState.update { it.copy(isLoading = false, userError = null, errorMessage = null, selectedServer = option) }
-                                            playStreamSource(option.streamSource, collectedSubtitles, seekToPosition = resumePosition)
-                                        }
-                                    } else if (!hasStartedPlayback) {
-                                        // Dynamic readiness window: wait longer if first arrival is unverified 3rd-party
+                                    if (!hasStartedPlayback) {
+                                        // Give parallel providers a short, bounded window to report alternatives.
+                                        // This avoids locking onto the first eligible 1080p source before a
+                                        // healthier or better-matched source has had time to arrive.
                                         val isLowConfidenceThirdParty = !option.streamSource.isOfficialProvider && option.streamSource.matchScore < 0.80
-                                        val readinessWindowMs = if (isLowConfidenceThirdParty) 1400L else 450L
+                                        val readinessWindowMs = if (isLowConfidenceThirdParty) 1400L else 650L
                                         if (fastStartJob == null || !fastStartJob!!.isActive) {
                                             fastStartJob = viewModelScope.launch {
                                                 delay(readinessWindowMs)
