@@ -91,13 +91,17 @@ fun formatHomeCatalogTitle(catalogName: String, type: String): String {
         "anime" -> "Anime"
         else -> type.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
     }
-    return if (catalogName.contains(typeLabel, ignoreCase = true) ||
-        (type.equals("movie", ignoreCase = true) && catalogName.contains("movie", ignoreCase = true)) ||
-        (type.equals("series", ignoreCase = true) && (catalogName.contains("series", ignoreCase = true) || catalogName.contains("show", ignoreCase = true)))
+    val cleanCatalogName = catalogName
+        .replace(Regex("\\bUnited\\s+States\\b", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s{2,}"), " ")
+        .trim(' ', '-', '|', '•', ':')
+    return if (cleanCatalogName.contains(typeLabel, ignoreCase = true) ||
+        (type.equals("movie", ignoreCase = true) && cleanCatalogName.contains("movie", ignoreCase = true)) ||
+        (type.equals("series", ignoreCase = true) && (cleanCatalogName.contains("series", ignoreCase = true) || cleanCatalogName.contains("show", ignoreCase = true)))
     ) {
-        catalogName
+        cleanCatalogName
     } else {
-        "$catalogName ($typeLabel)"
+        "$cleanCatalogName ($typeLabel)"
     }
 }
 
