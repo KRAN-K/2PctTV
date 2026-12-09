@@ -1662,10 +1662,12 @@ class PlayerViewModel(
         exoPlayer?.clearMediaItems()
         // A new title starts with subtitles off, even if the previous title used captions.
         try {
-            exoPlayer?.trackSelectionParameters = exoPlayer?.trackSelectionParameters?.buildUpon()
-                ?.clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                ?.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                ?.build() ?: exoPlayer?.trackSelectionParameters ?: return
+            exoPlayer?.let { player ->
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            }
         } catch (_: Throwable) {}
         exoPlayer?.playbackParameters = PlaybackParameters(1.0f)
         pre2xSpeed = 1.0f
