@@ -186,7 +186,8 @@ fun SportsScreen(
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No games found", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "The free schedule feed has no events for this date and filter. Try another date or choose All.",
+                        if (selectedFilter == "Live") "No soccer matches are live right now. Live scores will refresh automatically."
+                        else "The free schedule feed has no events for this date and filter. Try another date or choose All.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
