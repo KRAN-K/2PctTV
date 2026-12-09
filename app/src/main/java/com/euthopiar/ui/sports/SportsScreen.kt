@@ -70,10 +70,19 @@ fun SportsScreen(
     var leagueId by remember { mutableStateOf("4328") }
     var showTeamResults by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("All") }
+
+    LaunchedEffect(selectedFilter) {
+        if (selectedFilter == "Live") feedViewModel.startLiveUpdates()
+        else feedViewModel.stopLiveUpdates()
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { feedViewModel.stopLiveUpdates() }
+    }
     val visibleEvents = when (selectedFilter) {
         "Live" -> feed.events.filter { event ->
             val status = event.status.orEmpty().lowercase()
-            status.contains("live") || status.contains("progress") || status == "in play" || status == "1h" || status == "2h"
+            status.contains("live") || status.contains("progress") || status == "in play" ||
+                status in setOf("1h", "ht", "2h", "et", "p", "int", "bt", "susp")
         }
         "Results" -> feed.events.filter { event ->
             val status = event.status.orEmpty().lowercase()
@@ -93,6 +102,13 @@ fun SportsScreen(
     ) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
+        if (selectedFilter == "Live") {
+            Text(
+                "Live score feed: Soccer. Scores refresh automatically about once per minute.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
         val sports = listOf("Football" to "American Football", "All sports" to null, "Soccer" to "Soccer", "Basketball" to "Basketball",
             "Baseball" to "Baseball",
             "Ice Hockey" to "Ice Hockey", "Tennis" to "Tennis", "Motorsport" to "Motorsport")
