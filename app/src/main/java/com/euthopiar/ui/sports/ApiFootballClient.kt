@@ -78,7 +78,7 @@ class ApiFootballClient(
                     val dateTime = fixture.optString("date")
                     val date = dateTime.take(10).takeIf { runCatching { LocalDate.parse(it) }.isSuccess }
                         ?: LocalDate.now().toString()
-                    val time = Regex("""T(\\d{2}:\\d{2})""").find(dateTime)?.groupValues?.get(1)
+                    val time = Regex("""T(\d{2}:\d{2})""").find(dateTime)?.groupValues?.get(1)
                     val home = teams.optJSONObject("home")?.optString("name").orEmpty().ifBlank { "Home" }
                     val away = teams.optJSONObject("away")?.optString("name").orEmpty().ifBlank { "Away" }
                     add(
