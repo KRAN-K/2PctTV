@@ -35,6 +35,15 @@ class PlayerSmartFailoverTest {
     }
 
     @Test
+    fun slowProbeResponseIsPoorNotUnwatchable() {
+        assertEquals(ServerHealthCategory.EXCELLENT, classifyServerProbeLatency(100L))
+        assertEquals(ServerHealthCategory.AVERAGE, classifyServerProbeLatency(250L))
+        assertEquals(ServerHealthCategory.POOR, classifyServerProbeLatency(700L))
+        assertEquals(ServerHealthCategory.POOR, classifyServerProbeLatency(1_500L))
+        assertEquals(ServerHealthCategory.POOR, classifyServerProbeLatency(8_000L))
+    }
+
+    @Test
     fun testSmartFailoverInitialStateAndToggle() {
         val state = viewModel.uiState.value
         assertFalse("Smart Failover should default to disabled", state.smartFailoverEnabled)
