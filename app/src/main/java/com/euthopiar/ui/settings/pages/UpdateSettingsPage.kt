@@ -100,6 +100,7 @@ fun UpdateSettingsPage(
                     hazeState = hazeState,
                     onDismiss = { showUpdateDialog = false },
                     onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
+                    onDownloadApk = { rel -> updateManager.downloadApkToDownloads(rel) },
                     onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
                     onSkipVersion = { ver ->
                         updateManager.skipVersion(ver)
