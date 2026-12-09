@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.euthopiar.data.profile.ProfileManager
+import com.euthopiar.data.profile.ProfileType
 import com.euthopiar.ui.components.tvFocusable
 import com.euthopiar.ui.profile.AvatarWithThinRing
 import com.euthopiar.ui.profile.ProfileGlassChip
@@ -522,6 +523,29 @@ fun SettingsRootScreen(
                     SettingsSectionHeader(title = SettingsCategory.Advanced.title)
                 }
 
+                // The built-in Master profile is the only profile allowed to enter owner tools.
+                if (activeProfile.id == "default_user" && activeProfile.type == ProfileType.ADMIN) {
+                    item(key = "row_owner_admin") {
+                        SettingsHairlineRow(
+                            title = if (activeProfile.isPinLocked) "Owner Admin" else "Secure Owner Admin",
+                            subtitle = if (activeProfile.isPinLocked) {
+                                "Owner-only device diagnostics and maintenance"
+                            } else {
+                                "Set a PIN on the Master profile to enable owner tools"
+                            },
+                            icon = SettingsPage.Storage.icon,
+                            onClick = {
+                                if (activeProfile.isPinLocked && profileManager.isProfileUnlocked(activeProfile.id)) {
+                                    onNavigateToPage("settings/admin")
+                                } else {
+                                    showProfileSheet = true
+                                }
+                            }
+                        )
+                        SettingsRowHairline()
+                    }
+                }
+
                 item(key = "row_storage") {
                     Box(
                         modifier = Modifier.gpuStaggeredEntrance(
@@ -624,6 +648,7 @@ fun SettingsRootScreen(
             downloadState = downloadState,
             onDismiss = { updateDialogRelease = null },
             onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
+            onDownloadApk = { rel -> updateManager.downloadApkToDownloads(rel) },
             onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
             onSkipVersion = { ver ->
                 updateManager.skipVersion(ver)

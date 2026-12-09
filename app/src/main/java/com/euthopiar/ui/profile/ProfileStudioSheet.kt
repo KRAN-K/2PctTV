@@ -140,6 +140,10 @@ fun ProfileStudioSheet(
     val initialName = remember { existingProfile?.name ?: "" }
     val initialAvatarId = remember { existingProfile?.avatarId ?: "avatar_1" }
     val initialRole = remember { existingProfile?.type ?: ProfileType.STANDARD }
+    // Only the built-in Master profile may retain the owner role; new profiles cannot self-promote.
+    val availableRoles = remember(existingProfile?.id) {
+        if (existingProfile?.id == "default_user") ProfileType.entries else ProfileType.entries.filterNot { it == ProfileType.ADMIN }
+    }
     val initialIsKids = remember { existingProfile?.isKidsProfile ?: false }
     val initialPinHash = remember { existingProfile?.pinHash }
     val initialPlainPin = remember { existingProfile?.pin }
@@ -879,7 +883,7 @@ fun ProfileStudioSheet(
                                                 .padding(vertical = Dimens.spacing4)
                                         ) {
                                             Column {
-                                                ProfileType.entries.forEachIndexed { index, roleOption ->
+                                                availableRoles.forEachIndexed { index, roleOption ->
                                                     val isSelected = selectedRole == roleOption
                                                     val itemInteractionSource = remember { MutableInteractionSource() }
                                                     val isItemPressed by itemInteractionSource.collectIsPressedAsState()
@@ -951,7 +955,7 @@ fun ProfileStudioSheet(
                                                         }
                                                     }
 
-                                                    if (index < ProfileType.entries.size - 1) {
+                                                    if (index < availableRoles.size - 1) {
                                                         HorizontalDivider(
                                                             thickness = EuthopiarGlassTokens.HairlineWidth,
                                                             color = EuthopiarGlassTokens.HairlineDivider,

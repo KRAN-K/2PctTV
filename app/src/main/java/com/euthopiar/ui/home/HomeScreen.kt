@@ -935,6 +935,7 @@ fun HomeScreen(
                     hazeState = hostHaze ?: homeHazeState,
                     onDismiss = { showUpdateDialog = false },
                     onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
+                    onDownloadApk = { rel -> updateManager.downloadApkToDownloads(rel) },
                     onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
                     onSkipVersion = { version ->
                         updateManager.skipVersion(version)
@@ -963,6 +964,7 @@ fun HomeScreen(
                 hazeState = homeHazeState,
                 onDismiss = { showUpdateDialog = false },
                 onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
+                onDownloadApk = { rel -> updateManager.downloadApkToDownloads(rel) },
                 onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
                 onSkipVersion = { version ->
                     updateManager.skipVersion(version)

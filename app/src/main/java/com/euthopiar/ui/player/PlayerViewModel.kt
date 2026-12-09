@@ -5140,7 +5140,10 @@ class PlayerViewModel(
                                 isStartup && is4k -> 25_000L
                                 isStartup -> 15_000L
                                 isSequentialCloud -> 15_000L
-                                else -> 5000L
+                                // A five-second mid-playback lease caused unnecessary failovers
+                                // on healthy but slower streams. Keep a 12-second baseline and
+                                // extend it whenever bytes arrive or the playback buffer grows.
+                                else -> 12_000L
                             }
                         } else {
                             val elapsedMs = nowMs - startTime
@@ -5198,7 +5201,7 @@ class PlayerViewModel(
                                     lastPeerCount = p2pPeers
                                 } else {
                                     // At startup or sequential streaming, any sign of progress (bytes arriving or buffer growing) counts as healthy.
-                                    val progressing = if (isStartup || isSequentialCloud) (bytesDelta > 0L || bufferGrowing) else (speedBps > 150 * 1024L && bufferGrowing)
+                                    val progressing = bytesDelta > 0L || bufferGrowing
                                     if (progressing) {
                                         currentGracePeriodMs = (currentGracePeriodMs + 3000L).coerceAtMost(maxGraceMs)
                                         android.util.Log.d("PlayerViewModel", "Velocity ramp-up: ${speedBps / 1024} KB/s (seqDelta=$seqBytesDelta), buffer growing=$bufferGrowing. Extended grace to ${currentGracePeriodMs}ms (max ${maxGraceMs}ms)")

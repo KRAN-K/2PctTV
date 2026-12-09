@@ -328,6 +328,7 @@ fun UpdateInfoDialog(
     downloadState: ApkDownloadState,
     onDismiss: () -> Unit,
     onDownloadAndInstall: (ReleaseInfo) -> Unit,
+    onDownloadApk: (ReleaseInfo) -> Unit,
     onTriggerInstall: (File, String) -> Unit,
     onSkipVersion: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -644,6 +645,17 @@ fun UpdateInfoDialog(
                         Spacer(modifier = Modifier.height(Dimens.spacing12))
                     }
 
+                    if (downloadState is ApkDownloadState.SavedToDownloads) {
+                        Text(
+                            text = "APK saved to Downloads/Euthopiar as ${downloadState.displayName}",
+                            style = AppGlassTypography.caption,
+                            color = EuthopiarColors.TextWhite82,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = Dimens.spacing8)
+                        )
+                    }
+
                     if (downloadState is ApkDownloadState.Error) {
                         Text(
                             text = "Download issue: ${downloadState.message}",
@@ -659,8 +671,7 @@ fun UpdateInfoDialog(
                     val primaryText = when {
                         isDownloading -> "Downloading update"
                         isReadyToInstall -> "Install Update"
-                        release.apkDownloadUrl != null && isNewerUpdate -> "Download Now"
-                        release.apkDownloadUrl != null -> "Download APK"
+                        release.apkDownloadUrl != null && isNewerUpdate -> "Download & Install"
                         else -> "View on GitHub"
                     }
 
@@ -711,6 +722,27 @@ fun UpdateInfoDialog(
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+                    }
+
+                    if (release.apkDownloadUrl != null) {
+                        Spacer(modifier = Modifier.height(Dimens.spacing4))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(Dimens.buttonHeight)
+                                .clip(ShapeFull)
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .pressable(
+                                    enabled = !isDownloading,
+                                    scaleDown = 0.98f,
+                                    onClickLabel = "Download APK only",
+                                    onClick = { onDownloadApk(release) }
+                                )
+                                .tvFocusable(shape = ShapeFull, focusedScale = 1.02f, focusedBorderColor = Accent, enabled = !isDownloading),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "Download APK to Downloads", style = AppGlassTypography.secondaryButton, color = EuthopiarColors.TextWhite96, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
