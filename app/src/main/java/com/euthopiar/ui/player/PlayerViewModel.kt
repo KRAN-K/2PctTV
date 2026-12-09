@@ -822,7 +822,8 @@ class PlayerViewModel(
             setParameters(
                 buildUponParameters()
                     .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
-                    .setAllowVideoMixedMimeTypeAdaptiveness(true)
+                    // Avoid codec-family switches during adaptive video playback.
+                    .setAllowVideoMixedMimeTypeAdaptiveness(false)
                     .setAllowVideoNonSeamlessAdaptiveness(true)
                     .setAllowAudioMixedMimeTypeAdaptiveness(true)
                     .setAllowAudioMixedChannelCountAdaptiveness(true)
@@ -1402,6 +1403,27 @@ class PlayerViewModel(
                 android.util.Log.d(
                     "PlayerAnalytics",
                     "onLoadCompleted: trackType=${mediaLoadData.trackType}, uri=${loadEventInfo.uri}, bytes=${loadEventInfo.bytesLoaded}, durationMs=${loadEventInfo.loadDurationMs}"
+                )
+            }
+
+            override fun onDroppedVideoFrames(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                droppedFrames: Int,
+                elapsedMs: Long
+            ) {
+                android.util.Log.w(
+                    "PlayerAnalytics",
+                    "onDroppedVideoFrames: count=$droppedFrames, elapsedMs=$elapsedMs"
+                )
+            }
+
+            override fun onVideoSizeChanged(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                videoSize: androidx.media3.common.VideoSize
+            ) {
+                android.util.Log.d(
+                    "PlayerAnalytics",
+                    "onVideoSizeChanged: ${videoSize.width}x${videoSize.height}, pixelRatio=${videoSize.pixelWidthHeightRatio}"
                 )
             }
 
