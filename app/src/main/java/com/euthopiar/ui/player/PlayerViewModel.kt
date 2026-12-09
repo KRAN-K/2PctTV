@@ -111,8 +111,15 @@ enum class SleepTimerOption(val minutes: Int, val label: String) {
 enum class ServerHealthCategory(val label: String, val colorHex: Long) {
     EXCELLENT("Excellent", 0xFF4CAF50), // Green (smooth, instant buffer <= 150ms)
     AVERAGE("Average", 0xFFFFC107),     // Amber (smooth streaming 151-350ms)
-    POOR("Poor", 0xFFFF9800),           // Orange (potential buffering 351-700ms)
-    UNWATCHABLE("Unwatchable", 0xFFF44336) // Red (stalled or unplayable > 700ms)
+    POOR("Poor", 0xFFFF9800),           // Orange (slow response; may buffer)
+    UNWATCHABLE("Unwatchable", 0xFFF44336) // Red (confirmed request failure or timeout)
+}
+
+/** A slow HEAD/Range response is not proof that the media source cannot play. */
+internal fun classifyServerProbeLatency(durationMs: Long): ServerHealthCategory = when {
+    durationMs <= 150L -> ServerHealthCategory.EXCELLENT
+    durationMs <= 350L -> ServerHealthCategory.AVERAGE
+    else -> ServerHealthCategory.POOR
 }
 
 data class ServerSourceOption(
@@ -3708,13 +3715,7 @@ class PlayerViewModel(
                     return@withContext 999L to ServerHealthCategory.UNWATCHABLE
                 }
                 val duration = (System.currentTimeMillis() - start).coerceAtLeast(1L)
-                val cat = when {
-                    duration <= 150L -> ServerHealthCategory.EXCELLENT
-                    duration <= 350L -> ServerHealthCategory.AVERAGE
-                    duration <= 700L -> ServerHealthCategory.POOR
-                    else -> ServerHealthCategory.UNWATCHABLE
-                }
-                duration to cat
+                duration to classifyServerProbeLatency(duration)
             }
         } catch (_: Exception) {
             try {
@@ -3730,13 +3731,7 @@ class PlayerViewModel(
                         return@withContext 999L to ServerHealthCategory.UNWATCHABLE
                     }
                     val duration = (System.currentTimeMillis() - start2).coerceAtLeast(1L)
-                    val cat = when {
-                        duration <= 150L -> ServerHealthCategory.EXCELLENT
-                        duration <= 350L -> ServerHealthCategory.AVERAGE
-                        duration <= 700L -> ServerHealthCategory.POOR
-                        else -> ServerHealthCategory.UNWATCHABLE
-                    }
-                    duration to cat
+                    duration to classifyServerProbeLatency(duration)
                 }
             } catch (_: Exception) {
                 999L to ServerHealthCategory.UNWATCHABLE
