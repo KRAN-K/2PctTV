@@ -27,13 +27,18 @@ jobs:
           V=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts | head -1)
           echo "VER=$V" >> "$GITHUB_ENV"
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$V" > release.json 2>/dev/null; then
-            if jq -e --arg expected "2%TV-$V.apk" --arg normalized "2.TV-$V.apk" \
-              '.assets[]? | select((.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000)' \
-              release.json >/dev/null; then
+            APK_OK=$(jq -r --arg expected "2%TV-$V.apk" --arg normalized "2.TV-$V.apk" \
+              '[.assets[]? | select((.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000)] | length' release.json)
+            CHECKSUM_OK=$(jq -r --arg expected "2pct-tv-$V.apk.sha256" \
+              '[.assets[]? | select(.name == $expected and .state == "uploaded" and .size >= 64)] | length' release.json)
+            if [ "$APK_OK" -gt 0 ] && [ "$CHECKSUM_OK" -gt 0 ]; then
               echo "SKIP=true" >> "$GITHUB_ENV"
-              echo "Release v$V already has a verified APK asset"
+              echo "Release v$V already has a verified APK and checksum asset"
+            elif [ "$APK_OK" -gt 0 ]; then
+              echo "APK already exists; will publish only the missing checksum"
+              echo "APK_EXISTS=true" >> "$GITHUB_ENV"
             else
-              echo "Release v$V exists but has no valid APK asset; will repair it"
+              echo "Release v$V has no valid APK asset; will build and publish it"
             fi
           fi
         env:
@@ -88,20 +93,21 @@ jobs:
           RELEASE_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VER" --jq '.id')
           ASSET_NAME="2%TV-$VER.apk"
           ENCODED_NAME=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$ASSET_NAME")
-          curl --fail-with-body --silent --show-error --request POST \
-            --header "Authorization: Bearer $GH_TOKEN" \
-            --header "Accept: application/vnd.github+json" \
-            --header "X-GitHub-Api-Version: 2022-11-28" \
-            --header "Content-Type: application/vnd.android.package-archive" \
-            --data-binary @release.apk \
-            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$ENCODED_NAME" \
-            --output asset.json
-          echo "Uploaded asset:"
-          # GitHub currently strips the literal percent sign from release asset
-          # names. Accept that server-normalized form; the Android downloader
-          # saves the downloaded file locally as 2%TV.apk.
-          jq -e --arg expected "$ASSET_NAME" --arg normalized "2.TV-$VER.apk" \
-            '(.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000' asset.json
+          if [ "${APK_EXISTS:-false}" = "true" ]; then
+            echo "Keeping the already-published APK; repairing checksum only"
+          else
+            curl --fail-with-body --silent --show-error --request POST \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header "Accept: application/vnd.github+json" \
+              --header "X-GitHub-Api-Version: 2022-11-28" \
+              --header "Content-Type: application/vnd.android.package-archive" \
+              --data-binary @release.apk \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$ENCODED_NAME" \
+              --output asset.json
+            echo "Uploaded asset:"
+            jq -e --arg expected "$ASSET_NAME" --arg normalized "2.TV-$VER.apk" \
+              '(.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000' asset.json
+          fi
 
           CHECKSUM_NAME="2pct-tv-$VER.apk.sha256"
           curl --fail-with-body --silent --show-error --request POST \
