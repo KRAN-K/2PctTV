@@ -306,7 +306,7 @@ class AppUpdateManager private constructor(private val context: Context) {
                 digest.update(buffer, 0, count)
             }
         }
-        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        val actual = digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         if (actual != expected) {
             throw IOException("APK SHA-256 verification failed. The download was rejected for safety.")
         }
