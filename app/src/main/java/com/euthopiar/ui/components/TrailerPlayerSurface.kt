@@ -122,16 +122,16 @@ fun TrailerPlayerSurface(
     val latestOnPlaybackFailure = rememberUpdatedState(onPlaybackFailure)
 
     var playbackSource by remember(trailerUrl) { mutableStateOf<TrailerPlaybackSource?>(null) }
-    var isPlayerReady by remember { mutableStateOf(false) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var isBuffering by remember { mutableStateOf(true) }
-    var isMuted by remember { mutableStateOf(startMuted) }
-    var showPlayPauseIndicator by remember { mutableStateOf(false) }
+    var isPlayerReady by remember(trailerUrl) { mutableStateOf(false) }
+    var isPlaying by remember(trailerUrl) { mutableStateOf(false) }
+    var isBuffering by remember(trailerUrl) { mutableStateOf(true) }
+    var isMuted by remember(trailerUrl, startMuted) { mutableStateOf(startMuted) }
+    var showPlayPauseIndicator by remember(trailerUrl) { mutableStateOf(false) }
     var hasRenderedFirstFrame by remember(trailerUrl) { mutableStateOf(false) }
-    var playerContainer by remember { mutableStateOf<TrailerTextureContainer?>(null) }
+    var playerContainer by remember(trailerUrl) { mutableStateOf<TrailerTextureContainer?>(null) }
 
-    var controlsVisible by remember { mutableStateOf(true) }
-    var interactionTick by remember { mutableIntStateOf(0) }
+    var controlsVisible by remember(trailerUrl) { mutableStateOf(true) }
+    var interactionTick by remember(trailerUrl) { mutableIntStateOf(0) }
 
     // Notify controls visibility changes
     LaunchedEffect(controlsVisible, isPlaying) {
