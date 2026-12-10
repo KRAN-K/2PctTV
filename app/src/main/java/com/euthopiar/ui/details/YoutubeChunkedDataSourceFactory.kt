@@ -2,6 +2,7 @@ package com.euthopiar.ui.details
 
 import android.net.Uri
 import android.util.Log
+import java.io.IOException
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -127,8 +128,11 @@ class YoutubeChunkedDataSourceFactory(
                     openNextChunk()
                     upstream.read(buffer, offset, length)
                 } catch (e: Exception) {
-                    Log.w(TAG, "Failed to open next chunk at $currentChunkStart: ${e.message}")
-                    C.RESULT_END_OF_INPUT
+                    // A failed range request is not end-of-stream. Returning EOF here makes
+                    // ExoPlayer treat a transient network failure as a successfully completed
+                    // (but truncated) trailer. Propagate it so the player can report/retry it.
+                    Log.w(TAG, "Failed to read next chunk at $currentChunkStart", e)
+                    throw IOException("Unable to continue YouTube stream at byte $currentChunkStart", e)
                 }
             }
 
