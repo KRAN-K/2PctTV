@@ -28,6 +28,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -52,7 +53,8 @@ data class ReleaseInfo(
     val htmlUrl: String,
     val apkDownloadUrl: String?,
     val apkSizeBytes: Long = 0L,
-    val isPrerelease: Boolean = false
+    val isPrerelease: Boolean = false,
+    val apkSha256Url: String? = null
 )
 
 sealed interface UpdateCheckState {
@@ -216,16 +218,19 @@ class AppUpdateManager private constructor(private val context: Context) {
 
         var apkDownloadUrl: String? = null
         var apkSizeBytes = 0L
+        var apkSha256Url: String? = null
 
         val assets = json.optJSONArray("assets")
         if (assets != null) {
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val assetName = asset.optString("name", "")
-                if (assetName.endsWith(".apk", ignoreCase = true)) {
+                if (assetName.endsWith(".apk", ignoreCase = true) && apkDownloadUrl == null) {
                     apkDownloadUrl = asset.optString("browser_download_url", null)
                     apkSizeBytes = asset.optLong("size", 0L)
-                    break
+                }
+                if (assetName == "2pct-tv-$versionName.apk.sha256") {
+                    apkSha256Url = asset.optString("browser_download_url", null)
                 }
             }
         }
@@ -239,7 +244,8 @@ class AppUpdateManager private constructor(private val context: Context) {
             htmlUrl = htmlUrl,
             apkDownloadUrl = apkDownloadUrl,
             apkSizeBytes = apkSizeBytes,
-            isPrerelease = isPrerelease
+            isPrerelease = isPrerelease,
+            apkSha256Url = apkSha256Url
         )
     }
 
@@ -251,6 +257,58 @@ class AppUpdateManager private constructor(private val context: Context) {
             DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.US).format(zdt)
         } catch (_: Exception) {
             isoStr.substringBefore("T")
+        }
+    }
+
+    /**
+     * Verify release APK bytes against the SHA-256 sidecar published alongside
+     * current releases. Older releases without a sidecar remain supported.
+     */
+    private fun verifyReleaseChecksum(
+        apkInput: java.io.InputStream,
+        checksumUrl: String?,
+        downloadClient: okhttp3.OkHttpClient
+    ) {
+        if (checksumUrl.isNullOrBlank()) return // Legacy release without a manifest.
+
+        val checksumUri = Uri.parse(checksumUrl)
+        if (checksumUri.scheme != "https" || checksumUri.host != "github.com" ||
+            !checksumUri.path.orEmpty().contains("/releases/download/")) {
+            throw IOException("GitHub provided an untrusted checksum link")
+        }
+
+        val checksumRequest = Request.Builder()
+            .url(checksumUrl)
+            .header("User-Agent", "2PercentTV-Android")
+            .header("Accept", "text/plain, application/octet-stream")
+            .build()
+        val expected = downloadClient.newCall(checksumRequest).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("Could not download the release checksum (HTTP ${response.code})")
+            }
+            val finalUrl = response.request.url
+            if (!finalUrl.isHttps || finalUrl.host !in setOf(
+                    "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"
+                )) {
+                throw IOException("GitHub redirected the checksum to an untrusted host")
+            }
+            val text = response.body?.string().orEmpty()
+            Regex("(?i)\\b[0-9a-f]{64}\\b").find(text)?.value?.lowercase(Locale.US)
+                ?: throw IOException("The release checksum manifest is invalid")
+        }
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        apkInput.use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (actual != expected) {
+            throw IOException("APK SHA-256 verification failed. The download was rejected for safety.")
         }
     }
 
@@ -346,6 +404,10 @@ class AppUpdateManager private constructor(private val context: Context) {
                 }
                 if (header.size < 4 || header[0] != 0x50.toByte() || header[1] != 0x4B.toByte()) {
                     throw IOException("GitHub did not return a valid APK file")
+                }
+
+                if (release.apkSha256Url != null) {
+                    verifyReleaseChecksum(apkFile.inputStream(), release.apkSha256Url, downloadClient)
                 }
 
                 _downloadState.value = ApkDownloadState.ReadyToInstall(apkFile)
@@ -456,6 +518,12 @@ class AppUpdateManager private constructor(private val context: Context) {
                 }
                 if (release.apkSizeBytes > 0L && savedSize != release.apkSizeBytes) {
                     throw IOException("APK download was incomplete. Expected ${release.apkSizeBytes} bytes, received $savedSize")
+                }
+
+                if (release.apkSha256Url != null) {
+                    val checksumInput = context.contentResolver.openInputStream(pendingUri!!)
+                        ?: throw IOException("Could not verify the downloaded APK checksum")
+                    verifyReleaseChecksum(checksumInput, release.apkSha256Url, downloadClient)
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
