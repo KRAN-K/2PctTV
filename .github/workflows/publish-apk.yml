@@ -67,6 +67,14 @@ jobs:
             || { echo "Signing key does not match the expected key"; exit 1; }
           cp "$APK" release.apk
 
+      - name: Generate SHA-256 manifest
+        if: env.SKIP != 'true'
+        run: |
+          sha256sum release.apk | tee release.apk.sha256
+          HASH=$(cut -d ' ' -f 1 release.apk.sha256)
+          echo "APK_SHA256=$HASH" >> "$GITHUB_ENV"
+          echo "Release APK SHA-256: $HASH"
+
       - name: Publish release
         if: env.SKIP != 'true'
         env:
@@ -94,3 +102,16 @@ jobs:
           # saves the downloaded file locally as 2%TV.apk.
           jq -e --arg expected "$ASSET_NAME" --arg normalized "2.TV-$VER.apk" \
             '(.name == $expected or .name == $normalized) and .state == "uploaded" and .size > 1000000' asset.json
+
+          CHECKSUM_NAME="2pct-tv-$VER.apk.sha256"
+          curl --fail-with-body --silent --show-error --request POST \\
+            --header "Authorization: Bearer $GH_TOKEN" \\
+            --header "Accept: application/vnd.github+json" \\
+            --header "X-GitHub-Api-Version: 2022-11-28" \\
+            --header "Content-Type: text/plain" \\
+            --data-binary @release.apk.sha256 \\
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$CHECKSUM_NAME" \\
+            --output checksum-asset.json
+          jq -e --arg expected "$CHECKSUM_NAME" \\
+            '.name == $expected and .state == "uploaded" and .size >= 64' checksum-asset.json
+          echo "Published SHA-256 manifest for 2%TV $VER: $APK_SHA256"
