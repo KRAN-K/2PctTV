@@ -77,12 +77,12 @@ jobs:
       - name: Verify signature
         if: env.SKIP != 'true'
         run: |
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          APK=release.apk
+          test -s "$APK" || { echo "APK file is missing"; exit 1; }
           APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
           $APKSIGNER verify --print-certs "$APK" | tee certs.txt
           grep -q "3ba3182fa4455a6fa0b259873c68a1edc8b16323423427b503710b8d8038cb44" certs.txt \
             || { echo "Signing key does not match the expected key"; exit 1; }
-          cp "$APK" release.apk
 
       - name: Generate SHA-256 manifest
         if: env.SKIP != 'true'
