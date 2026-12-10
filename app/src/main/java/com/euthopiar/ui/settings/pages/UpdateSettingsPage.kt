@@ -251,7 +251,7 @@ fun UpdateSettingsPage(
 
         OpenSettingsToggleRow(
             title = "Automatic Update Checks",
-            subtitle = "Check GitHub Releases automatically when launching 2%TV",
+            subtitle = "Check GitHub Releases on launch and every six hours while Home is open",
             checked = autoCheckUpdates,
             onCheckedChange = { enabled ->
                 scope.launch {
