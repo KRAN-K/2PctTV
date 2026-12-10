@@ -36,13 +36,10 @@ import java.util.Locale
 object AppUpdateConfig {
     const val GITHUB_OWNER = "KRAN-K"
     const val GITHUB_REPO = "2PctTV"
-    const val GITHUB_REPO_FALLBACK = "Euthopiar"
     const val GITHUB_REPO_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
     const val GITHUB_RELEASES_URL = "$GITHUB_REPO_URL/releases"
     const val GITHUB_LATEST_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
     const val GITHUB_ALL_RELEASES_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases"
-    const val GITHUB_LATEST_FALLBACK_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO_FALLBACK/releases/latest"
-    const val GITHUB_ALL_FALLBACK_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO_FALLBACK/releases"
 }
 
 @Immutable
@@ -142,7 +139,7 @@ class AppUpdateManager private constructor(private val context: Context) {
                     val request = Request.Builder()
                         .url(AppUpdateConfig.GITHUB_LATEST_API_URL)
                         .header("Accept", "application/vnd.github+json")
-                        .header("User-Agent", "Euthopiar-App")
+                        .header("User-Agent", "2PercentTV-Android")
                         .build()
 
                     client.newCall(request).execute().use { response ->
@@ -151,21 +148,8 @@ class AppUpdateManager private constructor(private val context: Context) {
                             if (!body.isNullOrBlank()) {
                                 releaseJson = JSONObject(body)
                             }
-                        } else if (response.code == 404) {
-                            // Fallback to legacy repo if rename hasn't fully propagated
-                            val fallbackReq = Request.Builder()
-                                .url(AppUpdateConfig.GITHUB_LATEST_FALLBACK_API_URL)
-                                .header("Accept", "application/vnd.github+json")
-                                .header("User-Agent", "Euthopiar-App")
-                                .build()
-                            client.newCall(fallbackReq).execute().use { fbResponse ->
-                                if (fbResponse.isSuccessful) {
-                                    val fbBody = fbResponse.body?.string()
-                                    if (!fbBody.isNullOrBlank()) {
-                                        releaseJson = JSONObject(fbBody)
-                                    }
-                                }
-                            }
+                        } else if (response.code != 404) {
+                            throw IOException("GitHub update check failed (HTTP ${response.code})")
                         }
                     }
                 }
@@ -175,7 +159,7 @@ class AppUpdateManager private constructor(private val context: Context) {
                     val request = Request.Builder()
                         .url(AppUpdateConfig.GITHUB_ALL_RELEASES_API_URL)
                         .header("Accept", "application/vnd.github+json")
-                        .header("User-Agent", "Euthopiar-App")
+                        .header("User-Agent", "2PercentTV-Android")
                         .build()
 
                     client.newCall(request).execute().use { response ->
@@ -193,29 +177,8 @@ class AppUpdateManager private constructor(private val context: Context) {
                                     }
                                 }
                             }
-                        } else if (response.code == 404) {
-                            val fallbackReq = Request.Builder()
-                                .url(AppUpdateConfig.GITHUB_ALL_FALLBACK_API_URL)
-                                .header("Accept", "application/vnd.github+json")
-                                .header("User-Agent", "Euthopiar-App")
-                                .build()
-                            client.newCall(fallbackReq).execute().use { fbResponse ->
-                                if (fbResponse.isSuccessful) {
-                                    val fbBody = fbResponse.body?.string()
-                                    if (!fbBody.isNullOrBlank()) {
-                                        val array = JSONArray(fbBody)
-                                        for (i in 0 until array.length()) {
-                                            val obj = array.getJSONObject(i)
-                                            if (obj.optBoolean("draft", false)) continue
-                                            val isPre = obj.optBoolean("prerelease", false)
-                                            if (includePrereleases || !isPre) {
-                                                releaseJson = obj
-                                                break
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        } else if (response.code != 404) {
+                            throw IOException("GitHub releases request failed (HTTP ${response.code})")
                         }
                     }
                 }
@@ -234,11 +197,9 @@ class AppUpdateManager private constructor(private val context: Context) {
                     _updateState.value = UpdateCheckState.UpToDate(currentVersion, release)
                 }
             } catch (e: Exception) {
-                if (forceManual) {
-                    _updateState.value = UpdateCheckState.Error(e.message ?: "Failed to check for updates")
-                } else {
-                    _updateState.value = UpdateCheckState.UpToDate(currentVersion, null)
-                }
+                val detail = e.message ?: "Unknown network or GitHub error"
+                val prefix = if (forceManual) "Update check failed" else "Automatic update check failed"
+                _updateState.value = UpdateCheckState.Error("$prefix: $detail")
             }
         }
     }

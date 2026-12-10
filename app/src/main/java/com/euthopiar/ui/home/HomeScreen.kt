@@ -155,10 +155,21 @@ fun HomeScreen(
         }
     }
 
-    // Automatic update check on app launch
+    // Check on launch, then periodically while Home remains active. The saved timestamp
+    // prevents unnecessary requests and also respects a manual check from Settings.
     LaunchedEffect(autoCheckUpdates) {
-        if (autoCheckUpdates && updateState is UpdateCheckState.Idle) {
-            updateManager.checkForUpdates(forceManual = false)
+        if (!autoCheckUpdates) return@LaunchedEffect
+
+        val checkIntervalMs = 6L * 60L * 60L * 1000L
+        var firstCheck = true
+        while (true) {
+            val lastCheck = preferencesRepository.lastUpdateCheckTimestamp.first()
+            val checkDue = firstCheck || System.currentTimeMillis() - lastCheck >= checkIntervalMs
+            if (checkDue && updateManager.updateState.value !is UpdateCheckState.Checking) {
+                updateManager.checkForUpdates(forceManual = false)
+            }
+            firstCheck = false
+            delay(checkIntervalMs)
         }
     }
 
