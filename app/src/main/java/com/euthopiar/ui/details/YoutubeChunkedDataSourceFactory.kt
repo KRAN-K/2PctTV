@@ -126,7 +126,11 @@ class YoutubeChunkedDataSourceFactory(
 
                 return try {
                     openNextChunk()
-                    upstream.read(buffer, offset, length)
+                    val nextBytesRead = upstream.read(buffer, offset, length)
+                    if (nextBytesRead > 0) {
+                        bytesReadInChunk += nextBytesRead
+                    }
+                    nextBytesRead
                 } catch (e: Exception) {
                     // A failed range request is not end-of-stream. Returning EOF here makes
                     // ExoPlayer treat a transient network failure as a successfully completed
