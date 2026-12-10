@@ -124,6 +124,10 @@ import com.euthopiar.data.profile.ProfileManager
 import com.euthopiar.data.profile.ProfileType
 import com.euthopiar.data.profile.defaultAvatarPresets
 import com.euthopiar.data.profile.hashPin
+import com.euthopiar.data.update.AppUpdateManager
+import com.euthopiar.data.update.ReleaseInfo
+import com.euthopiar.data.update.UpdateCheckState
+import com.euthopiar.ui.components.UpdateInfoDialog
 import com.euthopiar.data.sync.supabase.SupabaseSyncManager
 import com.euthopiar.ui.icons.EuthopiarIcons
 import com.euthopiar.ui.profile.AvatarWithThinRing
@@ -175,6 +179,14 @@ fun OnboardingScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val updateManager = remember(context) { AppUpdateManager.getInstance(context) }
+    val updateState by updateManager.updateState.collectAsState()
+    val downloadState by updateManager.downloadState.collectAsState()
+    var updateDialogRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    val currentVersion = remember(context) { updateManager.getCurrentVersionName() }
+    LaunchedEffect(Unit) {
+        if (updateState is UpdateCheckState.Idle) updateManager.checkForUpdates(forceManual = false)
+    }
     val postersState by viewModel.postersState.collectAsState()
     val haptic = LocalHapticFeedback.current
     val reduceMotion = LocalReduceMotion.current
@@ -464,6 +476,53 @@ fun OnboardingScreen(
                     )
                 }
             }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing8),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val available = (updateState as? UpdateCheckState.UpdateAvailable)?.release
+                val statusText = when (updateState) {
+                    is UpdateCheckState.Checking -> "Checking for updates…"
+                    is UpdateCheckState.UpdateAvailable -> "Update available: v${available?.versionName}"
+                    is UpdateCheckState.Error -> "Update check failed"
+                    is UpdateCheckState.UpToDate -> "Up to date"
+                    is UpdateCheckState.Idle -> "Current version"
+                }
+                Text(
+                    text = "2%TV v$currentVersion · $statusText",
+                    color = Color.White.copy(alpha = 0.62f),
+                    style = AppTypography.labelSmall.tabularNumbers(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(enabled = updateState !is UpdateCheckState.Checking) {
+                            if (available != null) updateDialogRelease = available
+                            else coroutineScope.launch { updateManager.checkForUpdates(forceManual = true) }
+                        }
+                        .padding(horizontal = Dimens.spacing12, vertical = Dimens.spacing8)
+                )
+            }
+        }
+
+        updateDialogRelease?.let { release ->
+            UpdateInfoDialog(
+                release = release,
+                currentVersion = currentVersion,
+                downloadState = downloadState,
+                onDismiss = { updateDialogRelease = null },
+                onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
+                onDownloadApk = { rel -> updateManager.downloadApkToDownloads(rel) },
+                onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
+                onSkipVersion = { version ->
+                    updateManager.skipVersion(version)
+                    updateDialogRelease = null
+                }
+            )
         }
     }
 }
