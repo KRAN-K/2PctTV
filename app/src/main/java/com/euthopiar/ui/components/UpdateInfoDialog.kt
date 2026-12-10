@@ -476,9 +476,9 @@ fun UpdateInfoDialog(
 
                     val subtitleText = buildString {
                         if (isNewerUpdate) {
-                            append("Euthopiar ${release.versionName} is available to download.")
+                            append("2%TV ${release.versionName} is available to download.")
                         } else {
-                            append("Euthopiar ${release.tagName}")
+                            append("2%TV ${release.tagName}")
                         }
                         if (formattedSize != null) {
                             append(" · $formattedSize")
@@ -647,7 +647,7 @@ fun UpdateInfoDialog(
 
                     if (downloadState is ApkDownloadState.SavedToDownloads) {
                         Text(
-                            text = "APK saved to Downloads/Euthopiar as ${downloadState.displayName}",
+                            text = "APK saved to Downloads/2%TV as ${downloadState.displayName}",
                             style = AppGlassTypography.caption,
                             color = EuthopiarColors.TextWhite82,
                             maxLines = 2,
