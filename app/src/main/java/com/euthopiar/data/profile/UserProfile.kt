@@ -232,9 +232,20 @@ class ProfileManager private constructor(context: Context) {
         }
         _profiles.value = normalizedList
 
-        val activeId = (prefs.getString(KEY_ACTIVE_ID, normalizedList.firstOrNull()?.id ?: "default_user") ?: "default_user").let { if (it == "primary_profile") "default_user" else it }
+        val storedActiveId = (prefs.getString(KEY_ACTIVE_ID, normalizedList.firstOrNull()?.id ?: "default_user") ?: "default_user")
+            .let { if (it == "primary_profile") "default_user" else it }
+        // A deleted, cloud-replaced, or legacy profile ID must never remain the active ID.
+        // Keeping the ID and profile object in sync prevents downstream screens from resolving
+        // an unknown active profile while the visible profile list contains valid entries.
+        val resolvedActiveProfile = normalizedList.firstOrNull { it.id == storedActiveId }
+            ?: normalizedList.firstOrNull()
+            ?: defaultProfiles().first()
+        val activeId = resolvedActiveProfile.id
         _activeProfileId.value = activeId
-        _activeProfile.value = normalizedList.firstOrNull { it.id == activeId } ?: normalizedList.firstOrNull() ?: defaultProfiles().first()
+        _activeProfile.value = resolvedActiveProfile
+        if (activeId != storedActiveId) {
+            prefs.edit().putString(KEY_ACTIVE_ID, activeId).apply()
+        }
     }
 
     private fun defaultProfiles(): List<UserProfile> {
