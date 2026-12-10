@@ -126,6 +126,8 @@ fun TrailerPlayerSurface(
     var isPlaying by remember(trailerUrl) { mutableStateOf(false) }
     var isBuffering by remember(trailerUrl) { mutableStateOf(true) }
     var isMuted by remember(trailerUrl, startMuted) { mutableStateOf(startMuted) }
+    // Preserve the intended playback state while the app temporarily backgrounds the trailer.
+    var resumeAfterLifecyclePause by remember(trailerUrl) { mutableStateOf(false) }
     var showPlayPauseIndicator by remember(trailerUrl) { mutableStateOf(false) }
     var hasRenderedFirstFrame by remember(trailerUrl) { mutableStateOf(false) }
     var playerContainer by remember(trailerUrl) { mutableStateOf<TrailerTextureContainer?>(null) }
@@ -260,13 +262,20 @@ fun TrailerPlayerSurface(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
-                    exoPlayer?.pause()
+                    exoPlayer?.let { player ->
+                        // ON_STOP can follow ON_PAUSE. Keep the original intent across both events,
+                        // because pause() immediately changes ExoPlayer's isPlaying state to false.
+                        resumeAfterLifecyclePause =
+                            resumeAfterLifecyclePause || player.playWhenReady || player.isPlaying
+                        player.pause()
+                    }
                     detachVideoSurface()
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     exoPlayer?.let { player ->
                         playerContainer?.attachPlayer(player)
-                        if (autoPlay && isPlaying) {
+                        if (autoPlay && resumeAfterLifecyclePause) {
+                            resumeAfterLifecyclePause = false
                             player.play()
                         }
                     }
