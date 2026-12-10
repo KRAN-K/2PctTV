@@ -55,12 +55,24 @@ jobs:
           keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i "SHA-256\|Certificate fingerprint" || true
 
       - name: Build release APK
-        if: env.SKIP != 'true'
+        if: env.SKIP != 'true' && env.APK_EXISTS != 'true'
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
           chmod +x gradlew
           EUTHOPIAR_KEYSTORE="$HOME/.android/debug.keystore" ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Download existing APK for checksum repair
+        if: env.APK_EXISTS == 'true' && env.SKIP != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p existing-release
+          gh release download "v$VER" --repo "$GITHUB_REPOSITORY" \
+            --pattern "*-$VER.apk" --dir existing-release
+          APK=$(find existing-release -maxdepth 1 -type f -name '*.apk' | head -1)
+          test -n "$APK" || { echo "Existing release APK could not be downloaded"; exit 1; }
+          cp "$APK" release.apk
 
       - name: Verify signature
         if: env.SKIP != 'true'
