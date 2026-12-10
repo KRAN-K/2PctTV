@@ -30,7 +30,7 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
 /**
- * Obsidian frosted glass banner notifying the user that a new version of Euthopiar is available.
+ * Obsidian frosted glass banner notifying the user that a new version of 2%TV is available.
  * Designed identically to [OfflineBanner] to preserve visual cohesion.
  */
 @Composable
