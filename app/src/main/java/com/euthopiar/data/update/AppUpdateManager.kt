@@ -43,7 +43,6 @@ object AppUpdateConfig {
     const val GITHUB_ALL_RELEASES_API_URL = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases"
 }
 
-@Immutable
 /**
  * One-shot marker used only when an APK installer is launched from an in-app update.
  * The profile picker is skipped only if Android later starts the app at the exact
@@ -75,6 +74,7 @@ object UpdateInstallHandoff {
     }
 }
 
+@Immutable
 data class ReleaseInfo(
     val tagName: String,
     val versionName: String,
