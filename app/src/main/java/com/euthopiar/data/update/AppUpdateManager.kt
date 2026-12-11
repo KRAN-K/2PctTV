@@ -44,6 +44,32 @@ object AppUpdateConfig {
 }
 
 @Immutable
+/**
+ * One-shot marker used only when an APK installer is launched from an in-app update.
+ * The profile picker is skipped only if Android later starts the app at the exact
+ * version that was being installed. A cancelled/failed install therefore cannot
+ * leave a permanent profile-picker bypass.
+ */
+object UpdateInstallHandoff {
+    private const val PREFS_NAME = "2pct_update_install_handoff"
+    private const val KEY_TARGET_VERSION = "target_version"
+
+    fun record(context: android.content.Context, targetVersion: String?) {
+        if (targetVersion.isNullOrBlank()) return
+        context.applicationContext.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            .edit().putString(KEY_TARGET_VERSION, targetVersion).commit()
+    }
+
+    fun consumeIfInstalled(context: android.content.Context, installedVersion: String): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        val targetVersion = prefs.getString(KEY_TARGET_VERSION, null) ?: return false
+        // Always consume the marker. If the installer was cancelled, the old version
+        // remains installed and the normal profile picker must appear on next launch.
+        prefs.edit().remove(KEY_TARGET_VERSION).commit()
+        return targetVersion == installedVersion
+    }
+}
+
 data class ReleaseInfo(
     val tagName: String,
     val versionName: String,
@@ -412,7 +438,7 @@ class AppUpdateManager private constructor(private val context: Context) {
 
                 _downloadState.value = ApkDownloadState.ReadyToInstall(apkFile)
                 withContext(Dispatchers.Main) {
-                    triggerInstallApk(apkFile, release.htmlUrl)
+                    triggerInstallApk(apkFile, release.htmlUrl, release.versionName)
                 }
             } catch (e: Exception) {
                 apkFile.delete()
@@ -599,7 +625,7 @@ class AppUpdateManager private constructor(private val context: Context) {
         return null
     }
 
-    fun triggerInstallApk(apkFile: File, fallbackUrl: String) {
+    fun triggerInstallApk(apkFile: File, fallbackUrl: String, targetVersion: String? = null) {
         try {
             if (!apkFile.exists()) {
                 _downloadState.value = ApkDownloadState.Error("The downloaded APK could not be found. Download it again.")
@@ -634,8 +660,12 @@ class AppUpdateManager private constructor(private val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
+            // Persist only after validation and permission checks, immediately before
+            // opening Android's installer. The marker is consumed on the next app start.
+            UpdateInstallHandoff.record(context, targetVersion)
             context.startActivity(installIntent)
         } catch (e: Exception) {
+            UpdateInstallHandoff.record(context, null)
             _downloadState.value = ApkDownloadState.Error(
                 "Android could not start the package installer: ${e.message ?: e.javaClass.simpleName}. The APK is still available in the app's update cache; try again after checking install-permission settings."
             )
