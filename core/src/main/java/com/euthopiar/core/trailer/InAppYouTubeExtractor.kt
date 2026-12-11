@@ -330,8 +330,13 @@ class InAppYouTubeExtractor {
         if (singleUrl) {
             return singleUrlSource(bestManifest, bestProgressive)
         }
-        val bestVideo = pickBestForClient(adaptiveVideo, PREFERRED_SEPARATE_CLIENT)
-        val bestAudio = pickBestForClient(adaptiveAudio, PREFERRED_SEPARATE_CLIENT)
+        // Adaptive video and audio URLs must come from the same YouTube client.
+        // Picking each list independently can mix incompatible client sessions.
+        val (bestVideo, bestAudio) = selectAdaptiveTrackPair(
+            videoCandidates = adaptiveVideo,
+            audioCandidates = adaptiveAudio,
+            preferredClient = PREFERRED_SEPARATE_CLIENT,
+        )
 
         val result = TrailerExtractionPlatform.buildPlaybackSource(
             bestManifest = bestManifest,
@@ -583,6 +588,28 @@ class InAppYouTubeExtractor {
                 .thenBy { containerPreference(it.ext) }
                 .thenBy { it.priority },
         )
+    }
+
+    internal fun selectAdaptiveTrackPair(
+        videoCandidates: List<StreamCandidate>,
+        audioCandidates: List<StreamCandidate>,
+        preferredClient: String,
+    ): Pair<StreamCandidate?, StreamCandidate?> {
+        val videoClients = videoCandidates.map { it.client }.toSet()
+        val audioClients = audioCandidates.map { it.client }.toSet()
+        val sharedClients = videoClients intersect audioClients
+        val selectedClient = when {
+            preferredClient in sharedClients -> preferredClient
+            sharedClients.isNotEmpty() -> sharedClients.minByOrNull { client ->
+                (videoCandidates.asSequence() + audioCandidates.asSequence())
+                    .filter { it.client == client }
+                    .minOf { it.priority }
+            }
+            else -> null
+        } ?: return null to null
+
+        return sortCandidates(videoCandidates.filter { it.client == selectedClient }).firstOrNull() to
+            sortCandidates(audioCandidates.filter { it.client == selectedClient }).firstOrNull()
     }
 
     private fun pickBestForClient(items: List<StreamCandidate>, clientKey: String): StreamCandidate? {

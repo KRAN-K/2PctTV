@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -16,6 +17,26 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
+
+
+/**
+ * Chooses separate adaptive tracks only when both are available. If either half
+ * fails, prefer a combined stream so the trailer retains its audio track.
+ */
+internal fun selectTrailerPlaybackSource(
+    separatedVideoUrl: String?,
+    separatedAudioUrl: String?,
+    combinedUrl: String?,
+): TrailerPlaybackSource? {
+    if (!separatedVideoUrl.isNullOrBlank() && !separatedAudioUrl.isNullOrBlank()) {
+        return TrailerPlaybackSource(separatedVideoUrl, separatedAudioUrl)
+    }
+
+    val fallbackUrl = combinedUrl?.takeIf { it.isNotBlank() }
+        ?: separatedVideoUrl?.takeIf { it.isNotBlank() }
+        ?: return null
+    return TrailerPlaybackSource(videoUrl = fallbackUrl)
+}
 
 object TrailerExtractionPlatform {
     val defaultHeaders: Map<String, String> = mapOf(
@@ -98,18 +119,36 @@ object TrailerExtractionPlatform {
             bestProgressive?.url
         }
 
-        val separatedVideoUrl = bestVideo?.url?.let { resolveReachableUrlOrNull(it) }
-        val combinedCandidateUrl = combinedUrl?.let { resolveReachableUrlOrNull(it) }
-        val videoUrl = separatedVideoUrl ?: combinedCandidateUrl ?: return@withContext null
-        val audioUrl = if (!separatedVideoUrl.isNullOrBlank()) {
-            bestAudio?.url?.let { resolveReachableUrlOrNull(it) }
+        // Probe independent candidates concurrently so a slow video/audio/combined
+        // endpoint does not make the other fallback paths wait in series.
+        val videoProbe = async { bestVideo?.url?.let { resolveReachableUrlOrNull(it) } }
+        val audioProbe = async { bestAudio?.url?.let { resolveReachableUrlOrNull(it) } }
+        val combinedProbe = async { combinedUrl?.let { resolveReachableUrlOrNull(it) } }
+
+        val separatedVideoUrl = videoProbe.await()
+        val separatedAudioUrl = if (!separatedVideoUrl.isNullOrBlank()) {
+            audioProbe.await()
         } else {
+            audioProbe.cancel()
             null
         }
 
-        TrailerPlaybackSource(
-            videoUrl = videoUrl,
-            audioUrl = audioUrl,
+        // Separate adaptive tracks are usable only as a pair. Previously, a reachable
+        // video URL could win even when its matching audio URL failed, producing a
+        // silent trailer instead of falling back to a combined progressive/HLS stream.
+        if (!separatedVideoUrl.isNullOrBlank() && !separatedAudioUrl.isNullOrBlank()) {
+            combinedProbe.cancel()
+            return@withContext TrailerPlaybackSource(
+                videoUrl = separatedVideoUrl,
+                audioUrl = separatedAudioUrl,
+            )
+        }
+
+        val combinedCandidateUrl = combinedProbe.await()
+        selectTrailerPlaybackSource(
+            separatedVideoUrl = separatedVideoUrl,
+            separatedAudioUrl = separatedAudioUrl,
+            combinedUrl = combinedCandidateUrl,
         )
     }
 
@@ -159,8 +198,8 @@ object TrailerExtractionPlatform {
             val request = Request.Builder()
                 .url(url)
                 .get()
-                .header("Range", "bytes=0-0")
                 .headers(buildHeaders(defaultHeaders))
+                .header("Range", "bytes=0-0")
                 .build()
 
             probeClient.newCall(request).execute().use { response ->
