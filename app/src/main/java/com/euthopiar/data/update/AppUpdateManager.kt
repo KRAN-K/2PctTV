@@ -55,9 +55,14 @@ object UpdateInstallHandoff {
     private const val KEY_TARGET_VERSION = "target_version"
 
     fun record(context: android.content.Context, targetVersion: String?) {
-        if (targetVersion.isNullOrBlank()) return
-        context.applicationContext.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
-            .edit().putString(KEY_TARGET_VERSION, targetVersion).commit()
+        val editor = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            .edit()
+        if (targetVersion.isNullOrBlank()) {
+            editor.remove(KEY_TARGET_VERSION).commit()
+        } else {
+            editor.putString(KEY_TARGET_VERSION, targetVersion).commit()
+        }
     }
 
     fun consumeIfInstalled(context: android.content.Context, installedVersion: String): Boolean {
