@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -118,10 +119,17 @@ object TrailerExtractionPlatform {
             bestProgressive?.url
         }
 
-        val separatedVideoUrl = bestVideo?.url?.let { resolveReachableUrlOrNull(it) }
+        // Probe independent candidates concurrently so a slow video/audio/combined
+        // endpoint does not make the other fallback paths wait in series.
+        val videoProbe = async { bestVideo?.url?.let { resolveReachableUrlOrNull(it) } }
+        val audioProbe = async { bestAudio?.url?.let { resolveReachableUrlOrNull(it) } }
+        val combinedProbe = async { combinedUrl?.let { resolveReachableUrlOrNull(it) } }
+
+        val separatedVideoUrl = videoProbe.await()
         val separatedAudioUrl = if (!separatedVideoUrl.isNullOrBlank()) {
-            bestAudio?.url?.let { resolveReachableUrlOrNull(it) }
+            audioProbe.await()
         } else {
+            audioProbe.cancel()
             null
         }
 
@@ -129,13 +137,14 @@ object TrailerExtractionPlatform {
         // video URL could win even when its matching audio URL failed, producing a
         // silent trailer instead of falling back to a combined progressive/HLS stream.
         if (!separatedVideoUrl.isNullOrBlank() && !separatedAudioUrl.isNullOrBlank()) {
+            combinedProbe.cancel()
             return@withContext TrailerPlaybackSource(
                 videoUrl = separatedVideoUrl,
                 audioUrl = separatedAudioUrl,
             )
         }
 
-        val combinedCandidateUrl = combinedUrl?.let { resolveReachableUrlOrNull(it) }
+        val combinedCandidateUrl = combinedProbe.await()
         selectTrailerPlaybackSource(
             separatedVideoUrl = separatedVideoUrl,
             separatedAudioUrl = separatedAudioUrl,
