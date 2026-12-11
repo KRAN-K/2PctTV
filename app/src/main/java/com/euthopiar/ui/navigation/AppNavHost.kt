@@ -316,7 +316,16 @@ fun AppNavHost(
         val unlockedProfileIds by profileManager.unlockedProfileIds.collectAsState()
         val isCurrentProfileUnlocked = !activeProfile.isPinLocked || unlockedProfileIds.contains(activeProfile.id)
         var showColdStartSwitcher by remember { mutableStateOf(false) }
-        var profileChosen by remember { mutableStateOf(com.euthopiar.ui.profile.ProfileGate.chosen) }
+        val completedUpdateInstall = remember(context) {
+            val installedVersion = com.euthopiar.data.update.AppUpdateManager.getInstance(context).getCurrentVersionName()
+            com.euthopiar.data.update.UpdateInstallHandoff.consumeIfInstalled(context, installedVersion)
+        }
+        if (completedUpdateInstall) {
+            com.euthopiar.ui.profile.ProfileGate.chosen = true
+        }
+        var profileChosen by remember {
+            mutableStateOf(com.euthopiar.ui.profile.ProfileGate.chosen || completedUpdateInstall)
+        }
 
         LaunchedEffect(firstRunCompleted, isCurrentProfileUnlocked, profileChosen) {
             when {
