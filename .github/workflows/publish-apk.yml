@@ -61,6 +61,9 @@ jobs:
         run: |
           chmod +x gradlew
           EUTHOPIAR_KEYSTORE="$HOME/.android/debug.keystore" ./gradlew :app:assembleRelease --no-daemon
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_PATH" || { echo "Gradle did not produce $APK_PATH"; exit 1; }
+          cp "$APK_PATH" release.apk
 
       - name: Download existing APK for checksum repair
         if: env.APK_EXISTS == 'true' && env.SKIP != 'true'
