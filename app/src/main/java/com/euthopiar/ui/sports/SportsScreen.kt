@@ -75,6 +75,19 @@ fun SportsScreen(
         if (selectedFilter == "Live") feedViewModel.startLiveUpdates()
         else feedViewModel.stopLiveUpdates()
     }
+
+    // Offer team matches as the user types without blocking the Compose UI.
+    LaunchedEffect(teamQuery) {
+        val query = teamQuery.trim()
+        if (query.length < 2) {
+            showTeamResults = false
+            directoryViewModel.searchTeams("")
+        } else {
+            kotlinx.coroutines.delay(350)
+            showTeamResults = true
+            directoryViewModel.searchTeams(query)
+        }
+    }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { feedViewModel.stopLiveUpdates() }
     }
@@ -258,7 +271,7 @@ fun SportsScreen(
                 value = teamQuery,
                 onValueChange = {
                     teamQuery = it
-                    showTeamResults = false
+                    showTeamResults = it.trim().length >= 2
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Search or choose a team") },
@@ -267,10 +280,13 @@ fun SportsScreen(
                 trailingIcon = { Text(if (teamQuery.isNotBlank()) "⌄" else "⌕") }
             )
             DropdownMenu(
-                expanded = showTeamResults && directory.teams.isNotEmpty(),
+                expanded = showTeamResults && (directory.searching || directory.teams.isNotEmpty()),
                 onDismissRequest = { showTeamResults = false },
                 modifier = Modifier.fillMaxWidth(0.94f)
             ) {
+                if (directory.searching) {
+                    DropdownMenuItem(text = { Text("Searching teams…") }, onClick = {}, enabled = false)
+                }
                 directory.teams.take(12).forEach { team ->
                     DropdownMenuItem(
                         text = {
