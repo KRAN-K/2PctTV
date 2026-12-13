@@ -69,7 +69,7 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
             _state.value = _state.value.copy(teams = emptyList(), searching = false, error = null)
             return
         }
-        _state.value = _state.value.copy(searching = true, error = null)
+        _state.value = _state.value.copy(searching = true, teams = emptyList(), error = null)
         searchJob = viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.searchTeams(query) } }
                 .onSuccess { teams ->
