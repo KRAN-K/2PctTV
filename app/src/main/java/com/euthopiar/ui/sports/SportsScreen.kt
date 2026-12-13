@@ -597,7 +597,8 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
     val busy by viewModel.busy.collectAsState()
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
-    var showAddDialog by remember { mutableStateOf(false) }    var urlInput by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var urlInput by remember { mutableStateOf("") }
     var configuring by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
     var advanced by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
     var copiedManifest by remember { mutableStateOf<String?>(null) }
