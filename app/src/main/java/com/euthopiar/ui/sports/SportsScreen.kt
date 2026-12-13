@@ -83,8 +83,10 @@ fun SportsScreen(
             showTeamResults = false
             directoryViewModel.searchTeams("")
         } else {
-            kotlinx.coroutines.delay(350)
+            // Cancel any previous request and clear old matches as soon as the query changes.
+            directoryViewModel.searchTeams("")
             showTeamResults = true
+            kotlinx.coroutines.delay(350)
             directoryViewModel.searchTeams(query)
         }
     }
@@ -197,8 +199,7 @@ fun SportsScreen(
                     Text("No games found", style = MaterialTheme.typography.titleLarge)
                     Text(
                         if (selectedFilter == "Live") "No ${feed.selectedSport ?: "American Football"} games are live right now. Live scores will refresh automatically."
-                        else "The free schedule feed has no events for this date and filter. Try another date or choose All.",
-                        style = MaterialTheme.typography.bodyMedium
+                        else "The free schedule feed has no events for this date and filter. Try another date or choose All.",                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
@@ -397,8 +398,7 @@ fun SportsScreen(
             onDismissRequest = { directoryViewModel.closeEvent() },
             title = { Text(event?.name ?: "Event Details") },
             text = {
-                Column(
-                    modifier = Modifier.height(380.dp).verticalScroll(rememberScrollState()),
+                Column(                    modifier = Modifier.height(380.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     when {
@@ -597,8 +597,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
     val busy by viewModel.busy.collectAsState()
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboardManager.current
-    var showAddDialog by remember { mutableStateOf(false) }
-    var urlInput by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }    var urlInput by remember { mutableStateOf("") }
     var configuring by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
     var advanced by remember { mutableStateOf<Pair<com.euthopiar.core.sports.SportsPluginManifest, String>?>(null) }
     var copiedManifest by remember { mutableStateOf<String?>(null) }
