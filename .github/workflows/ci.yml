@@ -31,6 +31,10 @@ jobs:
         run: ./gradlew :core:testDebugUnitTest --no-daemon
 
       - name: Assemble Debug APK
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Upload Debug APK
