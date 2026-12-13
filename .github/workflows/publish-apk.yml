@@ -76,7 +76,29 @@ jobs:
           if ! gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "v$VER" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "2%TV $VER" --generate-notes
           fi
-          # Only replace existing assets after a fresh APK has passed signature verification.
-          gh release upload "v$VER" release.apk#2.TV-"$VER".apk release.apk.sha256#2pct-tv-"$VER".apk.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          # Remove old and mistakenly named assets only after the fresh APK passed signature verification.
+          RELEASE_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VER" --jq '.id')
+          for ASSET in "2%TV-$VER.apk" "2.TV-$VER.apk" "2pct-tv-$VER.apk.sha256" "release.apk" "release.apk.sha256"; do
+            gh release delete-asset "v$VER" "$ASSET" --yes --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || true
+          done
+
+          upload_asset() {
+            local FILE="$1"
+            local NAME="$2"
+            local ENCODED
+            ENCODED=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$NAME")
+            curl --fail-with-body --silent --show-error --request POST \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header "Accept: application/vnd.github+json" \
+              --header "X-GitHub-Api-Version: 2022-11-28" \
+              --header "Content-Type: application/octet-stream" \
+              --data-binary "@$FILE" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$ENCODED" \
+              --output upload-response.json
+            jq -e --arg expected "$NAME" '.name == $expected and .state == "uploaded" and .size > 0' upload-response.json >/dev/null
+          }
+
+          upload_asset release.apk "2.TV-$VER.apk"
+          upload_asset release.apk.sha256 "2pct-tv-$VER.apk.sha256"
           gh release view "v$VER" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name,.size] | @tsv'
           echo "Published verified 2%TV $VER APK; SHA-256: $APK_SHA256"
