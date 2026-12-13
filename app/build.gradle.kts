@@ -6,6 +6,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Keep local/CI builds working until the Firebase app config is supplied.
+// Applying this plugin generates the OAuth client resources used by Google sign-in.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.euthopiar"
     compileSdk = 36
@@ -143,6 +149,11 @@ dependencies {
 
     // Android YouTube Player
     implementation(libs.youtube.player)
+
+    // Firebase account identity and app-scoped cloud data
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
 
     // Google Identity & Credentials
     implementation(libs.androidx.credentials)
