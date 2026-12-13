@@ -47,6 +47,8 @@ The Web client ID is an identifier, not a secret. The Google client secret must 
 ## Supabase security checks
 
 - Enable the Google provider in Supabase Authentication and verify its Web client ID matches `GOOGLE_WEB_CLIENT_ID`.
-- Apply the project's cloud-sync database schema and policies before enabling sync for users.
+- Apply `supabase/migrations/202612130001_cloud_sync.sql` in the Supabase SQL Editor (or through the Supabase CLI) before enabling sync. It creates the tables and timestamp merge function used by this app.
+- Verify the migration completed successfully and that the seven client tables have Row Level Security enabled. The migration creates an owner-only policy requiring `user_id = auth.uid()` on every table.
+- The migration deliberately does not create a service-role credential or expose any cross-user access.
 - Every user-owned table must enforce Row Level Security so the authenticated Supabase user can access only rows whose `user_id` matches `auth.uid()`.
 - Never add a service-role key, Google client secret, or private signing material to `local.properties`, Gradle properties committed to source control, or an APK.
