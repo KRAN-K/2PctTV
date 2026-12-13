@@ -14,14 +14,17 @@ SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 
 The Supabase URL and publishable/legacy anon key identify the project and are intended for client applications. Never use a Supabase `service_role` key here: it bypasses Row Level Security and must remain server-side.
 
-The Gradle build also accepts the same value from the `GOOGLE_WEB_CLIENT_ID` environment variable or Gradle property.
+The Gradle build accepts all three settings from Gradle properties, environment variables, or `local.properties`.
 
 ## Configure GitHub release builds
 
 In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret** and create:
 
-- Name: `GOOGLE_WEB_CLIENT_ID`
-- Value: the Web application OAuth client ID from Google Cloud Console (not the Android OAuth client ID, API key, or client secret).
+Create all three repository secrets:
+
+- `GOOGLE_WEB_CLIENT_ID`: the Web application OAuth client ID from Google Cloud Console (not the Android OAuth client ID, API key, or client secret).
+- `SUPABASE_URL`: the project's HTTPS URL from Supabase → Project Settings → API.
+- `SUPABASE_ANON_KEY`: the publishable key (or legacy anon public key) from Supabase → Project Settings → API. Do not use the service-role key.
 
 The APK release workflow passes these secrets into the Gradle build:
 
