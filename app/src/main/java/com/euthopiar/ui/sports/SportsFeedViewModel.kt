@@ -94,6 +94,7 @@ class SportsFeedViewModel(
                         "American Football" -> americanFootballClient.liveEvents()
                         "Soccer" -> liveClient.liveFixtures()
                         else -> client.eventsForDate(LocalDate.now().toString(), _state.value.selectedSport)
+                            .filter { it.hasLiveStatus() }
                     }
                 }
             }.onSuccess { events ->
@@ -109,6 +110,14 @@ class SportsFeedViewModel(
         }
     }
 
+    private fun TheSportsDbEvent.hasLiveStatus(): Boolean {
+        val value = status.orEmpty().trim().lowercase()
+        if (value.isBlank()) return false
+        if (value in setOf("ft", "aet", "pen", "final", "finished", "full time", "not started", "scheduled", "postponed", "cancelled", "canceled")) return false
+        return value in setOf("live", "in progress", "in-progress", "ht", "half time", "halftime", "break", "ot", "overtime") ||
+            value.matches(Regex("^(1h|2h|q[1-4]|p[1-3]|[1-9]th inning|top [1-9]|bottom [1-9])$")) ||
+            value.contains("in progress") || value.contains("live")
+    }
     fun previousDay() = loadDate(_state.value.date.minusDays(1))
     fun nextDay() = loadDate(_state.value.date.plusDays(1))
     fun today() = loadDate(LocalDate.now())
