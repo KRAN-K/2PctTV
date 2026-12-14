@@ -281,11 +281,15 @@ class SupabaseSyncManager private constructor(
                 .build()
 
             val credentialManager = CredentialManager.create(activity)
+            // Credential Manager launches Android account UI, so invoke it on the
+            // main thread even though the surrounding sync/auth work runs on IO.
             val result = try {
-                credentialManager.getCredential(
-                    request = request,
-                    context = activity
-                )
+                withContext(Dispatchers.Main.immediate) {
+                    credentialManager.getCredential(
+                        request = request,
+                        context = activity
+                    )
+                }
             } catch (e: GetCredentialCancellationException) {
                 return@withContext Result.failure(Exception("Sign in cancelled by user"))
             } catch (e: NoCredentialException) {
