@@ -43,8 +43,8 @@ class AppUpdateVersionComparisonTest {
     @Test
     fun prereleaseIdentifiersAreComparedInSemverOrder() {
         assertTrue(isRemoteVersionNewer("1.7.38-rc1", "1.7.38-rc2"))
-        assertTrue(isRemoteVersionNewer("1.7.38-rc2", "1.7.38-rc10"))
-        assertFalse(isRemoteVersionNewer("1.7.38-rc10", "1.7.38-rc2"))
+        assertTrue(isRemoteVersionNewer("1.7.38-alpha.2", "1.7.38-alpha.10"))
+        assertFalse(isRemoteVersionNewer("1.7.38-alpha.10", "1.7.38-alpha.2"))
         assertFalse(isRemoteVersionNewer("1.7.38", "1.7.38-rc2"))
     }
 
