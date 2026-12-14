@@ -66,7 +66,9 @@ class SportsFeedViewModel(
     /** Keep the selected sport when opening the live feed. */
     fun startLiveUpdates() {
         if (liveRefreshJob?.isActive == true) return
-        if (_state.value.selectedSport == null) _state.value = _state.value.copy(selectedSport = "American Football")
+        // Keep "All sports" selected when the user has not chosen a specific sport.
+        // The live feed can then query the general schedule provider instead of
+        // silently forcing American Football.
         loadLiveOnce()
         liveRefreshJob = viewModelScope.launch {
             while (isActive) {
