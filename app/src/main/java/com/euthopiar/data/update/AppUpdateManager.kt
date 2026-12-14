@@ -130,7 +130,11 @@ private fun parseAppVersion(raw: String): ParsedAppVersion? {
             }
         }
     }
-    return ParsedAppVersion(core, prerelease)
+    return ParsedAppVersion(
+        core,
+        if (prerelease.size == 1 && prerelease.single().equals("stable", ignoreCase = true)) emptyList()
+        else prerelease
+    )
 }
 
 private fun comparePrereleaseIdentifiers(current: List<String>, remote: List<String>): Int {
