@@ -104,32 +104,78 @@ sealed interface ApkDownloadState {
     data class SavedToDownloads(val displayName: String) : ApkDownloadState
 }
 
+private data class ParsedAppVersion(
+    val core: List<Int>,
+    val prerelease: List<String>
+)
+
+private fun parseAppVersion(raw: String): ParsedAppVersion? {
+    val value = raw.trim().removePrefix("v").removePrefix("V")
+    if (value.isBlank() || value.any(Char::isWhitespace)) return null
+
+    val withoutBuild = value.substringBefore("+")
+    if (value.count { it == '+' } > 1) return null
+    val coreAndPrerelease = withoutBuild.split("-", limit = 2)
+    val coreText = coreAndPrerelease.first()
+    val coreTokens = coreText.split(".")
+    if (coreTokens.isEmpty() || coreTokens.any { it.isEmpty() || it.any { ch -> !ch.isDigit() } }) return null
+    val core = coreTokens.map { it.toIntOrNull() ?: return null }
+
+    val prerelease = if (coreAndPrerelease.size == 1) {
+        emptyList()
+    } else {
+        coreAndPrerelease[1].split(".").also { identifiers ->
+            if (identifiers.any { id -> id.isEmpty() || id.any { ch -> !ch.isLetterOrDigit() && ch != '-' } }) {
+                return null
+            }
+        }
+    }
+    return ParsedAppVersion(
+        core,
+        if (prerelease.size == 1 && prerelease.single().equals("stable", ignoreCase = true)) emptyList()
+        else prerelease
+    )
+}
+
+private fun comparePrereleaseIdentifiers(current: List<String>, remote: List<String>): Int {
+    val count = minOf(current.size, remote.size)
+    for (index in 0 until count) {
+        val left = current[index]
+        val right = remote[index]
+        val leftNumeric = left.all(Char::isDigit)
+        val rightNumeric = right.all(Char::isDigit)
+        val comparison = when {
+            leftNumeric && rightNumeric -> {
+                val normalizedLeft = left.trimStart('0').ifEmpty { "0" }
+                val normalizedRight = right.trimStart('0').ifEmpty { "0" }
+                compareValues(normalizedLeft.length, normalizedRight.length).takeIf { it != 0 }
+                    ?: normalizedLeft.compareTo(normalizedRight)
+            }
+            leftNumeric -> -1
+            rightNumeric -> 1
+            else -> left.compareTo(right)
+        }
+        if (comparison != 0) return comparison
+    }
+    return compareValues(current.size, remote.size)
+}
+
+/** Strict numeric version comparison: malformed tags never become false positives. */
 fun isRemoteVersionNewer(currentVersion: String, remoteTag: String): Boolean {
-    val cleanCurrent = currentVersion.trim().removePrefix("v").removePrefix("V")
-    val cleanRemote = remoteTag.trim().removePrefix("v").removePrefix("V")
+    val current = parseAppVersion(currentVersion) ?: return false
+    val remote = parseAppVersion(remoteTag) ?: return false
 
-    val currentCore = cleanCurrent.substringBefore("-").substringBefore("+")
-    val remoteCore = cleanRemote.substringBefore("-").substringBefore("+")
-
-    val currentParts = currentCore.split(".").mapNotNull { it.toIntOrNull() }
-    val remoteParts = remoteCore.split(".").mapNotNull { it.toIntOrNull() }
-
-    val maxLen = maxOf(currentParts.size, remoteParts.size)
-    for (i in 0 until maxLen) {
-        val curr = currentParts.getOrElse(i) { 0 }
-        val rem = remoteParts.getOrElse(i) { 0 }
-        if (rem > curr) return true
-        if (rem < curr) return false
+    val maxCoreLength = maxOf(current.core.size, remote.core.size)
+    for (index in 0 until maxCoreLength) {
+        val currentPart = current.core.getOrElse(index) { 0 }
+        val remotePart = remote.core.getOrElse(index) { 0 }
+        if (remotePart > currentPart) return true
+        if (remotePart < currentPart) return false
     }
 
-    val currentHasPreRelease = cleanCurrent.contains("-") && !cleanCurrent.contains("-stable", ignoreCase = true)
-    val remoteHasPreRelease = cleanRemote.contains("-") && !cleanRemote.contains("-stable", ignoreCase = true)
-
-    if (currentHasPreRelease && !remoteHasPreRelease) {
-        return true
-    }
-
-    return false
+    if (current.prerelease.isEmpty()) return false
+    if (remote.prerelease.isEmpty()) return true
+    return comparePrereleaseIdentifiers(current.prerelease, remote.prerelease) < 0
 }
 
 class AppUpdateManager private constructor(private val context: Context) {
