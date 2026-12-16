@@ -49,23 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-// UI-level status helpers are top-level so the screen can classify events
-// independently of the feed ViewModel instance.
-private fun screenNormalizedSportsStatus(status: String?): String =
-    status.orEmpty().trim().lowercase().replace(Regex("\\s+"), " ")
-
-private fun isCompletedSportsStatus(status: String?): Boolean {
-    val value = screenNormalizedSportsStatus(status)
-    return value in setOf("ft", "aet", "pen", "final", "finished", "full time", "ended", "complete", "completed") ||
-        value.startsWith("final/") || value.startsWith("final ") || value.contains("finished") || value.contains("full time")
-}
-
-private fun isUpcomingSportsStatus(status: String?): Boolean {
-    val value = screenNormalizedSportsStatus(status)
-    return value in setOf("", "ns", "not started", "scheduled", "upcoming", "pre-game", "pregame") ||
-        value.startsWith("scheduled") || value.startsWith("not started")
-}
-
 @Composable
 fun SportsScreen(
     modifier: Modifier = Modifier,
