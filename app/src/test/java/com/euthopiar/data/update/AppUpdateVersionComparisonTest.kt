@@ -59,6 +59,14 @@ class AppUpdateVersionComparisonTest {
         assertFalse(isRemoteVersionNewer("1.7.38", "1.7.38-stable"))
         assertTrue(isRemoteVersionNewer("1.7.38-rc1", "1.7.38-stable"))
     }
+
+    @Test
+    fun malformedBuildMetadataIsRejected() {
+        assertFalse(isRemoteVersionNewer("1.7.37", "1.7.38+"))
+        assertFalse(isRemoteVersionNewer("1.7.37", "1.7.38+build..two"))
+        assertFalse(isRemoteVersionNewer("1.7.37", "1.7.38+build!"))
+        assertFalse(isRemoteVersionNewer("1.7.37", "1.7.38+build+extra"))
+    }
     @Test
     fun legacyCompressedInstalledVersionDoesNotBlockCurrentRelease() {
         assertTrue(isRemoteVersionNewer("1.737", "v1.7.39"))

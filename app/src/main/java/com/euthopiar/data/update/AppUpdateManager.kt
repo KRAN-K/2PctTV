@@ -122,8 +122,14 @@ private fun parseAppVersion(raw: String): ParsedAppVersion? {
         legacyParts[1].all(Char::isDigit)) {
         "1.7.${legacyParts[1].drop(1)}"
     } else suppliedValue
-    val withoutBuild = value.substringBefore("+")
     if (value.count { it == '+' } > 1) return null
+    val hasBuildMetadata = '+' in value
+    val buildMetadata = value.substringAfter('+', missingDelimiterValue = "")
+    if (hasBuildMetadata && buildMetadata.split(".").any { identifier ->
+            identifier.isEmpty() || identifier.any { ch -> !ch.isLetterOrDigit() && ch != '-' }
+        }
+    ) return null
+    val withoutBuild = value.substringBefore("+")
     val coreAndPrerelease = withoutBuild.split("-", limit = 2)
     val coreText = coreAndPrerelease.first()
     val coreTokens = coreText.split(".")
