@@ -23,6 +23,25 @@ class SportsLiveStatusTest {
     }
 
     @Test
+    fun classifiesCompletedStatusesWithoutTreatingScheduledEventsAsResults() {
+        listOf("FT", "AET", "PEN", "Final", "Finished", "Full Time", "Completed", "Final/OT").forEach { status ->
+            assertTrue("$status should be a result", isCompletedSportsStatus(status))
+            assertFalse("$status should not be upcoming", isUpcomingSportsStatus(status))
+        }
+    }
+
+    @Test
+    fun classifiesUpcomingStatusesWithoutTreatingUnknownStatusesAsScheduled() {
+        listOf(null, "", "NS", "Not Started", "Scheduled", "Upcoming", "Pre-game").forEach { status ->
+            assertTrue("$status should be upcoming", isUpcomingSportsStatus(status))
+            assertFalse("$status should not be a result", isCompletedSportsStatus(status))
+        }
+        listOf("Live", "HT", "1H", "Postponed", "Cancelled", "Suspended", "TBD status").forEach { status ->
+            assertFalse("$status should not be upcoming", isUpcomingSportsStatus(status))
+        }
+    }
+
+    @Test
     fun rejectsScheduledCompletedAndMissingStatuses() {
         listOf(null, "", "NS", "Not Started", "Scheduled", "FT", "AET", "Final", "Finished", "Postponed", "Cancelled", "Abandoned", "Suspended", "Completed").forEach { status ->
             assertFalse("$status should not be live", isActiveSportsStatus(status))
