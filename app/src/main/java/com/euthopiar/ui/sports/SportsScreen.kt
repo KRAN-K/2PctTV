@@ -1,5 +1,11 @@
 package com.euthopiar.ui.sports
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +69,10 @@ fun SportsScreen(
     val popupUpcoming by preferences.sportsHomePopupUpcoming.collectAsState(initial = true)
     val popupUpdates by preferences.sportsHomePopupUpdates.collectAsState(initial = true)
     val popupScores by preferences.sportsHomePopupScores.collectAsState(initial = true)
+    val teamAlertsEnabled by preferences.sportsTeamNotificationsEnabled.collectAsState(initial = false)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scope.launch { preferences.setSportsTeamNotificationsEnabled(true) }
+    }
     val uriHandler = LocalUriHandler.current
     val directoryViewModel: SportsDirectoryViewModel = viewModel()
     val directory by directoryViewModel.state.collectAsState()
@@ -107,6 +117,35 @@ fun SportsScreen(
     ) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Favorite team alerts", style = MaterialTheme.typography.titleMedium)
+                    Text("Get score changes and final results for My Teams. Checks run about every 15 minutes.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = teamAlertsEnabled,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) {
+                            scope.launch { preferences.setSportsTeamNotificationsEnabled(false) }
+                        } else if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            scope.launch { preferences.setSportsTeamNotificationsEnabled(true) }
+                        }
+                    }
+                )
+            }
+        }
         if (selectedFilter == "Live") {
             Text(
                 "Live score feed: ${feed.selectedSport ?: "American Football"}. Scores refresh automatically about once per minute.",
