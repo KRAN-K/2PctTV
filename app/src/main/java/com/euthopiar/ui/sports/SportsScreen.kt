@@ -288,7 +288,7 @@ fun SportsScreen(
                 if (directory.searching) {
                     DropdownMenuItem(text = { Text("Searching teams…") }, onClick = {}, enabled = false)
                 }
-                directory.teams.take(12).forEach { team ->
+                directory.teams.take(50).forEach { team ->
                     DropdownMenuItem(
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -473,6 +473,25 @@ fun SportsScreen(
                             if (team.description.isNotBlank()) {
                                 Text("About", style = MaterialTheme.typography.titleMedium)
                                 Text(team.description)
+                            }
+                            val isFavorite = team.id in directory.favoriteTeamIds
+                            OutlinedButton(
+                                onClick = {
+                                    directoryViewModel.setFavorite(
+                                        SportsTeam(
+                                            id = team.id,
+                                            name = team.name,
+                                            sport = "",
+                                            league = team.league,
+                                            country = "",
+                                            badgeUrl = team.badgeUrl
+                                        ),
+                                        !isFavorite
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isFavorite) "Remove from My Teams" else "Add to My Teams")
                             }
                             Text("Upcoming games", style = MaterialTheme.typography.titleMedium)
                             if (directory.teamUpcomingEvents.isEmpty()) {
