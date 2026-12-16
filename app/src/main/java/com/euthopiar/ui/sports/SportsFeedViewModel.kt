@@ -17,7 +17,9 @@ data class SportsFeedState(
     val loading: Boolean = false,
     val date: LocalDate = LocalDate.now(),
     val events: List<TheSportsDbEvent> = emptyList(),
-    val selectedSport: String? = null,
+    // The first visible category is Football (American Football in provider IDs).
+    // Start there explicitly so the initial feed, Live view, and selected chip agree.
+    val selectedSport: String? = "American Football",
     val error: String? = null
 )
 
@@ -66,9 +68,6 @@ class SportsFeedViewModel(
     /** Keep the selected sport when opening the live feed. */
     fun startLiveUpdates() {
         if (liveRefreshJob?.isActive == true) return
-        // Keep "All sports" selected when the user has not chosen a specific sport.
-        // The live feed can then query the general schedule provider instead of
-        // silently forcing American Football.
         loadLiveOnce()
         liveRefreshJob = viewModelScope.launch {
             while (isActive) {
