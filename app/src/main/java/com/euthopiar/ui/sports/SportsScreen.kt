@@ -274,14 +274,24 @@ fun SportsScreen(
                 trailingIcon = { Text(if (teamQuery.isNotBlank()) "⌄" else "⌕") }
             )
             DropdownMenu(
-                expanded = showTeamResults && (directory.searching || directory.teams.isNotEmpty()),
+                expanded = showTeamResults && (
+                    directory.searching || directory.teams.isNotEmpty() || directory.error != null
+                ),
                 onDismissRequest = { showTeamResults = false },
                 modifier = Modifier.fillMaxWidth(0.94f)
             ) {
                 if (directory.searching) {
                     DropdownMenuItem(text = { Text("Searching teams…") }, onClick = {}, enabled = false)
                 }
-                directory.teams.take(50).forEach { team ->
+                if (!directory.searching && directory.teams.isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("${directory.teams.size} matching teams") },
+                        onClick = {},
+                        enabled = false
+                    )
+                }
+                // Keep every result returned by the provider; the menu itself scrolls.
+                directory.teams.forEach { team ->
                     DropdownMenuItem(
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
