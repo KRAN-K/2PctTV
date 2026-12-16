@@ -110,8 +110,16 @@ private data class ParsedAppVersion(
 )
 
 private fun parseAppVersion(raw: String): ParsedAppVersion? {
-    val value = raw.trim().removePrefix("v").removePrefix("V")
-    if (value.isBlank() || value.any(Char::isWhitespace)) return null
+    val suppliedValue = raw.trim().removePrefix("v").removePrefix("V")
+    if (suppliedValue.isBlank() || suppliedValue.any(Char::isWhitespace)) return null
+
+    // Older 2%TV builds exposed versions such as "1.737" for the
+    // three-part release "1.7.37". Interpret only this known legacy
+    // 1.7xx shape; leave ordinary two-part versions untouched.
+    val legacyMatch = Regex("^(\\\\d+)\\\\.7(\\\\d{2})$").matchEntire(suppliedValue)
+    val value = if (legacyMatch != null) {
+        "${legacyMatch.groupValues[1]}.7.${legacyMatch.groupValues[2]}"
+    } else suppliedValue
 
     val withoutBuild = value.substringBefore("+")
     if (value.count { it == '+' } > 1) return null
