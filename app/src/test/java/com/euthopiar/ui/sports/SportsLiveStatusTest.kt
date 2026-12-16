@@ -1,10 +1,16 @@
 package com.euthopiar.ui.sports
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SportsLiveStatusTest {
+    @Test
+    fun footballIsTheDefaultSelectedSport() {
+        assertEquals("American Football", SportsFeedState().selectedSport)
+    }
+
     @Test
     fun recognizesCommonInProgressStatuses() {
         listOf(
