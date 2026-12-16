@@ -116,11 +116,12 @@ private fun parseAppVersion(raw: String): ParsedAppVersion? {
     // Older 2%TV builds exposed versions such as "1.737" for the
     // three-part release "1.7.37". Interpret only this known legacy
     // 1.7xx shape; leave ordinary two-part versions untouched.
-    val legacyMatch = Regex("^(\\\\d+)\\\\.7(\\\\d{2})$").matchEntire(suppliedValue)
-    val value = if (legacyMatch != null) {
-        "${legacyMatch.groupValues[1]}.7.${legacyMatch.groupValues[2]}"
+    val legacyParts = suppliedValue.split(".")
+    val value = if (legacyParts.size == 2 && legacyParts[0] == "1" &&
+        legacyParts[1].length == 3 && legacyParts[1].startsWith("7") &&
+        legacyParts[1].all(Char::isDigit)) {
+        "1.7.${legacyParts[1].drop(1)}"
     } else suppliedValue
-
     val withoutBuild = value.substringBefore("+")
     if (value.count { it == '+' } > 1) return null
     val coreAndPrerelease = withoutBuild.split("-", limit = 2)
