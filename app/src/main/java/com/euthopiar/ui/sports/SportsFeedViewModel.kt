@@ -111,6 +111,9 @@ class SportsFeedViewModel(
 
 internal fun normalizedSportsStatus(status: String?): String = status.orEmpty().trim().lowercase().replace(Regex("\\s+"), " ")
 
+internal fun shouldNotifyGameStarted(previousStatus: String?, currentStatus: String?): Boolean =
+    isActiveSportsStatus(currentStatus) && !isActiveSportsStatus(previousStatus)
+
 internal fun isCompletedSportsStatus(status: String?): Boolean {
     val value = normalizedSportsStatus(status)
     return value in setOf("ft", "aet", "pen", "final", "finished", "full time", "ended", "complete", "completed") ||

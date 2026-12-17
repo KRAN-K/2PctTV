@@ -42,6 +42,15 @@ class SportsLiveStatusTest {
     }
 
     @Test
+    fun gameStartAlertOnlyFiresWhenEventTransitionsIntoLivePlay() {
+        assertTrue(shouldNotifyGameStarted("NS", "1H"))
+        assertTrue(shouldNotifyGameStarted(null, "Live"))
+        assertFalse(shouldNotifyGameStarted("1H", "2H"))
+        assertFalse(shouldNotifyGameStarted("FT", "Live"))
+        assertFalse(shouldNotifyGameStarted("NS", "Scheduled"))
+    }
+
+    @Test
     fun rejectsScheduledCompletedAndMissingStatuses() {
         listOf(null, "", "NS", "Not Started", "Scheduled", "FT", "AET", "Final", "Finished", "Postponed", "Cancelled", "Abandoned", "Suspended", "Completed").forEach { status ->
             assertFalse("$status should not be live", isActiveSportsStatus(status))

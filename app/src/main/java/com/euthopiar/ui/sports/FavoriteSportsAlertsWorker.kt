@@ -15,6 +15,25 @@ import com.euthopiar.R
 import com.euthopiar.data.preferences.PreferencesRepository
 import kotlinx.coroutines.flow.first
 
+private fun shouldNotifyGameStarted(previousStatus: String?, currentStatus: String?): Boolean =
+    isGameStatusActive(currentStatus) && !isGameStatusActive(previousStatus)
+
+private fun isGameStatusActive(status: String?): Boolean {
+    val value = status.orEmpty().trim().lowercase()
+    if (value.isBlank()) return false
+    if (value in setOf("ft", "aet", "pen", "final", "finished", "full time", "ended",
+            "complete", "completed", "not started", "scheduled", "postponed", "cancelled",
+            "canceled", "abandoned", "suspended", "ns")) return false
+    return value in setOf("live", "in play", "playing", "in progress", "ht", "half time",
+            "halftime", "break", "ot", "overtime") ||
+        value.contains("live") || value.contains("in progress") ||
+        value.matches(Regex("^(1h|2h|q[1-4]|p[1-3]|[1-9]th inning|top [1-9]|bottom [1-9])$")) ||
+        value.matches(Regex("^(1st|2nd) half$")) ||
+        value.matches(Regex("^(1st|2nd|3rd|4th) quarter$")) ||
+        value.matches(Regex("^(1st|2nd|3rd) period$"))
+}
+
+
 /**
  * Low-frequency, opt-in score watcher for saved teams. WorkManager enforces a
  * battery-friendly minimum 15-minute cadence; it never runs a permanent service.
@@ -38,35 +57,44 @@ class FavoriteSportsAlertsWorker(
             val state = applicationContext.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
 
             for (team in favorites) {
-                val events = TheSportsDbDirectoryClient().teamEvents(team.id, upcoming = false)
+                val directory = TheSportsDbDirectoryClient()
+                // Upcoming events establish a baseline; recent events detect the transition into live play.
+                val events = (directory.teamEvents(team.id, upcoming = true) +
+                    directory.teamEvents(team.id, upcoming = false)).associateBy { it.id }.values.toList()
                 for (event in events) {
                     val isHome = event.homeTeam.equals(team.name, ignoreCase = true)
                     val isAway = event.awayTeam.equals(team.name, ignoreCase = true)
                     if (!isHome && !isAway) continue
 
                     val score = "${event.homeScore.orEmpty()}-${event.awayScore.orEmpty()}"
-                    if (event.homeScore.isNullOrBlank() && event.awayScore.isNullOrBlank()) continue
                     val key = "${team.id}_${event.id}"
                     val previous = state.getString(key, null)
+                    val previousStatus = previous?.substringAfter('|', "")
                     val snapshot = "${score}|${event.status.orEmpty()}"
-                    if (previous != null && previous != snapshot) {
-                        val completed = isCompletedSportsStatus(event.status)
-                        val wasCompleted = isCompletedSportsStatus(previous.substringAfter('|', ""))
-                        if (score != previous.substringBefore('|') || (completed && !wasCompleted)) {
-                            val title = if (completed) "Final score: ${team.name}" else "${team.name} score update"
-                            val body = "${event.homeTeam} ${event.homeScore ?: "–"} – ${event.awayScore ?: "–"} ${event.awayTeam}"
-                            NotificationManagerCompat.from(applicationContext).notify(
-                                key.hashCode(),
-                                NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-                                    .setSmallIcon(R.mipmap.ic_launcher)
-                                    .setContentTitle(title)
-                                    .setContentText(body)
-                                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                                    .setAutoCancel(true)
-                                    .build()
-                            )
+                    val completed = isCompletedSportsStatus(event.status)
+                    val wasCompleted = isCompletedSportsStatus(previousStatus)
+                    val hasScore = !event.homeScore.isNullOrBlank() || !event.awayScore.isNullOrBlank()
+                    val scoreChanged = hasScore && previous != null && score != previous.substringBefore('|')
+                    val gameJustStarted = shouldNotifyGameStarted(previousStatus, event.status)
+
+                    if (gameJustStarted || scoreChanged || (completed && !wasCompleted && previous != null)) {
+                        val title = when {
+                            completed -> "Final score: ${team.name}"
+                            gameJustStarted -> "Game started: ${team.name}"
+                            else -> "${team.name} score update"
                         }
+                        val body = "${event.homeTeam} ${event.homeScore ?: "–"} – ${event.awayScore ?: "–"} ${event.awayTeam}"
+                        NotificationManagerCompat.from(applicationContext).notify(
+                            key.hashCode(),
+                            NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+                                .setSmallIcon(R.mipmap.ic_launcher)
+                                .setContentTitle(title)
+                                .setContentText(body)
+                                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                                .setAutoCancel(true)
+                                .build()
+                        )
                     }
                     state.edit().putString(key, snapshot).apply()
                 }
