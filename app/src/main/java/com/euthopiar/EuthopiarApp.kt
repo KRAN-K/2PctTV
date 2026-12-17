@@ -24,7 +24,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 import java.util.concurrent.TimeUnit
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.euthopiar.ui.sports.FavoriteSportsAlertsWorker
@@ -76,7 +78,13 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
                 PreferencesRepository.getInstance(this@EuthopiarApp).sportsTeamNotificationsEnabled.collect { enabled ->
                     val workManager = WorkManager.getInstance(this@EuthopiarApp)
                     if (enabled) {
-                        val request = PeriodicWorkRequestBuilder<FavoriteSportsAlertsWorker>(15, TimeUnit.MINUTES).build()
+                        val request = PeriodicWorkRequestBuilder<FavoriteSportsAlertsWorker>(15, TimeUnit.MINUTES)
+                            .setConstraints(
+                                Constraints.Builder()
+                                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                                    .build()
+                            )
+                            .build()
                         workManager.enqueueUniquePeriodicWork(
                             FavoriteSportsAlertsWorker.UNIQUE_WORK_NAME,
                             ExistingPeriodicWorkPolicy.UPDATE,
