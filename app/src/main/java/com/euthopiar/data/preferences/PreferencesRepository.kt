@@ -120,6 +120,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val INSTALLED_SPORTS_PROVIDERS = stringSetPreferencesKey("installed_sports_providers")
         val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
         val FAVORITE_SPORTS_TEAM_DETAILS = stringPreferencesKey("favorite_sports_team_details")
+        val SPORTS_TEAM_NOTIFICATIONS_ENABLED = booleanPreferencesKey("sports_team_notifications_enabled")
         val SPORTS_HOME_POPUP_LIVE = booleanPreferencesKey("sports_home_popup_live")
         val SPORTS_HOME_POPUP_UPCOMING = booleanPreferencesKey("sports_home_popup_upcoming")
         val SPORTS_HOME_POPUP_UPDATES = booleanPreferencesKey("sports_home_popup_updates")
@@ -486,6 +487,15 @@ class PreferencesRepository private constructor(private val context: Context) {
     }
     suspend fun setSportsHomePopupScores(enabled: Boolean) {
         context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_POPUP_SCORES] = enabled }
+    }
+
+    val sportsTeamNotificationsEnabled: Flow<Boolean> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_TEAM_NOTIFICATIONS_ENABLED] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setSportsTeamNotificationsEnabled(enabled: Boolean) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_TEAM_NOTIFICATIONS_ENABLED] = enabled }
     }
 
     /** Team favorites are independent of movie and TV favorites. */
