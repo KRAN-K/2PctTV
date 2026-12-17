@@ -16,7 +16,22 @@ import com.euthopiar.data.preferences.PreferencesRepository
 import kotlinx.coroutines.flow.first
 
 private fun shouldNotifyGameStarted(previousStatus: String?, currentStatus: String?): Boolean =
-    isActiveSportsStatus(currentStatus) && !isActiveSportsStatus(previousStatus)
+    isGameStatusActive(currentStatus) && !isGameStatusActive(previousStatus)
+
+private fun isGameStatusActive(status: String?): Boolean {
+    val value = status.orEmpty().trim().lowercase()
+    if (value.isBlank()) return false
+    if (value in setOf("ft", "aet", "pen", "final", "finished", "full time", "ended",
+            "complete", "completed", "not started", "scheduled", "postponed", "cancelled",
+            "canceled", "abandoned", "suspended", "ns")) return false
+    return value in setOf("live", "in play", "playing", "in progress", "ht", "half time",
+            "halftime", "break", "ot", "overtime") ||
+        value.contains("live") || value.contains("in progress") ||
+        value.matches(Regex("^(1h|2h|q[1-4]|p[1-3]|[1-9]th inning|top [1-9]|bottom [1-9])$")) ||
+        value.matches(Regex("^(1st|2nd) half$")) ||
+        value.matches(Regex("^(1st|2nd|3rd|4th) quarter$")) ||
+        value.matches(Regex("^(1st|2nd|3rd) period$"))
+}
 
 
 /**
