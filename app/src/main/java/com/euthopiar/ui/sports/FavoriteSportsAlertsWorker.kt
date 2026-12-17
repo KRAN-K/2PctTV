@@ -41,7 +41,7 @@ class FavoriteSportsAlertsWorker(
                 val directory = TheSportsDbDirectoryClient()
                 // Upcoming events establish a baseline; recent events detect the transition into live play.
                 val events = (directory.teamEvents(team.id, upcoming = true) +
-                    directory.teamEvents(team.id, upcoming = false)).distinctBy { it.id }
+                    directory.teamEvents(team.id, upcoming = false)).associateBy { it.id }.values.toList()
                 for (event in events) {
                     val isHome = event.homeTeam.equals(team.name, ignoreCase = true)
                     val isAway = event.awayTeam.equals(team.name, ignoreCase = true)
