@@ -1,8 +1,5 @@
 package com.euthopiar.ui.sports
 
-private fun shouldNotifyGameStarted(previousStatus: String?, currentStatus: String?): Boolean =
-    isActiveSportsStatus(currentStatus) && !isActiveSportsStatus(previousStatus)
-
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,6 +14,10 @@ import androidx.work.WorkerParameters
 import com.euthopiar.R
 import com.euthopiar.data.preferences.PreferencesRepository
 import kotlinx.coroutines.flow.first
+
+private fun shouldNotifyGameStarted(previousStatus: String?, currentStatus: String?): Boolean =
+    isActiveSportsStatus(currentStatus) && !isActiveSportsStatus(previousStatus)
+
 
 /**
  * Low-frequency, opt-in score watcher for saved teams. WorkManager enforces a
