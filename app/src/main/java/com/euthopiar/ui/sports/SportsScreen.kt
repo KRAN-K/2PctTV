@@ -262,8 +262,14 @@ fun SportsScreen(
                         listOfNotNull(event.date, event.time, event.status).joinToString(" • "),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
-                        Text("Event Details")
+                    if (event.sport == "American Football" && event.eventUrl != null) {
+                        TextButton(onClick = { runCatching { uriHandler.openUri(event.eventUrl) } }) {
+                            Text("Open ESPN event")
+                        }
+                    } else {
+                        TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
+                            Text("Event Details")
+                        }
                     }
                 }
             }
