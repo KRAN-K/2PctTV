@@ -334,7 +334,7 @@ fun SportsScreen(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             directory.error != null -> Text(
-                                directory.error,
+                                directory.error.orEmpty(),
                                 modifier = Modifier.padding(8.dp),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodyMedium
