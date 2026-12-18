@@ -78,6 +78,7 @@ fun SportsScreen(
     var teamQuery by remember { mutableStateOf("") }
     var leagueId by remember { mutableStateOf("4328") }
     var showTeamResults by remember { mutableStateOf(false) }
+    var teamSearchDebouncing by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("All") }
 
     LaunchedEffect(selectedFilter, feed.selectedSport) {
@@ -89,13 +90,16 @@ fun SportsScreen(
     LaunchedEffect(teamQuery) {
         val query = teamQuery.trim()
         if (query.length < 2) {
+            teamSearchDebouncing = false
             showTeamResults = false
             directoryViewModel.searchTeams("")
         } else {
             // Cancel any previous request and clear old matches as soon as the query changes.
             directoryViewModel.searchTeams("")
+            teamSearchDebouncing = true
             showTeamResults = true
             kotlinx.coroutines.delay(350)
+            teamSearchDebouncing = false
             directoryViewModel.searchTeams(query)
         }
     }
@@ -324,7 +328,7 @@ fun SportsScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         when {
-                            directory.searching -> Text(
+                            teamSearchDebouncing || directory.searching -> Text(
                                 "Searching teams…",
                                 modifier = Modifier.padding(8.dp),
                                 style = MaterialTheme.typography.bodyMedium
