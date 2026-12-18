@@ -70,7 +70,15 @@ class AppUpdateVersionComparisonTest {
     @Test
     fun legacyCompressedInstalledVersionDoesNotBlockCurrentRelease() {
         assertTrue(isRemoteVersionNewer("1.737", "v1.7.39"))
+        assertTrue(isRemoteVersionNewer("1.737", "v1.7.41"))
         assertFalse(isRemoteVersionNewer("1.737", "v1.7.37"))
+        assertFalse(isRemoteVersionNewer("1.737", "v1.7.36"))
+    }
+
+    @Test
+    fun legacyCompressedVersionIsComparedAgainstSamePatchAndNextPatch() {
+        assertFalse(isRemoteVersionNewer("1.737", "v1.7.37"))
+        assertTrue(isRemoteVersionNewer("1.737", "v1.7.38"))
     }
 
     @Test
