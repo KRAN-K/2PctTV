@@ -22,7 +22,8 @@ data class TheSportsDbEvent(
     val awayScore: String?,
     val date: String,
     val time: String?,
-    val status: String?
+    val status: String?,
+    val eventUrl: String? = null
 )
 
 class TheSportsDbClient(

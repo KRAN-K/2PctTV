@@ -3,6 +3,7 @@ package com.euthopiar.ui.sports
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -80,6 +81,20 @@ class AmericanFootballClient {
         private const val MAX_BYTES = 1_500_000
         private val LEAGUES = listOf("NFL" to "nfl", "NCAA Football" to "college-football")
 
+        internal fun safeEspnEventUrl(event: JSONObject): String? {
+            val links = event.optJSONArray("links") ?: return null
+            for (index in 0 until links.length()) {
+                val href = links.optJSONObject(index)?.optString("href").orEmpty()
+                val uri = runCatching { URI(href) }.getOrNull() ?: continue
+                val host = uri.host?.lowercase(Locale.US) ?: continue
+                if (uri.scheme.equals("https", ignoreCase = true) &&
+                    (host == "espn.com" || host == "www.espn.com") &&
+                    !uri.rawPath.isNullOrBlank() && uri.userInfo == null
+                ) return uri.toASCIIString()
+            }
+            return null
+        }
+
         internal fun parseScoreboard(
             body: String,
             league: String,
@@ -138,7 +153,8 @@ class AmericanFootballClient {
                             awayScore = awayScore,
                             date = eventDate,
                             time = time,
-                            status = detail
+                            status = detail,
+                            eventUrl = safeEspnEventUrl(event)
                         )
                     )
                 }
