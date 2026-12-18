@@ -124,7 +124,7 @@ fun WhoIsWatchingScreen(onChosen: () -> Unit) {
             onDismiss = { updateDialogRelease = null },
             onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
             onDownloadApk = { rel -> updateManager.downloadApkToDownloads(rel) },
-            onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl, release.versionName) },
+            onTriggerInstall = { file, fallbackUrl, targetVersion -> updateManager.triggerInstallApk(file, fallbackUrl, targetVersion) },
             onSkipVersion = { ver ->
                 updateManager.skipVersion(ver)
                 updateDialogRelease = null
