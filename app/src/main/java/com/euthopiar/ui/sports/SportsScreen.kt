@@ -302,7 +302,7 @@ fun SportsScreen(
         }
         Text("Find Team", style = MaterialTheme.typography.headlineSmall)
         Text("Search the team directory, then save your team to My Teams.", style = MaterialTheme.typography.bodyMedium)
-        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = teamQuery,
                 onValueChange = {
@@ -316,7 +316,7 @@ fun SportsScreen(
                 trailingIcon = { Text(if (teamQuery.isNotBlank()) "⌄" else "⌕") }
             )
             if (showTeamResults) {
-                // Inline results stay attached to the search field on phones; unlike a
+                // Inline results sit directly below the search field on phones; unlike a
                 // popup menu they cannot be clipped by the screen edge or scroll container.
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -354,7 +354,6 @@ fun SportsScreen(
                                 directory.teams.forEach { team ->
                                     TextButton(
                                         onClick = {
-                                            teamQuery = team.name
                                             showTeamResults = false
                                             directoryViewModel.openTeam(team.id)
                                         },
