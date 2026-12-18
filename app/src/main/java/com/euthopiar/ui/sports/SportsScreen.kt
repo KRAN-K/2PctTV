@@ -13,14 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -79,6 +78,7 @@ fun SportsScreen(
     var teamQuery by remember { mutableStateOf("") }
     var leagueId by remember { mutableStateOf("4328") }
     var showTeamResults by remember { mutableStateOf(false) }
+    var teamSearchDebouncing by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("All") }
 
     LaunchedEffect(selectedFilter, feed.selectedSport) {
@@ -90,13 +90,16 @@ fun SportsScreen(
     LaunchedEffect(teamQuery) {
         val query = teamQuery.trim()
         if (query.length < 2) {
+            teamSearchDebouncing = false
             showTeamResults = false
             directoryViewModel.searchTeams("")
         } else {
             // Cancel any previous request and clear old matches as soon as the query changes.
             directoryViewModel.searchTeams("")
+            teamSearchDebouncing = true
             showTeamResults = true
             kotlinx.coroutines.delay(350)
+            teamSearchDebouncing = false
             directoryViewModel.searchTeams(query)
         }
     }
@@ -299,7 +302,7 @@ fun SportsScreen(
         }
         Text("Find Team", style = MaterialTheme.typography.headlineSmall)
         Text("Search the team directory, then save your team to My Teams.", style = MaterialTheme.typography.bodyMedium)
-        androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = teamQuery,
                 onValueChange = {
@@ -312,42 +315,66 @@ fun SportsScreen(
                 singleLine = true,
                 trailingIcon = { Text(if (teamQuery.isNotBlank()) "⌄" else "⌕") }
             )
-            DropdownMenu(
-                expanded = showTeamResults && (
-                    directory.searching || directory.teams.isNotEmpty() || directory.error != null
-                ),
-                onDismissRequest = { showTeamResults = false },
-                modifier = Modifier.fillMaxWidth(0.94f)
-            ) {
-                if (directory.searching) {
-                    DropdownMenuItem(text = { Text("Searching teams…") }, onClick = {}, enabled = false)
-                }
-                if (!directory.searching && directory.teams.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text("${directory.teams.size} matching teams") },
-                        onClick = {},
-                        enabled = false
-                    )
-                }
-                // Keep every result returned by the provider; the menu itself scrolls.
-                directory.teams.forEach { team ->
-                    DropdownMenuItem(
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(team.name, style = MaterialTheme.typography.titleSmall)
+            if (showTeamResults) {
+                // Inline results sit directly below the search field on phones; unlike a
+                // popup menu they cannot be clipped by the screen edge or scroll container.
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)
+                            .verticalScroll(rememberScrollState()).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        when {
+                            teamSearchDebouncing || directory.searching -> Text(
+                                "Searching teams…",
+                                modifier = Modifier.padding(8.dp),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            directory.error != null -> Text(
+                                directory.error.orEmpty(),
+                                modifier = Modifier.padding(8.dp),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            directory.teams.isEmpty() -> Text(
+                                "No matching teams found.",
+                                modifier = Modifier.padding(8.dp),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            else -> {
                                 Text(
-                                    listOf(team.league, team.sport, team.country)
-                                        .filter { it.isNotBlank() }.joinToString(" • "),
-                                    style = MaterialTheme.typography.bodySmall
+                                    "${directory.teams.size} matching teams",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium
                                 )
+                                // Keep every provider result available in a bounded, scrollable list.
+                                directory.teams.forEach { team ->
+                                    TextButton(
+                                        onClick = {
+                                            showTeamResults = false
+                                            directoryViewModel.openTeam(team.id)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(team.name, style = MaterialTheme.typography.titleSmall)
+                                            Text(
+                                                listOf(team.league, team.sport, team.country)
+                                                    .filter { it.isNotBlank() }.joinToString(" • "),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                        },
-                        onClick = {
-                            teamQuery = team.name
-                            showTeamResults = false
-                            directoryViewModel.openTeam(team.id)
                         }
-                    )
+                    }
                 }
             }
         }
