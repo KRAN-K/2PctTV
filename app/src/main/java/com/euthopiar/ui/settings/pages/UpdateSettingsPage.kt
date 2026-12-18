@@ -101,7 +101,7 @@ fun UpdateSettingsPage(
                     onDismiss = { showUpdateDialog = false },
                     onDownloadAndInstall = { rel -> updateManager.downloadAndInstallUpdate(rel) },
                     onDownloadApk = { rel -> updateManager.downloadApkToDownloads(rel) },
-                    onTriggerInstall = { file, fallbackUrl -> updateManager.triggerInstallApk(file, fallbackUrl) },
+                    onTriggerInstall = { file, fallbackUrl, targetVersion -> updateManager.triggerInstallApk(file, fallbackUrl, targetVersion) },
                     onSkipVersion = { ver ->
                         updateManager.skipVersion(ver)
                         showUpdateDialog = false
