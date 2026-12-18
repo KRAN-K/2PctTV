@@ -329,7 +329,7 @@ fun UpdateInfoDialog(
     onDismiss: () -> Unit,
     onDownloadAndInstall: (ReleaseInfo) -> Unit,
     onDownloadApk: (ReleaseInfo) -> Unit,
-    onTriggerInstall: (File, String) -> Unit,
+    onTriggerInstall: (File, String, String) -> Unit,
     onSkipVersion: (String) -> Unit,
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null
@@ -688,7 +688,7 @@ fun UpdateInfoDialog(
                                 onClickLabel = primaryText,
                                 onClick = {
                                     if (isReadyToInstall) {
-                                        onTriggerInstall((downloadState as ApkDownloadState.ReadyToInstall).apkFile, release.htmlUrl)
+                                        onTriggerInstall((downloadState as ApkDownloadState.ReadyToInstall).apkFile, release.htmlUrl, release.versionName)
                                     } else {
                                         onDownloadAndInstall(release)
                                     }
