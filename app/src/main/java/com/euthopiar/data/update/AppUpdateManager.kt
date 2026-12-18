@@ -299,7 +299,10 @@ class AppUpdateManager private constructor(private val context: Context) {
     }
 
     private fun parseReleaseInfo(json: JSONObject): ReleaseInfo {
-        val tagName = json.optString("tag_name", "").ifBlank { "v1.0.0" }
+        val tagName = json.optString("tag_name", "").trim()
+        if (tagName.isBlank() || parseAppVersion(tagName) == null) {
+            throw IOException("GitHub returned an invalid release version")
+        }
         val versionName = tagName.removePrefix("v").removePrefix("V")
         val releaseTitle = json.optString("name", "").ifBlank { tagName }
         val changelog = json.optString("body", "").ifBlank { "Bug fixes and performance improvements." }
@@ -317,7 +320,11 @@ class AppUpdateManager private constructor(private val context: Context) {
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val assetName = asset.optString("name", "")
-                if (assetName.endsWith(".apk", ignoreCase = true) && apkDownloadUrl == null) {
+                // Never select an arbitrary APK when a release contains multiple
+                // variants. Accept only the established 2%TV release asset names.
+                val isExpectedApk = assetName == "2.TV-$versionName.apk" ||
+                    assetName == "2%TV-$versionName.apk"
+                if (isExpectedApk && apkDownloadUrl == null) {
                     apkDownloadUrl = asset.optString("browser_download_url", null)
                     apkSizeBytes = asset.optLong("size", 0L)
                 }
@@ -325,6 +332,10 @@ class AppUpdateManager private constructor(private val context: Context) {
                     apkSha256Url = asset.optString("browser_download_url", null)
                 }
             }
+        }
+
+        if (apkDownloadUrl.isNullOrBlank() || apkSizeBytes <= 0L) {
+            throw IOException("Release $tagName does not contain a valid 2%TV APK asset")
         }
 
         return ReleaseInfo(
