@@ -24,7 +24,7 @@ data class TheSportsDbEvent(
     val time: String?,
     val status: String?,
     val eventUrl: String? = null
-
+)
 
 class TheSportsDbClient(
     private val apiKey: String = FREE_API_KEY
