@@ -523,6 +523,13 @@ class AppUpdateManager private constructor(private val context: Context) {
             openInBrowser(release.htmlUrl)
             return
         }
+        val sourceUri = Uri.parse(downloadUrl)
+        if (sourceUri.scheme != "https" || sourceUri.host !in setOf(
+                "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"
+            )) {
+            _downloadState.value = ApkDownloadState.Error("GitHub provided an untrusted APK download link")
+            return
+        }
 
         scope.launch(Dispatchers.IO) {
             var pendingUri: Uri? = null
@@ -562,8 +569,10 @@ class AppUpdateManager private constructor(private val context: Context) {
                     .build()
                 downloadClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("GitHub APK download failed (HTTP ${response.code})")
-                    if (response.request.url.host !in setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")) {
-                        throw IOException("GitHub returned an unexpected download host")
+                    if (!response.request.url.isHttps || response.request.url.host !in setOf(
+                            "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"
+                        )) {
+                        throw IOException("GitHub redirected the APK download to an untrusted host")
                     }
                     val body = response.body ?: throw IOException("Empty response body from GitHub")
                     val totalBytes = if (body.contentLength() > 0) body.contentLength() else release.apkSizeBytes
