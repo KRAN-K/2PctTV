@@ -2,6 +2,7 @@ package com.euthopiar.ui.sports
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +22,7 @@ class AmericanFootballClientTest {
                 "id": "401000001",
                 "date": "2026-12-13T02:30:00Z",
                 "name": "Away at Home",
+                "links": [{"rel": ["summary"], "href": "https://www.espn.com/nfl/game/_/gameId/401000001"}],
                 "competitions": [{
                   "status": {"type": {"state": "pre", "shortDetail": "Scheduled"}},
                   "competitors": [
@@ -45,6 +47,13 @@ class AmericanFootballClientTest {
         assertEquals("6:30 PM", events.single().time)
         assertEquals("Home", events.single().homeTeam)
         assertEquals("Away", events.single().awayTeam)
+        assertEquals("https://www.espn.com/nfl/game/_/gameId/401000001", events.single().eventUrl)
+    }
+
+    @Test
+    fun eventLinksRejectNonHttpsAndUntrustedHosts() {
+        val unsafe = org.json.JSONObject("{\"links\":[{\"href\":\"http://www.espn.com/nfl/game/1\"},{\"href\":\"https://evil.example/nfl/game/1\"}]}")
+        assertNull(AmericanFootballClient.safeEspnEventUrl(unsafe))
     }
 
     @Test
