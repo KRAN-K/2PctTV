@@ -21,3 +21,27 @@ internal fun isUpcomingSportsStatus(status: String?): Boolean {
     return value in setOf("", "ns", "not started", "scheduled", "upcoming", "pre-game", "pregame") ||
         value.startsWith("scheduled") || value.startsWith("not started")
 }
+
+/** Recognizes live-game labels across providers without treating negative phrases as active. */
+internal fun isGameStatusActive(status: String?): Boolean {
+    val value = normalizedSportsStatus(status)
+    if (value.isBlank()) return false
+    if (value in setOf(
+            "ft", "aet", "pen", "final", "finished", "full time", "ended",
+            "complete", "completed", "not started", "scheduled", "postponed",
+            "cancelled", "canceled", "abandoned", "suspended", "ns",
+            "not live", "not in progress"
+        ) || value.startsWith("not live ") || value.startsWith("not in progress ")
+    ) return false
+
+    return value in setOf(
+        "live", "in play", "playing", "in progress", "ht", "half time",
+        "halftime", "break", "ot", "overtime"
+    ) ||
+        value.matches(Regex("^(1h|2h|q[1-4]|p[1-3]|[1-9]th inning|top [1-9]|bottom [1-9])$")) ||
+        value.matches(Regex("^(1st|2nd) half$")) ||
+        value.matches(Regex("^(1st|2nd|3rd|4th) quarter$")) ||
+        value.matches(Regex("^(1st|2nd|3rd) period$")) ||
+        Regex("\\b(live|in progress|playing)\\b").containsMatchIn(value) ||
+        Regex("\\b(qtr|quarter|period|inning)\\b").containsMatchIn(value)
+}
