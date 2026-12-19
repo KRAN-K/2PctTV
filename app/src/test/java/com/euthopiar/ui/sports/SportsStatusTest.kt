@@ -31,4 +31,14 @@ class SportsStatusTest {
         assertTrue(isUpcomingSportsStatus(" Scheduled "))
         assertFalse(isUpcomingSportsStatus("  LIVE "))
     }
+    @Test
+    fun activeStatus_recognizesProviderLabelsAndRejectsNegativePhrases() {
+        assertTrue(isGameStatusActive("LIVE"))
+        assertTrue(isGameStatusActive("2nd Qtr"))
+        assertTrue(isGameStatusActive("3rd period"))
+        assertTrue(isGameStatusActive("In Progress"))
+        assertFalse(isGameStatusActive("Not live"))
+        assertFalse(isGameStatusActive("Not in progress"))
+        assertFalse(isGameStatusActive("Final"))
+    }
 }
