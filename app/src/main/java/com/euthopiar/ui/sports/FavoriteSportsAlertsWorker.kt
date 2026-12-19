@@ -62,8 +62,8 @@ class FavoriteSportsAlertsWorker(
                 val events = (directory.teamEvents(team.id, upcoming = true) +
                     directory.teamEvents(team.id, upcoming = false)).associateBy { it.id }.values.toList()
                 for (event in events) {
-                    val isHome = event.homeTeam.equals(team.name, ignoreCase = true)
-                    val isAway = event.awayTeam.equals(team.name, ignoreCase = true)
+                    val isHome = normalizedSportsTeamName(event.homeTeam) == normalizedSportsTeamName(team.name)
+                    val isAway = normalizedSportsTeamName(event.awayTeam) == normalizedSportsTeamName(team.name)
                     if (!isHome && !isAway) continue
 
                     val score = "${event.homeScore.orEmpty()}-${event.awayScore.orEmpty()}"
