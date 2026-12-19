@@ -98,6 +98,10 @@ class AmericanFootballClientTest {
         assertEquals("live", events.single().id)
         assertEquals("7", events.single().homeScore)
         assertEquals("3", events.single().awayScore)
-        assertTrue(events.single().status!!.contains("Quarter"))
+        assertTrue(events.single().status!!.contains("In Progress"))
+        assertTrue(events.single().status!!.contains("2nd Quarter"))
+        assertTrue(isGameStatusActive(events.single().status))
+
     }
 }
+
