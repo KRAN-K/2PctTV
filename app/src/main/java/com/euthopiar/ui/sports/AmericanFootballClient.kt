@@ -140,6 +140,15 @@ class AmericanFootballClient {
                     val detail = status.optString("shortDetail").ifBlank {
                         status.optString("description").ifBlank { "Scheduled" }
                     }
+                    // ESPN's in-game clock labels can be values like "2nd 4:25",
+                    // which don't independently identify a live period. Preserve the
+                    // clock while making the provider's authoritative state explicit
+                    // for the favorite-alert transition detector.
+                    val alertStatus = if (status.optString("state") == "in") {
+                        "In Progress • $detail"
+                    } else {
+                        detail
+                    }
                     val id = event.optString("id").takeIf { it.isNotBlank() } ?: continue
                     add(
                         TheSportsDbEvent(
@@ -153,7 +162,7 @@ class AmericanFootballClient {
                             awayScore = awayScore,
                             date = eventDate,
                             time = time,
-                            status = detail,
+                            status = alertStatus,
                             eventUrl = safeEspnEventUrl(event)
                         )
                     )
