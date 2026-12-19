@@ -57,26 +57,32 @@ class FavoriteSportsAlertsWorker(
             if (favorites.isEmpty()) return Result.success()
             val state = applicationContext.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
 
+            // Fetch the shared ESPN scoreboard once per worker run, not once per
+            // favorite. This avoids duplicate network requests when several NFL/NCAA
+            // teams are saved and keeps the 15-minute worker lightweight.
+            val hasFootballFavorites = favorites.any { team ->
+                team.sport.contains("football", ignoreCase = true) ||
+                    team.league.contains("football", ignoreCase = true) ||
+                    team.league.equals("NFL", ignoreCase = true) ||
+                    team.league.contains("NCAA", ignoreCase = true)
+            }
+            val espnFootballEvents = if (hasFootballFavorites) {
+                runCatching { AmericanFootballClient().eventsForDate(LocalDate.now()) }
+                    .getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+
             for (team in favorites) {
                 val directory = TheSportsDbDirectoryClient()
                 // Upcoming events establish a baseline; recent events detect the transition into live play.
                 val directoryEvents = directory.teamEvents(team.id, upcoming = true) +
                     directory.teamEvents(team.id, upcoming = false)
-                // American Football schedules and scores come from ESPN in the main feed.
-                // Include today's ESPN games here as well so NFL/NCAA favorites receive
-                // the same opt-in alerts as teams supplied by TheSportsDB.
-                val espnFootballEvents = if (
-                    team.sport.contains("football", ignoreCase = true) ||
+                val isFootballFavorite = team.sport.contains("football", ignoreCase = true) ||
                     team.league.contains("football", ignoreCase = true) ||
                     team.league.equals("NFL", ignoreCase = true) ||
                     team.league.contains("NCAA", ignoreCase = true)
-                ) {
-                    runCatching { AmericanFootballClient().eventsForDate(LocalDate.now()) }
-                        .getOrDefault(emptyList())
-                } else {
-                    emptyList()
-                }
-                val events = (directoryEvents + espnFootballEvents)
+                val events = (directoryEvents + if (isFootballFavorite) espnFootballEvents else emptyList())
                     .associateBy { it.id }.values.toList()
                 for (event in events) {
                     val isHome = normalizedSportsTeamName(event.homeTeam) == normalizedSportsTeamName(team.name)
