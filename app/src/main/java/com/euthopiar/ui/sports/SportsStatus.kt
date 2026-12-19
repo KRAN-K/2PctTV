@@ -1,8 +1,14 @@
 package com.euthopiar.ui.sports
 
-/** Shared provider-neutral status classification for sports screens and tests. */
+/** Shared provider-neutral status and team-name normalization for sports screens and tests. */
 internal fun normalizedSportsStatus(status: String?): String =
     status.orEmpty().trim().lowercase().replace(Regex("\\s+"), " ")
+
+internal fun normalizedSportsTeamName(name: String?): String =
+    name.orEmpty().lowercase()
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .trim()
+        .replace(Regex("\\s+"), " ")
 
 internal fun isCompletedSportsStatus(status: String?): Boolean {
     val value = normalizedSportsStatus(status)
