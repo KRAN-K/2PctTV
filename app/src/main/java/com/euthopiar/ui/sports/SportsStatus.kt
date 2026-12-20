@@ -10,6 +10,35 @@ internal fun normalizedSportsTeamName(name: String?): String =
         .trim()
         .replace(Regex("\\s+"), " ")
 
+/**
+ * Match provider and directory team labels that refer to the same NFL franchise.
+ * ESPN commonly returns full city names while directory searches/favorites may
+ * use familiar short forms such as "LA Rams" or "SF 49ers".
+ */
+internal fun sportsTeamsMatch(first: String?, second: String?): Boolean {
+    val aliases = mapOf(
+        "la rams" to "los angeles rams",
+        "la chargers" to "los angeles chargers",
+        "ny giants" to "new york giants",
+        "ny jets" to "new york jets",
+        "sf 49ers" to "san francisco 49ers",
+        "san fran 49ers" to "san francisco 49ers",
+        "ne patriots" to "new england patriots",
+        "gb packers" to "green bay packers",
+        "kc chiefs" to "kansas city chiefs",
+        "no saints" to "new orleans saints",
+        "tb buccaneers" to "tampa bay buccaneers",
+        "lv raiders" to "las vegas raiders",
+        "az cardinals" to "arizona cardinals"
+    )
+    fun canonical(name: String?): String {
+        val normalized = normalizedSportsTeamName(name)
+        return aliases[normalized] ?: normalized
+    }
+    val left = canonical(first)
+    return left.isNotBlank() && left == canonical(second)
+}
+
 internal fun isCompletedSportsStatus(status: String?): Boolean {
     val value = normalizedSportsStatus(status)
     return value in setOf("ft", "aet", "pen", "final", "finished", "full time", "ended", "complete", "completed") ||
@@ -45,7 +74,7 @@ internal fun isGameStatusActive(status: String?): Boolean {
         Regex("\\b(live|in progress|playing)\\b").containsMatchIn(value) ||
         Regex("\\b(qtr|quarter|period|inning)\\b").containsMatchIn(value)
 }
- 
+
 /** Only alert on a transition after an event has an established stored snapshot. */
 internal fun shouldNotifyGameStarted(previousSnapshot: String?, currentStatus: String?): Boolean {
     if (previousSnapshot == null) return false

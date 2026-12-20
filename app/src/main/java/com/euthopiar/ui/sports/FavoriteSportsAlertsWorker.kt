@@ -66,8 +66,10 @@ class FavoriteSportsAlertsWorker(
                 val events = (directoryEvents + if (isFootballFavorite) espnFootballEvents else emptyList())
                     .associateBy { it.id }.values.toList()
                 for (event in events) {
-                    val isHome = normalizedSportsTeamName(event.homeTeam) == normalizedSportsTeamName(team.name)
-                    val isAway = normalizedSportsTeamName(event.awayTeam) == normalizedSportsTeamName(team.name)
+                    // Provider names and saved directory names can use different
+                    // city abbreviations; compare canonical franchise aliases too.
+                    val isHome = sportsTeamsMatch(event.homeTeam, team.name)
+                    val isAway = sportsTeamsMatch(event.awayTeam, team.name)
                     if (!isHome && !isAway) continue
 
                     val score = "${event.homeScore.orEmpty()}-${event.awayScore.orEmpty()}"

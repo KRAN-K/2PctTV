@@ -19,6 +19,18 @@ class SportsStatusTest {
     }
 
     @Test
+    fun sportsTeamsMatch_recognizesCommonNflCityAbbreviations() {
+        assertTrue(sportsTeamsMatch("LA Rams", "Los Angeles Rams"))
+        assertTrue(sportsTeamsMatch("SF 49ers", "San Francisco 49ers"))
+        assertTrue(sportsTeamsMatch("NY Giants", "New York Giants"))
+        assertTrue(sportsTeamsMatch("KC Chiefs", "Kansas City Chiefs"))
+        assertTrue(sportsTeamsMatch("Green Bay Packers", "GB Packers"))
+        assertFalse(sportsTeamsMatch("LA Rams", "Los Angeles Chargers"))
+        assertFalse(sportsTeamsMatch("NY Giants", "New York Jets"))
+        assertFalse(sportsTeamsMatch("", "New York Giants"))
+    }
+
+    @Test
     fun completedStatus_recognizesNormalizedProviderValues() {
         assertTrue(isCompletedSportsStatus(" FULL\t TIME "))
         assertTrue(isCompletedSportsStatus("Final  /  OT"))
@@ -31,6 +43,7 @@ class SportsStatusTest {
         assertTrue(isUpcomingSportsStatus(" Scheduled "))
         assertFalse(isUpcomingSportsStatus("  LIVE "))
     }
+
     @Test
     fun gameStartAlert_requiresAnExistingSnapshotAndAnInactiveToActiveTransition() {
         assertFalse(shouldNotifyGameStarted(null, "In Progress"))
