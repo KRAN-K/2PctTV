@@ -44,8 +44,13 @@ class AmericanFootballClient {
         // events by the device's local calendar date. Query adjacent provider dates
         // as well, then retain only events that resolve to the requested local day.
         val zoneId = ZoneId.systemDefault()
-        val providerDates = listOf(date.minusDays(1), date, date.plusDays(1))
-        val responses = providerDates.mapNotNull { providerDate ->
+        val offsetSeconds = zoneId.rules.getOffset(date.atStartOfDay(zoneId).toInstant()).totalSeconds
+        val providerDates = when {
+            offsetSeconds < 0 -> listOf(date, date.plusDays(1))
+            offsetSeconds > 0 -> listOf(date.minusDays(1), date)
+            else -> listOf(date)
+        }
+        val results = providerDates.map { providerDate ->
             runCatching {
                 val dateParam = providerDate.format(DateTimeFormatter.BASIC_ISO_DATE)
                 val connection = (URL("$BASE/$path/scoreboard?dates=$dateParam&limit=100").openConnection() as HttpURLConnection).apply {
@@ -83,8 +88,10 @@ class AmericanFootballClient {
                 }
             }
         }
+        val responses = results.mapNotNull { it.getOrNull() }
         if (responses.isEmpty()) {
-            throw IllegalStateException("$league schedule is temporarily unavailable.")
+            val detail = results.mapNotNull { it.exceptionOrNull()?.message }.firstOrNull()
+            throw IllegalStateException(detail ?: "$league schedule is temporarily unavailable.")
         }
         return responses.flatten()
             .filter { it.date == date.toString() }
