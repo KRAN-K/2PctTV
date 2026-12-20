@@ -93,7 +93,7 @@ class SportsFeedViewModel(
                         "American Football" -> americanFootballClient.liveEvents()
                         "Soccer" -> liveClient.liveFixtures()
                         else -> client.eventsForDate(LocalDate.now().toString(), _state.value.selectedSport)
-                            .filter { isActiveSportsStatus(it.status) }
+                            .filter { isGameStatusActive(it.status) }
                     }
                 }
             }.onSuccess { events ->
@@ -109,47 +109,6 @@ class SportsFeedViewModel(
         }
     }
 
-internal fun normalizedSportsStatus(status: String?): String = status.orEmpty().trim().lowercase().replace(Regex("\\s+"), " ")
-
-internal fun shouldNotifyGameStarted(previousStatus: String?, currentStatus: String?): Boolean =
-    isActiveSportsStatus(currentStatus) && !isActiveSportsStatus(previousStatus)
-
-internal fun isCompletedSportsStatus(status: String?): Boolean {
-    val value = normalizedSportsStatus(status)
-    return value in setOf("ft", "aet", "pen", "final", "finished", "full time", "ended", "complete", "completed") ||
-        value.startsWith("final/") || value.startsWith("final ") || value.contains("finished") || value.contains("full time")
-}
-
-internal fun isUpcomingSportsStatus(status: String?): Boolean {
-    val value = normalizedSportsStatus(status)
-    return value in setOf("", "ns", "not started", "scheduled", "upcoming", "pre-game", "pregame") ||
-        value.startsWith("scheduled") || value.startsWith("not started")
-}
-
-internal fun isActiveSportsStatus(status: String?): Boolean {
-    val value = status.orEmpty().trim().lowercase()
-        .replace(Regex("\\s+"), " ")
-    if (value.isBlank()) return false
-
-    // Explicit terminal/scheduled states take precedence over broad text matches.
-    if (value in setOf(
-            "ft", "aet", "pen", "final", "finished", "full time", "ended", "complete",
-            "completed", "not started", "scheduled", "postponed", "cancelled", "canceled",
-            "abandoned", "suspended"
-        )
-    ) return false
-
-    return value in setOf(
-        "live", "in play", "playing", "in progress", "in-progress",
-        "ht", "half time", "halftime", "break", "ot", "overtime"
-    ) ||
-        value.matches(Regex("^(1h|2h|q[1-4]|p[1-3]|[1-9]th inning|top [1-9]|bottom [1-9])$")) ||
-        value.matches(Regex("^(1st|2nd) half$")) ||
-        value.matches(Regex("^(1st|2nd|3rd|4th) quarter$")) ||
-        value.matches(Regex("^(1st|2nd|3rd) period$")) ||
-        value.contains("in progress") ||
-        value.contains("live")
-}
     fun previousDay() = loadDate(_state.value.date.minusDays(1))
     fun nextDay() = loadDate(_state.value.date.plusDays(1))
     fun today() = loadDate(LocalDate.now())
