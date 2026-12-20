@@ -40,40 +40,55 @@ class AmericanFootballClient {
         league: String,
         path: String
     ): List<TheSportsDbEvent> {
-        val dateParam = date.format(DateTimeFormatter.BASIC_ISO_DATE)
-        val connection = (URL("$BASE/$path/scoreboard?dates=$dateParam&limit=100").openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 7000
-            readTimeout = 9000
-            instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "2pct-tv-android")
-        }
-        try {
-            val code = connection.responseCode
-            require(code in 200..299) { "$league schedule returned HTTP $code." }
-            val output = java.io.ByteArrayOutputStream()
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    require(total <= MAX_BYTES) { "$league schedule response was too large." }
-                    output.write(buffer, 0, count)
+        // ESPN indexes its scoreboard by provider date (UTC), while the app groups
+        // events by the device's local calendar date. Query adjacent provider dates
+        // as well, then retain only events that resolve to the requested local day.
+        val zoneId = ZoneId.systemDefault()
+        val providerDates = listOf(date.minusDays(1), date, date.plusDays(1))
+        val responses = providerDates.mapNotNull { providerDate ->
+            runCatching {
+                val dateParam = providerDate.format(DateTimeFormatter.BASIC_ISO_DATE)
+                val connection = (URL("$BASE/$path/scoreboard?dates=$dateParam&limit=100").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 9000
+                    instanceFollowRedirects = false
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", "2pct-tv-android")
+                }
+                try {
+                    val code = connection.responseCode
+                    require(code in 200..299) { "$league schedule returned HTTP $code." }
+                    val output = java.io.ByteArrayOutputStream()
+                    connection.inputStream.use { input ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= MAX_BYTES) { "$league schedule response was too large." }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                    parseScoreboard(
+                        String(output.toByteArray(), Charsets.UTF_8),
+                        league,
+                        providerDate,
+                        liveOnly,
+                        zoneId
+                    )
+                } finally {
+                    connection.disconnect()
                 }
             }
-            return parseScoreboard(
-                String(output.toByteArray(), Charsets.UTF_8),
-                league,
-                date,
-                liveOnly,
-                ZoneId.systemDefault()
-            )
-        } finally {
-            connection.disconnect()
         }
+        if (responses.isEmpty()) {
+            throw IllegalStateException("$league schedule is temporarily unavailable.")
+        }
+        return responses.flatten()
+            .filter { it.date == date.toString() }
+            .distinctBy { it.id }
     }
 
     companion object {
