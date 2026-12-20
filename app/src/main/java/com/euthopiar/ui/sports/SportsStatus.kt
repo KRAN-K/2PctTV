@@ -45,3 +45,10 @@ internal fun isGameStatusActive(status: String?): Boolean {
         Regex("\\b(live|in progress|playing)\\b").containsMatchIn(value) ||
         Regex("\\b(qtr|quarter|period|inning)\\b").containsMatchIn(value)
 }
+ 
+/** Only alert on a transition after an event has an established stored snapshot. */
+internal fun shouldNotifyGameStarted(previousSnapshot: String?, currentStatus: String?): Boolean {
+    if (previousSnapshot == null) return false
+    val previousStatus = previousSnapshot.substringAfter('|', "")
+    return isGameStatusActive(currentStatus) && !isGameStatusActive(previousStatus)
+}
