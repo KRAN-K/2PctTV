@@ -32,6 +32,15 @@ class SportsStatusTest {
         assertFalse(isUpcomingSportsStatus("  LIVE "))
     }
     @Test
+    fun gameStartAlert_requiresAnExistingSnapshotAndAnInactiveToActiveTransition() {
+        assertFalse(shouldNotifyGameStarted(null, "In Progress"))
+        assertFalse(shouldNotifyGameStarted("0-0|In Progress", "In Progress"))
+        assertTrue(shouldNotifyGameStarted("0-0|Scheduled", "In Progress"))
+        assertTrue(shouldNotifyGameStarted("0-0|Scheduled", "In Progress • 2nd 4:25"))
+        assertFalse(shouldNotifyGameStarted("0-0|Final", "Scheduled"))
+    }
+
+    @Test
     fun activeStatus_recognizesProviderLabelsAndRejectsNegativePhrases() {
         assertTrue(isGameStatusActive("LIVE"))
         assertTrue(isGameStatusActive("2nd Qtr"))

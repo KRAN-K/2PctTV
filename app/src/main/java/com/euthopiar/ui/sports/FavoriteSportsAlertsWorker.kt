@@ -16,9 +16,6 @@ import com.euthopiar.data.preferences.PreferencesRepository
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
-private fun shouldNotifyGameStarted(previousStatus: String?, currentStatus: String?): Boolean =
-    isGameStatusActive(currentStatus) && !isGameStatusActive(previousStatus)
-
 /**
  * Low-frequency, opt-in score watcher for saved teams. WorkManager enforces a
  * battery-friendly minimum 15-minute cadence; it never runs a permanent service.
@@ -82,7 +79,7 @@ class FavoriteSportsAlertsWorker(
                     val wasCompleted = isCompletedSportsStatus(previousStatus)
                     val hasScore = !event.homeScore.isNullOrBlank() || !event.awayScore.isNullOrBlank()
                     val scoreChanged = hasScore && previous != null && score != previous.substringBefore('|')
-                    val gameJustStarted = shouldNotifyGameStarted(previousStatus, event.status)
+                    val gameJustStarted = shouldNotifyGameStarted(previous, event.status)
 
                     if (gameJustStarted || scoreChanged || (completed && !wasCompleted && previous != null)) {
                         val title = when {
