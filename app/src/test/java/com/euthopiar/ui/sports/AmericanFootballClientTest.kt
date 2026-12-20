@@ -65,7 +65,7 @@ class AmericanFootballClientTest {
                   "id": "live",
                   "date": "2026-12-13T02:30:00Z",
                   "competitions": [{
-                    "status": {"type": {"state": "in", "shortDetail": "2nd Quarter"}},
+                    "status": {"type": {"state": "in", "shortDetail": "2nd 4:25"}},
                     "competitors": [
                       {"homeAway": "home", "team": {"displayName": "Home"}, "score": "7"},
                       {"homeAway": "away", "team": {"displayName": "Away"}, "score": "3"}
@@ -98,6 +98,10 @@ class AmericanFootballClientTest {
         assertEquals("live", events.single().id)
         assertEquals("7", events.single().homeScore)
         assertEquals("3", events.single().awayScore)
-        assertTrue(events.single().status!!.contains("Quarter"))
+        assertTrue(events.single().status!!.contains("In Progress"))
+        assertTrue(events.single().status!!.contains("2nd 4:25"))
+        assertTrue(isGameStatusActive(events.single().status))
+
     }
 }
+
