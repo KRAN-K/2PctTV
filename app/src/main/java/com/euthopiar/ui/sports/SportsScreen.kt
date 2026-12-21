@@ -120,6 +120,26 @@ fun SportsScreen(
     ) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
+        val topSportsTickerEnabled by preferences.sportsHomeTopBarEnabled.collectAsState(initial = true)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Top Sports on Home", style = MaterialTheme.typography.titleMedium)
+                    Text("Show the horizontally scrolling sports strip at the top of Home.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = topSportsTickerEnabled,
+                    onCheckedChange = { enabled -> scope.launch { preferences.setSportsHomeTopBarEnabled(enabled) } }
+                )
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
