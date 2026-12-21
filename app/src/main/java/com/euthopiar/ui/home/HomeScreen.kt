@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -17,6 +18,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -139,6 +143,7 @@ fun HomeScreen(
     val preferencesRepository = remember(context) { PreferencesRepository.getInstance(context) }
     val sportsFeedViewModel: SportsFeedViewModel = viewModel()
     val sportsFeed by sportsFeedViewModel.state.collectAsState()
+    val sportsTopBarEnabled by preferencesRepository.sportsHomeTopBarEnabled.collectAsState(initial = true)
     val sportsPopupLive by preferencesRepository.sportsHomePopupLive.collectAsState(initial = true)
     val sportsPopupUpcoming by preferencesRepository.sportsHomePopupUpcoming.collectAsState(initial = true)
     val autoCheckUpdates by preferencesRepository.autoCheckUpdates.collectAsState(initial = true)
@@ -555,6 +560,12 @@ fun HomeScreen(
                             val upcomingSportsEvents = sportsFeed.events.filter { event ->
                                 val status = event.status.orEmpty().lowercase()
                                 status.isBlank() || status.contains("not started") || status.contains("scheduled") || status.contains("upcoming")
+                            }
+                            val topSportsEvents = (liveSportsEvents + upcomingSportsEvents).distinctBy { it.id }.take(12)
+                            if (sportsTopBarEnabled && topSportsEvents.isNotEmpty()) {
+                                item(key = "home_top_sports_ticker", contentType = "sports_ticker") {
+                                    HomeTopSportsTicker(events = topSportsEvents)
+                                }
                             }
                             if (sportsPopupLive && liveSportsEvents.isNotEmpty()) {
                                 item(key = "sports_live_alerts", contentType = "sports_alert") {
@@ -1077,6 +1088,39 @@ private fun deduplicateProminentRows(
             }
         } else {
             row
+        }
+    }
+}
+
+@Composable
+private fun HomeTopSportsTicker(events: List<TheSportsDbEvent>) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text("Top sports", modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            events.forEach { event ->
+                val score = listOfNotNull(event.homeScore, event.awayScore)
+                    .takeIf { it.isNotEmpty() }?.joinToString("–")
+                Card(
+                    modifier = Modifier.widthIn(min = 150.dp, max = 230.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(event.league.ifBlank { event.sport }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        Text(event.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        Text(
+                            score ?: listOfNotNull(event.date, event.time).joinToString(" • ").ifBlank { event.status.orEmpty() },
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
     }
 }
