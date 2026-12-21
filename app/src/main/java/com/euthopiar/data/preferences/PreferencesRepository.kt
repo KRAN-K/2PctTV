@@ -121,6 +121,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
         val FAVORITE_SPORTS_TEAM_DETAILS = stringPreferencesKey("favorite_sports_team_details")
         val SPORTS_TEAM_NOTIFICATIONS_ENABLED = booleanPreferencesKey("sports_team_notifications_enabled")
+        val SPORTS_HOME_TOP_BAR_ENABLED = booleanPreferencesKey("sports_home_top_bar_enabled")
         val SPORTS_HOME_POPUP_LIVE = booleanPreferencesKey("sports_home_popup_live")
         val SPORTS_HOME_POPUP_UPCOMING = booleanPreferencesKey("sports_home_popup_upcoming")
         val SPORTS_HOME_POPUP_UPDATES = booleanPreferencesKey("sports_home_popup_updates")
@@ -455,6 +456,15 @@ class PreferencesRepository private constructor(private val context: Context) {
         }
     }
 
+
+    val sportsHomeTopBarEnabled: Flow<Boolean> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_HOME_TOP_BAR_ENABLED] ?: true }
+        .distinctUntilChanged()
+
+    suspend fun setSportsHomeTopBarEnabled(enabled: Boolean) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_TOP_BAR_ENABLED] = enabled }
+    }
 
     val sportsHomePopupLive: Flow<Boolean> = context.preferencesDataStore.data
         .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
