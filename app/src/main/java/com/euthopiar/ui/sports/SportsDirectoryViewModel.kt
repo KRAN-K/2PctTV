@@ -52,6 +52,12 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
 
     init {
         viewModelScope.launch {
+            runCatching { preferences.ensureDefaultFavoriteSportsTeam() }
+                .onFailure { error ->
+                    android.util.Log.w("SportsDirectoryViewModel", "Could not seed default favorite team: ${error.message}")
+                }
+        }
+        viewModelScope.launch {
             preferences.favoriteSportsTeamIds.collect { ids ->
                 _state.value = _state.value.copy(favoriteTeamIds = ids)
             }
