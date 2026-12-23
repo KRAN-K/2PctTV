@@ -84,6 +84,10 @@ fun buildSearchCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogD
             }
     }.distinctBy { it.key }
 
+/**
+ * Produces a user-facing section name without redundant country/region qualifiers.
+ * Catalog identity and provider data remain unchanged; only the displayed title is cleaned.
+ */
 fun formatHomeCatalogTitle(catalogName: String, type: String): String {
     val typeLabel = when (type.lowercase()) {
         "movie", "movies" -> "Movies"
@@ -92,16 +96,18 @@ fun formatHomeCatalogTitle(catalogName: String, type: String): String {
         else -> type.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
     }
     val cleanCatalogName = catalogName
-        .replace(Regex("\\bUnited\\s+States\\b", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\bUnited\\s+States\\b", RegexOption.IGNORE_CASE), " ")
+        .replace(Regex("\\bUS\\b", RegexOption.IGNORE_CASE), " ")
         .replace(Regex("\\s{2,}"), " ")
         .trim(' ', '-', '|', '•', ':')
-    return if (cleanCatalogName.contains(typeLabel, ignoreCase = true) ||
-        (type.equals("movie", ignoreCase = true) && cleanCatalogName.contains("movie", ignoreCase = true)) ||
-        (type.equals("series", ignoreCase = true) && (cleanCatalogName.contains("series", ignoreCase = true) || cleanCatalogName.contains("show", ignoreCase = true)))
+    val baseName = cleanCatalogName.ifBlank { typeLabel }
+    return if (baseName.contains(typeLabel, ignoreCase = true) ||
+        (type.equals("movie", ignoreCase = true) && baseName.contains("movie", ignoreCase = true)) ||
+        (type.equals("series", ignoreCase = true) && (baseName.contains("series", ignoreCase = true) || baseName.contains("show", ignoreCase = true)))
     ) {
-        cleanCatalogName
+        baseName
     } else {
-        "$cleanCatalogName ($typeLabel)"
+        "$baseName ($typeLabel)"
     }
 }
 
