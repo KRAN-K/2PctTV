@@ -56,20 +56,20 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
         search?.cancel()
         _state.update { it.copy(searching = true, result = null) }
         search = viewModelScope.launch {
-            val result = try {
+            val addonResult = try {
                 addons.initialize()
-                val addonResult = resolver.find(event, addons.uiState.value.addons)
-                val playlistOptions = loadConfiguredPlaylistOptions(event)
-                when {
-                    playlistOptions.isEmpty() -> addonResult
-                    addonResult is SportsWatchResult.Searched -> addonResult.copy(options = playlistOptions + addonResult.options)
-                    else -> SportsWatchResult.Searched(playlistOptions, emptyList(), emptyList())
-                }
+                resolver.find(event, addons.uiState.value.addons)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                android.util.Log.w("SportsWatchViewModel", "Stream search failed: ${error.message}")
-                SportsWatchResult.Searched(emptyList(), emptyList(), emptyList())
+                android.util.Log.w("SportsWatchViewModel", "Add-on stream search failed: ${error.message}")
+                SportsWatchResult.NoProviders
+            }
+            val playlistOptions = loadConfiguredPlaylistOptions(event)
+            val result = when {
+                playlistOptions.isEmpty() -> addonResult
+                addonResult is SportsWatchResult.Searched -> addonResult.copy(options = playlistOptions + addonResult.options)
+                else -> SportsWatchResult.Searched(playlistOptions, emptyList(), emptyList())
             }
             _state.update { it.copy(searching = false, result = result) }
         }
