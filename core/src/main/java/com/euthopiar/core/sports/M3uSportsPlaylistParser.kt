@@ -14,7 +14,8 @@ data class M3uSportsChannel(
     val streamUrl: String,
     val group: String? = null,
     val tvgId: String? = null,
-    val logoUrl: String? = null
+    val logoUrl: String? = null,
+    val headers: Map<String, String> = emptyMap()
 )
 
 object M3uSportsPlaylistParser {
@@ -30,6 +31,8 @@ object M3uSportsPlaylistParser {
             when {
                 line.isEmpty() || line.startsWith("#EXTM3U", ignoreCase = true) -> Unit
                 line.startsWith(EXTINF, ignoreCase = true) -> pending = parseExtInf(line)
+                line.startsWith("#EXTVLCOPT:", ignoreCase = true) && pending != null ->
+                    pending = pending?.withVlcOption(line.substringAfter(':'))
                 line.startsWith("#") -> Unit
                 pending != null -> {
                     val entry = pending
@@ -43,7 +46,8 @@ object M3uSportsPlaylistParser {
                             streamUrl = line,
                             group = entry?.group,
                             tvgId = entry?.tvgId,
-                            logoUrl = entry?.logoUrl?.takeIf(::isHttpUrl)
+                            logoUrl = entry?.logoUrl?.takeIf(::isHttpUrl),
+                            headers = entry?.headers.orEmpty()
                         )
                     }
                 }
@@ -56,8 +60,22 @@ object M3uSportsPlaylistParser {
         val name: String,
         val group: String?,
         val tvgId: String?,
-        val logoUrl: String?
-    )
+        val logoUrl: String?,
+        val headers: Map<String, String> = emptyMap()
+    ) {
+        fun withVlcOption(option: String): PendingEntry {
+            val key = option.substringBefore('=').trim().lowercase()
+            val value = option.substringAfter('=', "").trim().removeSurrounding("\"").removeSurrounding("'")
+            val header = when (key) {
+                "http-user-agent" -> "User-Agent"
+                "http-referrer" -> "Referer"
+                "http-origin" -> "Origin"
+                else -> return this
+            }
+            if (value.isBlank() || value.length > 512 || value.any { it == '\\r' || it == '\\n' }) return this
+            return copy(headers = headers + (header to value))
+        }
+    }
 
     private fun parseExtInf(line: String): PendingEntry {
         val metadata = line.substring(EXTINF.length)
