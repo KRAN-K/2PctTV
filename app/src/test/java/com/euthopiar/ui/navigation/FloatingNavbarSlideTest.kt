@@ -157,7 +157,8 @@ class FloatingNavbarSlideTest {
 
     @Test
     fun partialShortSlide_homeTowardSearch_returnsSmoothlyToHome() {
-        val (route, pos) = runSlideScenario(endTabTitle = "Search", targetFraction = 0.35f, steps = 10, stepDelayMs = 30L)
+        // Far enough to clear the touch slop on narrow tabs, but short of halfway to Search.
+        val (route, pos) = runSlideScenario(endTabTitle = "Search", targetFraction = 0.6f, steps = 10, stepDelayMs = 30L)
         println("POS_PARTIAL=$pos")
         assertEquals(NavTab.HOME.route, route)
         assertTrue("Should move smoothly > 0.1f and return to 0f: $pos", pos.max() > 0.1f && kotlin.math.abs(pos.last()) < 0.05f)

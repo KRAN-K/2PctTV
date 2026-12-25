@@ -80,7 +80,7 @@ class PreferencesKeyMappingTest {
         assertEquals(CardScaleMode.FLAGSHIP, cardScale)
 
         val navbarStyle = repository.navbarStyle.first()
-        assertEquals(NavbarStyle.FLOATING, navbarStyle)
+        assertEquals(NavbarStyle.DOCKED, navbarStyle)
 
         val top10Style = repository.top10Style.first()
         assertEquals(Top10Style.PosterTinted, top10Style)
@@ -108,10 +108,11 @@ class PreferencesKeyMappingTest {
     }
 
     @Test
-    fun testNavbarStyleDockedSilentlyFallsBackToFloating() = runBlocking {
-        repository.setNavbarStyle(NavbarStyle.DOCKED)
+    fun testSavedFloatingNavbarFallsBackToDocked() = runBlocking {
+        // The docked bar replaced the floating pill, including for people who had saved the pill.
+        repository.setNavbarStyle(NavbarStyle.FLOATING)
         val style = repository.navbarStyle.first()
-        assertEquals(NavbarStyle.FLOATING, style)
+        assertEquals(NavbarStyle.DOCKED, style)
     }
 
 
@@ -164,7 +165,7 @@ class PreferencesKeyMappingTest {
         assertEquals(testTimestamp, updatedTimestamp)
 
         // Verify DonationConfig
-        assertEquals("https://buymeacoffee.com/TheARCreactorGUY", com.euthopiar.data.common.DonationConfig.BUY_ME_A_COFFEE_URL)
+        assertEquals("https://buymeacoffee.com/whited", com.euthopiar.data.common.DonationConfig.BUY_ME_A_COFFEE_URL)
         assertEquals(24L * 60L * 60L * 1000L, com.euthopiar.data.common.DonationConfig.COOLDOWN_MS)
     }
 
