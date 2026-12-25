@@ -73,6 +73,7 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
             }
             _state.update { it.copy(searching = false, result = result) }
         }
+    }
 
     /**
      * Loads only the playlist URL explicitly saved by the user. Playlist metadata is matched
@@ -130,6 +131,5 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
 
     private companion object {
         const val MAX_PLAYLIST_BYTES = 2 * 1024 * 1024
-    }
     }
 }
