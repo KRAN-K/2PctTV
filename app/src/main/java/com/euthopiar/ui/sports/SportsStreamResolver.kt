@@ -28,7 +28,10 @@ data class SportsWatchOption(
     /** Streams the player can open right now. Zero means the add-on lists the game but has no working stream. */
     val sourceCount: Int,
     val qualities: List<String> = emptyList(),
-    val dateConfirmed: Boolean = true
+    val dateConfirmed: Boolean = true,
+    /** Present for user-configured M3U entries that should bypass add-on listing lookup. */
+    val directStreamUrl: String? = null,
+    val directStreamHeaders: Map<String, String> = emptyMap()
 )
 
 sealed interface SportsWatchResult {

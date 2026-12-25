@@ -971,7 +971,7 @@ fun AppNavHost(
             }
 
             composable(
-                route = "player/{mediaId}?provider={provider}&type={type}&episodeData={episodeData}&mediaTitle={mediaTitle}&episodeTitle={episodeTitle}&season={season}&episode={episode}",
+                route = "player/{mediaId}?provider={provider}&type={type}&episodeData={episodeData}&mediaTitle={mediaTitle}&episodeTitle={episodeTitle}&season={season}&episode={episode}&directUrl={directUrl}&directHeaders={directHeaders}",
                 arguments = listOf(
                     navArgument("mediaId") { type = NavType.StringType },
                     navArgument("provider") { type = NavType.StringType; nullable = true; defaultValue = null },
@@ -980,7 +980,9 @@ fun AppNavHost(
                     navArgument("mediaTitle") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("episodeTitle") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("season") { type = NavType.IntType; defaultValue = 0 },
-                    navArgument("episode") { type = NavType.IntType; defaultValue = 0 }
+                    navArgument("episode") { type = NavType.IntType; defaultValue = 0 },
+                    navArgument("directUrl") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("directHeaders") { type = NavType.StringType; nullable = true; defaultValue = null }
                 ),
                 enterTransition = { fadeIn(animationSpec = tween(200)) },
                 exitTransition = { fadeOut(animationSpec = tween(200)) },
@@ -1012,6 +1014,13 @@ fun AppNavHost(
                     episodeTitle = episodeTitle,
                     initialSeason = season,
                     initialEpisode = episode,
+                    directStreamUrl = backStackEntry.arguments?.getString("directUrl")?.takeIf { it.isNotBlank() },
+                    directStreamHeaders = backStackEntry.arguments?.getString("directHeaders")?.takeIf { it.isNotBlank() }?.let { raw ->
+                        runCatching {
+                            val json = org.json.JSONObject(raw)
+                            json.keys().asSequence().associateWith { key -> json.getString(key) }
+                        }.getOrDefault(emptyMap())
+                    } ?: emptyMap(),
                     onBack = {
                         val currentEntry = navController.currentBackStackEntry
                         if (currentEntry != null && currentEntry.lifecycle.currentState != Lifecycle.State.RESUMED) {
@@ -1801,13 +1810,18 @@ internal fun buildDetailsRoute(
 internal fun buildGamePlayerRoute(
     event: com.euthopiar.ui.sports.TheSportsDbEvent,
     option: com.euthopiar.ui.sports.SportsWatchOption
-): String = buildPlayerRoute(
-    mediaId = option.listingId,
-    provider = option.addonName,
-    type = com.euthopiar.core.model.MediaType.LIVE_TV.name,
-    episodeData = option.listingId,
-    mediaTitle = event.name
-)
+): String {
+    val route = buildPlayerRoute(
+        mediaId = if (option.directStreamUrl.isNullOrBlank()) option.listingId else event.id,
+        provider = option.addonName,
+        type = com.euthopiar.core.model.MediaType.LIVE_TV.name,
+        episodeData = if (option.directStreamUrl.isNullOrBlank()) option.listingId else event.id,
+        mediaTitle = event.name
+    )
+    val directUrl = option.directStreamUrl ?: return route
+    val headersJson = org.json.JSONObject(option.directStreamHeaders).toString()
+    return "$route&directUrl=${rfc3986Encode(directUrl)}&directHeaders=${rfc3986Encode(headersJson)}"
+}
 
 internal fun buildPlayerRoute(
     mediaId: String,
