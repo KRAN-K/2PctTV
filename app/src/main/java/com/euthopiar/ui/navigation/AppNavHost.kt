@@ -1014,10 +1014,10 @@ fun AppNavHost(
                     episodeTitle = episodeTitle,
                     initialSeason = season,
                     initialEpisode = episode,
-                    directStreamUrl = backStackEntry.arguments?.getString("directUrl")?.takeIf { it.isNotBlank() }?.let(::safeDecode),
+                    directStreamUrl = backStackEntry.arguments?.getString("directUrl")?.takeIf { it.isNotBlank() },
                     directStreamHeaders = backStackEntry.arguments?.getString("directHeaders")?.takeIf { it.isNotBlank() }?.let { raw ->
                         runCatching {
-                            val json = org.json.JSONObject(safeDecode(raw))
+                            val json = org.json.JSONObject(raw)
                             json.keys().asSequence().associateWith { key -> json.getString(key) }
                         }.getOrDefault(emptyMap())
                     } ?: emptyMap(),
