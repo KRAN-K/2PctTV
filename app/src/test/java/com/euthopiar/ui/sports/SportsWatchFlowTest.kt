@@ -96,7 +96,7 @@ class SportsWatchFlowTest {
             {"name":"Expired 1080p","url":"$base/expired.m3u8"},
             {"name":"Working 720p","url":"$base/working.m3u8"}]}""".toByteArray()
         "/stream/tv/local:gone.json" -> "application/json" to """{"streams":[]}""".toByteArray()
-        "/playlist.m3u8" -> "application/x-mpegURL" to "#EXTM3U\n#EXTINF:-1 group-title=\"Sports\",Netflix HD\n$base/working.m3u8\n".toByteArray()
+        "/playlist.m3u8" -> "application/x-mpegURL" to "#EXTM3U\n#EXTINF:-1 group-title=\"Sports\",Netflix HD\n#EXTVLCOPT:http-user-agent=2PctTV-Test\n$base/working.m3u8\n".toByteArray()
         "/working.m3u8" -> "application/vnd.apple.mpegurl" to
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:4.0,\nsegment1.ts\n#EXTINF:4.0,\nsegment2.ts\n".toByteArray()
         // Valid but empty transport stream packets.
@@ -249,6 +249,7 @@ class SportsWatchFlowTest {
             compose.onNodeWithText("Netflix HD").performClick()
             waitForText("Player LIVE_TV")
             compose.onNodeWithText("$base/working.m3u8", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("2PctTV-Test", substring = true).assertIsDisplayed()
         } finally {
             val cleared = CoroutineScope(Dispatchers.IO).async { preferences.setSportsM3uPlaylistUrl("") }
             waitFor("M3U playlist preference cleanup") { cleared.isCompleted }
