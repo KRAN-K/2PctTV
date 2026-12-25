@@ -459,7 +459,7 @@ fun SportsScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Top Sports on Home", style = MaterialTheme.typography.titleMedium)
-                    Text("Show the horizontally scrolling sports strip at the top of Home.", style = MaterialTheme.typography.bodySmall)
+                    Text("Show a slim row of scores at the top of Home. Tap it there to expand.", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(
                     checked = topSportsTickerEnabled,
@@ -498,8 +498,8 @@ fun SportsScreen(
         }
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Home screen game popups", style = MaterialTheme.typography.titleMedium)
-                Text("Choose which Sports alerts may appear on the home screen. These preferences are saved on this device.", style = MaterialTheme.typography.bodySmall)
+                Text("Games shown on Home", style = MaterialTheme.typography.titleMedium)
+                Text("Choose what the scores at the top of Home include.", style = MaterialTheme.typography.bodySmall)
                 SportsPopupPreference("Live games", popupLive) { scope.launch { preferences.setSportsHomePopupLive(it) } }
                 SportsPopupPreference("Upcoming games", popupUpcoming) { scope.launch { preferences.setSportsHomePopupUpcoming(it) } }
                 SportsPopupPreference("Live game updates", popupUpdates) { scope.launch { preferences.setSportsHomePopupUpdates(it) } }

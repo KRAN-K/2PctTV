@@ -33,7 +33,18 @@ data class TheSportsDbEvent(
     /** Kickoff instant, when the provider supplies one. Used for ordering. */
     val startEpochMillis: Long? = null,
     /** True when [id] is an ESPN ID, which TheSportsDB lookups cannot resolve. */
-    val fromEspn: Boolean = false
+    val fromEspn: Boolean = false,
+    val homeBadge: SportsTeamBadge? = null,
+    val awayBadge: SportsTeamBadge? = null
+)
+
+/** How a team looks on a scoreboard. Colors are six-digit hex without a leading "#". */
+data class SportsTeamBadge(
+    val abbreviation: String?,
+    val shortName: String?,
+    val logoUrl: String?,
+    val color: String?,
+    val alternateColor: String?
 )
 
 /** Converts TheSportsDB's UTC date and time ("2026-12-26", "01:15:00") to [zone]. */

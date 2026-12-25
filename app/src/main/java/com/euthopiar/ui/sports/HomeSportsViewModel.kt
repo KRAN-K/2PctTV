@@ -5,7 +5,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.euthopiar.data.preferences.FavoriteSportsTeam
 import com.euthopiar.data.preferences.PreferencesRepository
-import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,13 +17,16 @@ import kotlinx.coroutines.launch
 internal data class HomeSportsState(
     val loaded: Boolean = false,
     /** Ticker games: your teams first, then live, upcoming and finished games. */
-    val topEvents: List<TheSportsDbEvent> = emptyList(),
-    val live: List<TheSportsDbEvent> = emptyList(),
-    /** Games in the next 24 hours for saved teams only. */
-    val upcomingForFavorites: List<TheSportsDbEvent> = emptyList()
+    val topEvents: List<TheSportsDbEvent> = emptyList()
 )
 
-/** Supplies the Home ticker, Home game alerts and the Home Sports tab. */
+/** Games for the strip at the top of Home, following the "Games shown on Home" settings. */
+internal fun HomeSportsState.stripEvents(showLive: Boolean, showUpcoming: Boolean): List<TheSportsDbEvent> =
+    topEvents.filter { event ->
+        (showLive || !isGameStatusActive(event.status)) && (showUpcoming || !isUpcomingSportsStatus(event.status))
+    }
+
+/** Supplies the strip at the top of Home and the Home Sports tab. */
 internal class HomeSportsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = PreferencesRepository.getInstance(application)
     private val client = EspnSportsClient()
@@ -32,7 +34,7 @@ internal class HomeSportsViewModel(application: Application) : AndroidViewModel(
 
     val state: StateFlow<HomeSportsState> =
         combine(events, preferences.favoriteSportsTeams) { events, favorites ->
-            buildHomeSportsState(events, favorites, Instant.now())
+            buildHomeSportsState(events, favorites)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeSportsState())
 
     init {
@@ -58,8 +60,7 @@ internal class HomeSportsViewModel(application: Application) : AndroidViewModel(
 
 internal fun buildHomeSportsState(
     events: List<TheSportsDbEvent>?,
-    favorites: List<FavoriteSportsTeam>,
-    now: Instant
+    favorites: List<FavoriteSportsTeam>
 ): HomeSportsState {
     if (events == null) return HomeSportsState()
     fun isFavorite(event: TheSportsDbEvent) = favorites.any { team ->
@@ -71,13 +72,8 @@ internal fun buildHomeSportsState(
     val finished = events.filter { isCompletedSportsStatus(it.status) }.reversed()
     val ordered = live + upcoming + finished
     val (mine, others) = ordered.partition(::isFavorite)
-    val dayAhead = now.plusSeconds(24 * 3600L).toEpochMilli()
     return HomeSportsState(
         loaded = true,
-        topEvents = (mine.take(4) + others).take(20),
-        live = live,
-        upcomingForFavorites = upcoming.filter { event ->
-            isFavorite(event) && (event.startEpochMillis ?: Long.MAX_VALUE) <= dayAhead
-        }
+        topEvents = (mine.take(4) + others).take(20)
     )
 }
