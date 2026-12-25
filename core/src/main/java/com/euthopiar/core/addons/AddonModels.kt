@@ -17,6 +17,9 @@ data class AddonManifest(
     val transportUrl: String = ""
 )
 
+/** Add-on content types that mean live channels or events, in the order the app prefers to ask for them. */
+val LIVE_ADDON_TYPES = listOf("tv", "channel", "live", "live_tv", "events", "event", "sports", "sport")
+
 fun AddonManifest.supportsResource(name: String, type: String, id: String): Boolean =
     resources.any { resource ->
         val canonical = type.lowercase()
@@ -37,7 +40,9 @@ fun AddonManifest.supportsResource(name: String, type: String, id: String): Bool
                     it.equals("live", ignoreCase = true) ||
                     it.equals("live_tv", ignoreCase = true) ||
                     it.equals("tv", ignoreCase = true)
-                ))
+                )) ||
+                // Not for "tv", which also means series.
+                ((canonical == "channel" || canonical == "live" || canonical == "live_tv") && it.lowercase() in LIVE_ADDON_TYPES)
             }
         val cleanId = id.trim().removePrefix("tmdb:").removePrefix("tmdb/")
         val baseId = cleanId.substringBefore(':').trim()

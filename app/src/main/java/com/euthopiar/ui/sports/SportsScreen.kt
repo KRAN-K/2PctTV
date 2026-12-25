@@ -62,7 +62,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 fun SportsScreen(
     modifier: Modifier = Modifier,
     onManageSources: () -> Unit,
-    feedViewModel: SportsFeedViewModel = viewModel()
+    onPlayGame: (TheSportsDbEvent, SportsWatchOption) -> Unit = { _, _ -> },
+    onManageAddons: () -> Unit = {},
+    feedViewModel: SportsFeedViewModel = viewModel(),
+    watchViewModel: SportsWatchViewModel = viewModel()
 ) {
     val feed by feedViewModel.state.collectAsState()
     val context = LocalContext.current
@@ -79,6 +82,7 @@ fun SportsScreen(
     val uriHandler = LocalUriHandler.current
     val directoryViewModel: SportsDirectoryViewModel = viewModel()
     val directory by directoryViewModel.state.collectAsState()
+    val watch by watchViewModel.state.collectAsState()
     var teamQuery by remember { mutableStateOf("") }
     var leagueId by remember { mutableStateOf("4328") }
     var showTeamResults by remember { mutableStateOf(false) }
@@ -142,7 +146,7 @@ fun SportsScreen(
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
         if (selectedFilter == "Live") {
             Text(
-                "Live scores: ${feed.selectedSport ?: "All sports"}. Scores refresh automatically about once per minute.",
+                "Live scores: ${feed.selectedSport?.let(::sportLabel) ?: "All sports"}. Scores refresh automatically about once per minute.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -224,7 +228,7 @@ fun SportsScreen(
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No games found", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        if (selectedFilter == "Live") "No ${feed.selectedSport?.let { "$it " }.orEmpty()}games are live right now. Live scores will refresh automatically."
+                        if (selectedFilter == "Live") "No ${feed.selectedSport?.let { "${sportLabel(it)} " }.orEmpty()}games are live right now. Live scores will refresh automatically."
                         else "No games match this date and filter. Try another date or choose All.",
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -255,7 +259,7 @@ fun SportsScreen(
                         listOfNotNull(event.date, event.time, event.status).joinToString(" • "),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    EventDetailsButton(event, onOpenEvent = directoryViewModel::openEvent)
+                    GameDetailsButton { watchViewModel.open(event) }
                 }
             }
         }
@@ -511,6 +515,18 @@ fun SportsScreen(
         } }
     }
 
+    // One at a time: the provider's extra details open over the game, and the game over a team.
+    val extraDetailsOpen = directory.eventDetailsLoading || directory.eventDetailsError != null || directory.selectedEvent != null
+    if (!extraDetailsOpen) {
+        SportsGameDetails(
+            viewModel = watchViewModel,
+            onPlay = onPlayGame,
+            onManageAddons = onManageAddons,
+            currentEvents = feed.events,
+            onMoreDetails = { directoryViewModel.openEvent(it.id) }
+        )
+    }
+
     if (directory.eventDetailsLoading || directory.eventDetailsError != null || directory.selectedEvent != null) {
         val event = directory.selectedEvent
         AlertDialog(
@@ -566,7 +582,7 @@ fun SportsScreen(
         )
     }
 
-    if (!(directory.eventDetailsLoading || directory.eventDetailsError != null || directory.selectedEvent != null) &&
+    if (!extraDetailsOpen && watch.event == null &&
         (directory.teamDetailsLoading || directory.teamDetailsError != null || directory.selectedTeam != null)) {
         val team = directory.selectedTeam
         AlertDialog(
@@ -624,7 +640,7 @@ fun SportsScreen(
                                                 .filter { it.isNotBlank() }.joinToString(" • "),
                                             style = MaterialTheme.typography.bodyMedium
                                         )
-                                        EventDetailsButton(event, onOpenEvent = directoryViewModel::openEvent)
+                                        GameDetailsButton { watchViewModel.open(event) }
                                     }
                                 }
                             }
@@ -641,7 +657,7 @@ fun SportsScreen(
                                                 .filter { it.isNotBlank() }.joinToString(" • "),
                                             style = MaterialTheme.typography.bodyMedium
                                         )
-                                        EventDetailsButton(event, onOpenEvent = directoryViewModel::openEvent)
+                                        GameDetailsButton { watchViewModel.open(event) }
                                     }
                                 }
                             }
@@ -728,21 +744,12 @@ internal fun teamSummary(league: String, sport: String, country: String): String
     listOf(league, sport, country.takeUnless { it.lowercase() in setOf("united states", "usa", "us") }.orEmpty())
         .filter { it.isNotBlank() }.joinToString(" • ")
 
-/** ESPN events open on ESPN; their IDs mean nothing to the TheSportsDB details lookup. */
 /** The theme's label style is always white, which cannot be read on a filled white button. */
 @Composable
 private fun ButtonLabel(text: String) = Text(text, color = LocalContentColor.current)
 
 @Composable
-private fun EventDetailsButton(event: TheSportsDbEvent, onOpenEvent: (String) -> Unit) {
-    val uriHandler = LocalUriHandler.current
-    when {
-        event.eventUrl != null -> TextButton(onClick = { runCatching { uriHandler.openUri(event.eventUrl) } }) {
-            Text("Open on ESPN")
-        }
-        !event.fromEspn -> TextButton(onClick = { onOpenEvent(event.id) }) { Text("Event Details") }
-    }
-}
+private fun GameDetailsButton(onClick: () -> Unit) = TextButton(onClick = onClick) { Text("Game details") }
 
 @Composable
 fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerViewModel = viewModel()) {

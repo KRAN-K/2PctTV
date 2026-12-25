@@ -42,6 +42,16 @@ Repository manifest URLs must use HTTPS. Provider API endpoints may use HTTPS, o
 - Built-in score/schedule providers should remain available if an optional plugin service is offline.
 - Stream entries must be marked as authorized by the provider. Do not implement protected-stream decryption, DRM circumvention, access-control bypass, or proxying of sources without distribution rights.
 
+## Watching a game
+
+**Watch** on a game's details does not use this registry. It searches the Stremio-style add-ons the user has installed and enabled:
+
+1. `SportsStreamResolver` reads catalogs of live types (`tv`, `channel`, `live`, `events`, `sports`), using search and genre options where offered.
+2. `SportsListingMatcher` accepts a listing only when it names both teams and any stated sport, league, date and home/away order agree. When in doubt it shows nothing.
+3. The user picks a source. The player opens it as live TV and looks up the add-on's streams again, so links are never stored.
+
+ESPN and TheSportsDB supply scores and schedules only. No streaming add-on is bundled, installed or recommended by this feature; users choose add-ons they have the right to use. A provider in this registry that declares `AUTHORIZED_STREAMS` is not searched, because no stream endpoint has been defined for it yet.
+
 ## Upstream sports aggregator evaluation
 
 The separately maintained `rajhodedara/live-sport-plugin` project identifies itself as a Node.js 22+ Stremio/Nuvio addon and recommends self-hosting on a PC or Raspberry Pi. Its README explicitly warns against free/shared PaaS hosting including Railway. Its package metadata declares MIT, while its README also states the same license. This 2%TV foundation does not copy upstream code; it defines a native Android-facing API boundary so the upstream project can be evaluated/adapted independently.

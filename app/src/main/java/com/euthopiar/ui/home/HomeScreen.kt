@@ -83,6 +83,10 @@ import com.euthopiar.ui.components.DonationReminderDialog
 import com.euthopiar.data.common.DonationConfig
 import com.euthopiar.data.preferences.PreferencesRepository
 import com.euthopiar.ui.sports.HomeSportsViewModel
+import com.euthopiar.ui.sports.SportsGameDetails
+import com.euthopiar.ui.sports.SportsWatchOption
+import com.euthopiar.ui.sports.SportsWatchViewModel
+import com.euthopiar.ui.sports.TheSportsDbEvent
 import com.euthopiar.ui.sports.stripEvents
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -109,6 +113,7 @@ fun HomeScreen(
     onPlayHero: ((MediaItem, com.euthopiar.data.local.PlaybackHistoryEntity?) -> Unit)? = null,
     onNavigateToPluginManager: (() -> Unit)? = null,
     onNavigateToSports: (() -> Unit)? = null,
+    onPlayGame: (TheSportsDbEvent, SportsWatchOption) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = viewModel(),
     registry: PluginRegistry = PluginRegistry.Default,
     liquidBackdropController: LiquidBackdropController? = null,
@@ -151,6 +156,13 @@ fun HomeScreen(
             homeSportsViewModel.keepFresh()
         }
     }
+    val sportsWatchViewModel: SportsWatchViewModel = viewModel()
+    SportsGameDetails(
+        viewModel = sportsWatchViewModel,
+        onPlay = onPlayGame,
+        onManageAddons = { onNavigateToPluginManager?.invoke() },
+        currentEvents = homeSports.topEvents
+    )
     val sportsTopBarEnabled by preferencesRepository.sportsHomeTopBarEnabled.collectAsState(initial = true)
     // Not saved on purpose: the strip starts collapsed every time Home opens.
     var sportsStripExpanded by remember { mutableStateOf(false) }
@@ -610,7 +622,8 @@ fun HomeScreen(
                                             events = stripEvents,
                                             expanded = sportsStripExpanded,
                                             onToggle = { sportsStripExpanded = !sportsStripExpanded },
-                                            onOpenSports = onNavigateToSports
+                                            onOpenSports = onNavigateToSports,
+                                            onOpenGame = sportsWatchViewModel::open
                                         )
                                     }
                                 }
@@ -664,7 +677,7 @@ fun HomeScreen(
                                                     TextButton(onClick = onNavigateToSports) { Text("All sports") }
                                                 }
                                             }
-                                            MatchupRow(homeSports.topEvents, onNavigateToSports)
+                                            MatchupRow(homeSports.topEvents, sportsWatchViewModel::open)
                                         }
                                         homeSports.loaded -> Row(
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

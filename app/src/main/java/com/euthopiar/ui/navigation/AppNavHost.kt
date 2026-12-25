@@ -766,6 +766,7 @@ fun AppNavHost(
                     onNavigateToPluginManager = {
                         navController.navigateSafely("settings/plugins")
                     },
+                    onPlayGame = { event, option -> navController.navigateSafely(buildGamePlayerRoute(event, option)) },
                     onNavigateToSports = {
                         navController.navigate(NavTab.SPORTS.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -785,7 +786,9 @@ fun AppNavHost(
             ) {
                 com.euthopiar.ui.sports.SportsScreen(
                     modifier = Modifier.fillMaxSize().hazeSource(state = navbarHazeState),
-                    onManageSources = { navController.navigateSafely("sports/sources") }
+                    onManageSources = { navController.navigateSafely("sports/sources") },
+                    onPlayGame = { event, option -> navController.navigateSafely(buildGamePlayerRoute(event, option)) },
+                    onManageAddons = { navController.navigateSafely("settings/plugins") }
                 )
             }
 
@@ -1793,6 +1796,18 @@ internal fun buildDetailsRoute(
     val logoQuery = if (!logoUrl.isNullOrBlank()) "&logoUrl=${rfc3986Encode(logoUrl)}" else ""
     return "details/$encodedId?provider=$encodedProv&type=$typeStr&depth=$depth&title=$encodedTitle$posterQuery$logoQuery"
 }
+
+/** Opens a game as live TV. The player looks up the listing's streams itself and can switch between them. */
+internal fun buildGamePlayerRoute(
+    event: com.euthopiar.ui.sports.TheSportsDbEvent,
+    option: com.euthopiar.ui.sports.SportsWatchOption
+): String = buildPlayerRoute(
+    mediaId = option.listingId,
+    provider = option.addonName,
+    type = com.euthopiar.core.model.MediaType.LIVE_TV.name,
+    episodeData = option.listingId,
+    mediaTitle = event.name
+)
 
 internal fun buildPlayerRoute(
     mediaId: String,

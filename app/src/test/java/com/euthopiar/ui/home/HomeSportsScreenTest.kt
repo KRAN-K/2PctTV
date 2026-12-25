@@ -192,6 +192,16 @@ class HomeSportsScreenTest {
     }
 
     @Test
+    fun tappingAGameOpensItsDetails() {
+        showHome()
+        compose.onNodeWithContentDescription("Green Bay Packers at Chicago Bears, 14 to 14, 2nd 4:25").performClick()
+        compose.onNodeWithText("Football • NFL").assertIsDisplayed()
+        compose.onNodeWithText("Watch").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Watch").assertDoesNotExist()
+    }
+
+    @Test
     fun tickerCanBeHidden() {
         val preferences = PreferencesRepository.getInstance(ApplicationProvider.getApplicationContext())
         showHome()
