@@ -23,7 +23,7 @@ class HomeSportsStateTest {
         )
 
     @Test
-    fun favoritesLeadThenLiveThenUpcomingThenFinished() {
+    fun liveGamesLeadThenFavoritesThenUpcomingThenFinished() {
         val state = buildHomeSportsState(
             listOf(
                 game("done", "Final", score = "7"),
@@ -34,9 +34,36 @@ class HomeSportsStateTest {
             listOf(niners)
         )
         fun shown(live: Boolean, upcoming: Boolean) = state.stripEvents(live, upcoming).map { it.id }
-        assertEquals(listOf("mine", "live", "next", "done"), shown(live = true, upcoming = true))
+        assertEquals(listOf("live", "mine", "next", "done"), shown(live = true, upcoming = true))
         assertEquals(listOf("mine", "next", "done"), shown(live = false, upcoming = true))
         assertEquals(listOf("live", "done"), shown(live = true, upcoming = false))
+    }
+
+    @Test
+    fun aFavoriteLeadsTheLiveGames() {
+        val events = listOf(
+            game("live", "In Progress • 2nd 4:25", score = "3"),
+            game("mine", "In Progress • 1st 9:00", home = "San Francisco 49ers", score = "3")
+        )
+        assertEquals(listOf("mine", "live"), buildHomeSportsState(events, listOf(niners)).topEvents.map { it.id })
+    }
+
+    @Test
+    fun theSportsListPutsLiveGamesFirstAndKeepsTheRestInOrder() {
+        val events = listOf(
+            game("early", "Final", score = "7"), game("live1", "In Progress • 2nd", score = "3"),
+            game("later", "Scheduled"), game("live2", "In Progress • 1st", score = "0")
+        )
+        assertEquals(listOf("live1", "live2", "early", "later"), liveFirst(events).map { it.id })
+    }
+
+    @Test
+    fun broadcastButtonsCoverNationalServicesOnce() {
+        val channels = listOf(
+            SportsBroadcast("ESPN", true), SportsBroadcast("ABC", true), SportsBroadcast("Netflix", true),
+            SportsBroadcast("CW", true), SportsBroadcast("CBS", false)
+        )
+        assertEquals(listOf("ESPN", "Netflix"), broadcastServices(channels).map { it.label })
     }
 
     @Test

@@ -67,13 +67,13 @@ internal fun buildHomeSportsState(
         (team.sport.isBlank() || team.sport == event.sport) &&
             (sportsTeamsMatch(event.homeTeam, team.name) || sportsTeamsMatch(event.awayTeam, team.name))
     }
+    // Games on now always lead; favorite teams come first within each part.
     val live = events.filter { isGameStatusActive(it.status) }
     val upcoming = events.filter { isUpcomingSportsStatus(it.status) }
     val finished = events.filter { isCompletedSportsStatus(it.status) }.reversed()
-    val ordered = live + upcoming + finished
-    val (mine, others) = ordered.partition(::isFavorite)
+    val (mine, others) = (upcoming + finished).partition(::isFavorite)
     return HomeSportsState(
         loaded = true,
-        topEvents = (mine.take(4) + others).take(20)
+        topEvents = (live.sortedByDescending(::isFavorite) + mine.take(4) + others).take(20)
     )
 }

@@ -223,15 +223,17 @@ class HomeSportsScreenTest {
     fun sportsScreenListsUpcomingGamesAndNflTeams() {
         show { SportsScreen(onManageSources = {}) }
         waitForText("Games by date")
+        waitForText("Live now")
+        screenshot("sports_live_now")
         compose.waitUntil(20_000) {
-            runCatching { compose.onNode(hasScrollToKeyAction()).performScrollToKey("American Football_2") }.isSuccess
+            runCatching { compose.onNode(hasScrollToKeyAction() and hasScrollToKeyActionVertical()).performScrollToKey("American Football_2") }.isSuccess
         }
         compose.onNodeWithText("San Francisco 49ers at Kansas City Chiefs").assertIsDisplayed()
         screenshot("sports")
-        compose.onNode(hasScrollToKeyAction()).performScrollToKey("sports_controls")
+        compose.onNode(hasScrollToKeyAction() and hasScrollToKeyActionVertical()).performScrollToKey("sports_controls")
         compose.onNodeWithText("Upcoming").performClick()
         compose.waitForIdle()
-        compose.onNode(hasScrollToKeyAction()).performScrollToKey("sports_teams")
+        compose.onNode(hasScrollToKeyAction() and hasScrollToKeyActionVertical()).performScrollToKey("sports_teams")
         waitForText("My Teams")
         compose.onNodeWithText("NFL teams").performClick()
         waitForText("Dallas Cowboys")

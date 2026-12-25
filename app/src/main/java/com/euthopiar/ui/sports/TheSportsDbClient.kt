@@ -35,7 +35,9 @@ data class TheSportsDbEvent(
     /** True when [id] is an ESPN ID, which TheSportsDB lookups cannot resolve. */
     val fromEspn: Boolean = false,
     val homeBadge: SportsTeamBadge? = null,
-    val awayBadge: SportsTeamBadge? = null
+    val awayBadge: SportsTeamBadge? = null,
+    /** Who officially carries the game in the US, national coverage first. */
+    val broadcasts: List<SportsBroadcast> = emptyList()
 )
 
 /** How a team looks on a scoreboard. Colors are six-digit hex without a leading "#". */

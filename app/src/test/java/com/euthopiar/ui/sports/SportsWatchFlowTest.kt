@@ -58,6 +58,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -125,7 +126,8 @@ class SportsWatchFlowTest {
         EspnSportsClient.transport = { url ->
             if ("/nfl/" in url && "/teams" !in url) """{"events":[{"id":"1","date":"${Instant.now().minusSeconds(600).toString().take(16)}Z",
                 "name":"San Francisco 49ers at Kansas City Chiefs",
-                "competitions":[{"status":{"type":{"state":"in","completed":false,"shortDetail":"1st 5:12"}},"competitors":[
+                "competitions":[{"status":{"type":{"state":"in","completed":false,"shortDetail":"1st 5:12"}},
+                "geoBroadcasts":[{"type":{"shortName":"Streaming"},"market":{"type":"National"},"media":{"shortName":"Netflix"}}],"competitors":[
                 {"homeAway":"home","score":"7","team":{"displayName":"Kansas City Chiefs","shortDisplayName":"Chiefs","abbreviation":"KC"}},
                 {"homeAway":"away","score":"3","team":{"displayName":"San Francisco 49ers","shortDisplayName":"49ers","abbreviation":"SF"}}]}]}]}"""
             else """{"events":[]}"""
@@ -205,10 +207,13 @@ class SportsWatchFlowTest {
     @Test
     fun watchListsSourcesOpensThePlayerAndBackReturnsToTheGame() {
         val controller = showSports()
+        waitForText("Live now")
         waitForText("Game details")
         compose.onNodeWithText("Game details").performClick()
         compose.onNodeWithText("3 – 7").assertIsDisplayed()
         compose.onNodeWithText("Football • NFL").assertIsDisplayed()
+        compose.onNodeWithText("Open Netflix").performClick()
+        assertEquals("https://www.netflix.com", shadowOf(context).nextStartedActivity.dataString)
         screenshot("game_details")
         assertTrue("nothing is searched before Watch", requests.none { "catalog" in it })
 
