@@ -72,7 +72,7 @@ object M3uSportsPlaylistParser {
                 "http-origin" -> "Origin"
                 else -> return this
             }
-            if (value.isBlank() || value.length > 512 || value.any { it == '\\r' || it == '\\n' }) return this
+            if (value.isBlank() || value.length > 512 || value.any { it == '\r' || it == '\n' }) return this
             return copy(headers = headers + (header to value))
         }
     }
