@@ -9,8 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [ d34ee0d6c7f727ef29bb69c48d8204441fac71d7, 3f2a203 ]
-        copy: [ 1, 2, 3 ]
+        ref: [ d34ee0d6c7f727ef29bb69c48d8204441fac71d7 ]
+        copy: [ 1, 2, 3, 4 ]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -24,8 +24,12 @@ jobs:
           cat > /tmp/crash.gradle <<'G'
           allprojects { tasks.withType(Test).configureEach { jvmArgs("-XX:ErrorFile=/tmp/hs/hs_%p.log"); testLogging.showStandardStreams = true } }
           G
+          sudo apt-get install -y -qq gdb stress-ng >/dev/null 2>&1; mkdir -p /tmp/cores; echo '/tmp/cores/core.%e.%p' | sudo tee /proc/sys/kernel/core_pattern; ulimit -c unlimited
           for n in $(seq 1 12); do
-            ./gradlew -I /tmp/crash.gradle :app:testDebugUnitTest --rerun --tests '*HomeSportsScreenTest' > /tmp/run.log 2>&1; rc=$?
+            [ $n -gt 1 ] && { sync; echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null; stress-ng --cpu $((n%3*4+2)) --timeout 100 >/dev/null 2>&1 & }
+            timeout 240 ./gradlew -I /tmp/crash.gradle :app:testDebugUnitTest --rerun --tests '*HomeSportsScreenTest' > /tmp/run.log 2>&1; rc=$?
+            pkill stress-ng || true
             echo "RUN $n rc=$rc $(grep -E 'exit value| FAILED$|status code 429' /tmp/run.log | head -3 | tr '\n' ' ')"
-            if ls /tmp/hs/*.log >/dev/null 2>&1; then echo CRASHREPORT; f=$(ls /tmp/hs/*.log | head -1); head -150 $f; echo CRASHOUT; grep -v '^$' /tmp/run.log | tail -60; break; fi
+            c=$(ls /tmp/cores/* 2>/dev/null | head -1)
+            if grep -q 'exit value 134' /tmp/run.log; then echo CRASHREPORT; [ -n "$c" ] && sudo gdb -batch -ex 'bt 45' -ex 'info threads' "$JAVA_HOME/bin/java" "$c" 2>&1 | grep -vE '^\[New LWP|^warning' | head -130; echo CRASHOUT; grep -v '^$' /tmp/run.log | tail -70; break; fi
           done || true
