@@ -980,9 +980,9 @@ fun AppNavHost(
                     navArgument("mediaTitle") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("episodeTitle") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("season") { type = NavType.IntType; defaultValue = 0 },
-                    navArgument("episode") { type = NavType.IntType; defaultValue = 0 }
-                    ,navArgument("directUrl") { type = NavType.StringType; nullable = true; defaultValue = null }
-                    ,navArgument("directHeaders") { type = NavType.StringType; nullable = true; defaultValue = null }
+                    navArgument("episode") { type = NavType.IntType; defaultValue = 0 },
+                    navArgument("directUrl") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("directHeaders") { type = NavType.StringType; nullable = true; defaultValue = null }
                 ),
                 enterTransition = { fadeIn(animationSpec = tween(200)) },
                 exitTransition = { fadeOut(animationSpec = tween(200)) },
