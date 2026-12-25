@@ -20,10 +20,7 @@ data class M3uSportsChannel(
 object M3uSportsPlaylistParser {
     private const val EXTINF = "#EXTINF:"
 
-    /**
-     * Returns valid channels in playlist order. Malformed entries are skipped
-     * without preventing later entries from being parsed.
-     */
+    /** Returns valid channels in playlist order; malformed entries are skipped. */
     fun parse(contents: String): List<M3uSportsChannel> {
         val result = mutableListOf<M3uSportsChannel>()
         var pending: PendingEntry? = null
@@ -32,9 +29,7 @@ object M3uSportsPlaylistParser {
             val line = rawLine.trim()
             when {
                 line.isEmpty() || line.startsWith("#EXTM3U", ignoreCase = true) -> Unit
-                line.startsWith(EXTINF, ignoreCase = true) -> {
-                    pending = parseExtInf(line)
-                }
+                line.startsWith(EXTINF, ignoreCase = true) -> pending = parseExtInf(line)
                 line.startsWith("#") -> Unit
                 pending != null -> {
                     val entry = pending
@@ -65,7 +60,7 @@ object M3uSportsPlaylistParser {
     )
 
     private fun parseExtInf(line: String): PendingEntry {
-        val metadata = line.substringAfter(EXTINF, "")
+        val metadata = line.substring(EXTINF.length)
         val title = metadata.substringAfterLast(',', "").trim()
         return PendingEntry(
             name = title,
@@ -77,7 +72,7 @@ object M3uSportsPlaylistParser {
 
     private fun attribute(source: String, key: String): String? {
         val escaped = Regex.escape(key)
-        val pattern = Regex("""(?:^|\\s)$escaped\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s,]+))""", RegexOption.IGNORE_CASE)
+        val pattern = Regex("""(?:^|\s)$escaped\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,]+))""", RegexOption.IGNORE_CASE)
         val match = pattern.find(source) ?: return null
         return (match.groups[1]?.value ?: match.groups[2]?.value ?: match.groups[3]?.value)
             ?.trim()
