@@ -765,6 +765,13 @@ fun AppNavHost(
                     },
                     onNavigateToPluginManager = {
                         navController.navigateSafely("settings/plugins")
+                    },
+                    onNavigateToSports = {
+                        navController.navigate(NavTab.SPORTS.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 )
             }

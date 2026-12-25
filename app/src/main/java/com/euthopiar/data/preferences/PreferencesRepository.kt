@@ -544,31 +544,31 @@ class PreferencesRepository private constructor(private val context: Context) {
         }
         .distinctUntilChanged()
 
-    /** Seeds the 49ers as a one-time default without overriding other saved teams. */
+    /**
+     * Seeds the 49ers once, for users who have never saved a team. Anyone who already has
+     * favorites, or who saved some and removed them all, is left exactly as they are.
+     */
     suspend fun ensureDefaultFavoriteSportsTeam() {
         context.preferencesDataStore.edit { preferences ->
             if (preferences[PreferencesKeys.DEFAULT_SPORTS_FAVORITE_INITIALIZED] == true) {
                 return@edit
             }
 
-            val teamId = "134948" // TheSportsDB: San Francisco 49ers
-            val current = preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] ?: emptySet()
-            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] = current + teamId
+            preferences[PreferencesKeys.DEFAULT_SPORTS_FAVORITE_INITIALIZED] = true
+            if (preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] != null) return@edit
 
-            val details = runCatching {
-                JSONObject(preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] ?: "{}")
-            }.getOrDefault(JSONObject())
-            if (!details.has(teamId)) {
-                details.put(teamId, JSONObject().apply {
+            val teamId = "134948" // TheSportsDB: San Francisco 49ers
+            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] = setOf(teamId)
+            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] = JSONObject().put(
+                teamId,
+                JSONObject().apply {
                     put("name", "San Francisco 49ers")
                     put("sport", "American Football")
                     put("league", "NFL")
-                    put("country", "United States")
+                    put("country", "")
                     put("badgeUrl", "")
-                })
-            }
-            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] = details.toString()
-            preferences[PreferencesKeys.DEFAULT_SPORTS_FAVORITE_INITIALIZED] = true
+                }
+            ).toString()
         }
     }
 

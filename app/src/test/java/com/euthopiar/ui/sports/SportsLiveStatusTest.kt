@@ -18,7 +18,7 @@ class SportsLiveStatusTest {
             "Top 3", "Bottom 7", "Halftime", "1st Half", "2nd Half",
             "1st Quarter", "4th Quarter", "2nd Period"
         ).forEach { status ->
-            assertTrue("$status should be live", isActiveSportsStatus(status))
+            assertTrue("$status should be live", isGameStatusActive(status))
         }
     }
 
@@ -43,17 +43,18 @@ class SportsLiveStatusTest {
 
     @Test
     fun gameStartAlertOnlyFiresWhenEventTransitionsIntoLivePlay() {
-        assertTrue(shouldNotifyGameStarted("NS", "1H"))
-        assertTrue(shouldNotifyGameStarted(null, "Live"))
-        assertFalse(shouldNotifyGameStarted("1H", "2H"))
-        assertFalse(shouldNotifyGameStarted("FT", "Live"))
-        assertFalse(shouldNotifyGameStarted("NS", "Scheduled"))
+        // Snapshots are stored as "score|status". No snapshot means no baseline, so no alert.
+        assertTrue(shouldNotifyGameStarted("-|NS", "1H"))
+        assertFalse(shouldNotifyGameStarted(null, "Live"))
+        assertFalse(shouldNotifyGameStarted("0-0|1H", "2H"))
+        assertFalse(shouldNotifyGameStarted("2-1|FT", "Live"))
+        assertFalse(shouldNotifyGameStarted("-|NS", "Scheduled"))
     }
 
     @Test
     fun rejectsScheduledCompletedAndMissingStatuses() {
         listOf(null, "", "NS", "Not Started", "Scheduled", "FT", "AET", "Final", "Finished", "Postponed", "Cancelled", "Abandoned", "Suspended", "Completed").forEach { status ->
-            assertFalse("$status should not be live", isActiveSportsStatus(status))
+            assertFalse("$status should not be live", isGameStatusActive(status))
         }
     }
 }

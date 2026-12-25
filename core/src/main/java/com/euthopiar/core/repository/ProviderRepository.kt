@@ -68,7 +68,7 @@ open class ProviderRepository(
      * Fetches the home catalog rows. Fetches canonical TMDB core rows first (Trending, Popular),
      * then dynamically fetches and appends enabled Stremio addon catalog rails.
      */
-    suspend fun getHomeCatalog(): List<CatalogRow> = withContext(Dispatchers.IO) {
+    open suspend fun getHomeCatalog(): List<CatalogRow> = withContext(Dispatchers.IO) {
         coroutineScope {
             val tmdbDeferred = async {
                 try {
@@ -163,7 +163,7 @@ open class ProviderRepository(
      * Progressively loads batches of extra catalog rails for smooth infinite-scrolling.
      * Supports both progressive TMDB genres and Stremio catalog pagination.
      */
-    suspend fun getProgressiveHomeRails(offset: Int, limit: Int = 4): List<CatalogRow> = withContext(Dispatchers.IO) {
+    open suspend fun getProgressiveHomeRails(offset: Int, limit: Int = 4): List<CatalogRow> = withContext(Dispatchers.IO) {
         if (TmdbBridge.activeRegionPreset != com.euthopiar.core.model.ContentRegionPreset.GLOBAL) {
             return@withContext emptyList()
         }
@@ -1126,7 +1126,7 @@ open class ProviderRepository(
      * Resolves enriched metadata for a hero carousel item via TMDB Bridge,
      * including studio clear logo, IMDb rating, Rotten Tomatoes rating, content rating, and release year.
      */
-    suspend fun resolveHeroItem(mediaItem: MediaItem, providerName: String? = null): MediaItem = withContext(Dispatchers.IO) {
+    open suspend fun resolveHeroItem(mediaItem: MediaItem, providerName: String? = null): MediaItem = withContext(Dispatchers.IO) {
         val targetName = providerName ?: mediaItem.provider
         val targetPlugin = targetName?.let { registry.getPlugin(it) } ?: registry.activePlugin.value
         var currentItem = mediaItem

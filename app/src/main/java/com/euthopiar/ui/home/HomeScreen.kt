@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +29,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -81,7 +86,7 @@ import com.euthopiar.ui.components.UpdateInfoDialog
 import com.euthopiar.ui.components.DonationReminderDialog
 import com.euthopiar.data.common.DonationConfig
 import com.euthopiar.data.preferences.PreferencesRepository
-import com.euthopiar.ui.sports.SportsFeedViewModel
+import com.euthopiar.ui.sports.HomeSportsViewModel
 import com.euthopiar.ui.sports.TheSportsDbEvent
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -109,6 +114,7 @@ fun HomeScreen(
     onContinueWatchingClick: ((com.euthopiar.data.local.PlaybackHistoryEntity) -> Unit)? = null,
     onPlayHero: ((MediaItem, com.euthopiar.data.local.PlaybackHistoryEntity?) -> Unit)? = null,
     onNavigateToPluginManager: (() -> Unit)? = null,
+    onNavigateToSports: (() -> Unit)? = null,
     viewModel: HomeViewModel = viewModel(),
     registry: PluginRegistry = PluginRegistry.Default,
     liquidBackdropController: LiquidBackdropController? = null,
@@ -130,6 +136,7 @@ fun HomeScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val isProgressiveLoading by viewModel.isProgressiveLoading.collectAsState()
     val isAnimeLoading by viewModel.isAnimeLoading.collectAsState()
+    val isSportsLoading by viewModel.isSportsLoading.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var quickActionItem by remember { mutableStateOf<MediaItem?>(null) }
     var addToPlaylistMedia by remember { mutableStateOf<MediaItem?>(null) }
@@ -141,8 +148,15 @@ fun HomeScreen(
     val downloadState by updateManager.downloadState.collectAsState()
     val autoPopupShown by updateManager.autoPopupShownForSession.collectAsState()
     val preferencesRepository = remember(context) { PreferencesRepository.getInstance(context) }
-    val sportsFeedViewModel: SportsFeedViewModel = viewModel()
-    val sportsFeed by sportsFeedViewModel.state.collectAsState()
+    val homeSportsViewModel: HomeSportsViewModel = viewModel()
+    val homeSports by homeSportsViewModel.state.collectAsState()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(homeSportsViewModel, lifecycleOwner) {
+        // Scores refresh only while Home is on screen.
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            homeSportsViewModel.keepFresh()
+        }
+    }
     val sportsTopBarEnabled by preferencesRepository.sportsHomeTopBarEnabled.collectAsState(initial = true)
     val sportsPopupLive by preferencesRepository.sportsHomePopupLive.collectAsState(initial = true)
     val sportsPopupUpcoming by preferencesRepository.sportsHomePopupUpcoming.collectAsState(initial = true)
@@ -301,11 +315,23 @@ fun HomeScreen(
 
     val isHeroOffScreen by remember {
         derivedStateOf {
-            lazyListState.firstVisibleItemIndex > 0
+            // The sports strip sits above the hero, so find the hero by key rather than by index.
+            val visible = lazyListState.layoutInfo.visibleItemsInfo
+            visible.isNotEmpty() && visible.none { it.key == HERO_KEY }
         }
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val heroScrollOffsetPx by remember {
+        derivedStateOf {
+            val layout = lazyListState.layoutInfo
+            when {
+                layout.visibleItemsInfo.isEmpty() -> 0f
+                else -> layout.visibleItemsInfo.firstOrNull { it.key == HERO_KEY }
+                    ?.let { (-it.offset).coerceAtLeast(0).toFloat() } ?: 1000f
+            }
+        }
+    }
+    val listScrollOffsetPx by remember {
         derivedStateOf {
             if (lazyListState.firstVisibleItemIndex == 0) {
                 lazyListState.firstVisibleItemScrollOffset.toFloat()
@@ -317,10 +343,22 @@ fun HomeScreen(
     val headerScrollFraction by remember {
         derivedStateOf {
             com.euthopiar.ui.theme.EuthopiarHeaderTokens.scrollRevealFraction(
-                scrollOffsetPx = heroScrollOffsetPx,
+                scrollOffsetPx = listScrollOffsetPx,
                 distancePx = with(density) {
                     com.euthopiar.ui.theme.EuthopiarHeaderTokens.ScrollTransitionDistance.toPx()
                 }
+            )
+        }
+    }
+
+    // Height of the fixed header and any banner under it. Category tabs pin just below.
+    var pinnedHeaderHeightPx by remember { mutableStateOf(0) }
+    val areTabsPinned by remember {
+        derivedStateOf {
+            val layout = lazyListState.layoutInfo
+            areCategoryTabsPinned(
+                visibleItems = layout.visibleItemsInfo.map { it.key to it.offset + layout.beforeContentPadding },
+                headerHeightPx = pinnedHeaderHeightPx
             )
         }
     }
@@ -406,7 +444,8 @@ fun HomeScreen(
                 }
 
                 is HomeUiState.Success -> {
-                    if (state.filteredRows.isEmpty() && state.heroItems.isEmpty()) {
+                    // Judge by the whole catalog: an empty tab must not hide the tabs themselves.
+                    if (state.catalogRows.isEmpty() && state.heroItems.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -468,7 +507,6 @@ fun HomeScreen(
                         Modifier
                     }
 
-                    val currentTabIndex = state.availableTabs.indexOf(selectedTab).coerceAtLeast(0)
                     val rowsForTab = state.rowsByTab[selectedTab] ?: displayContentRows
                     val rankedTop10 = remember(rowsForTab) {
                         rowsForTab.firstOrNull { row ->
@@ -478,7 +516,9 @@ fun HomeScreen(
                         }
                     }
                     val topTenForTab = remember(selectedTab, universalTopTen, rankedTop10) {
-                        if (universalTopTen.isNotEmpty()) {
+                        if (selectedTab == HomeFilterTab.SPORTS) {
+                            emptyList() // The universal Top 10 is movies.
+                        } else if (universalTopTen.isNotEmpty()) {
                             universalTopTen.take(10)
                         } else {
                             rankedTop10?.items?.take(10) ?: emptyList()
@@ -553,33 +593,32 @@ fun HomeScreen(
                                     .fillMaxSize()
                                     .then(heroStretchModifier)
                             ) {
-                            val liveSportsEvents = sportsFeed.events.filter { event ->
-                                val status = event.status.orEmpty().lowercase()
-                                status.contains("live") || status.contains("progress") || status == "in play" || status == "1h" || status == "2h"
-                            }
-                            val upcomingSportsEvents = sportsFeed.events.filter { event ->
-                                val status = event.status.orEmpty().lowercase()
-                                status.isBlank() || status.contains("not started") || status.contains("scheduled") || status.contains("upcoming")
-                            }
-                            val topSportsEvents = (liveSportsEvents + upcomingSportsEvents).distinctBy { it.id }.take(12)
-                            if (sportsTopBarEnabled && topSportsEvents.isNotEmpty()) {
-                                item(key = "home_top_sports_ticker", contentType = "sports_ticker") {
-                                    HomeTopSportsTicker(events = topSportsEvents)
+                            // Always present, even with nothing to show: the list opens anchored to
+                            // its first item, so a strip added later would land out of view above it.
+                            item(key = "home_sports_strip", contentType = "sports_strip") {
+                                val showTicker = sportsTopBarEnabled && homeSports.topEvents.isNotEmpty()
+                                val showLive = sportsPopupLive && homeSports.live.isNotEmpty()
+                                val showUpcoming = sportsPopupUpcoming && homeSports.upcomingForFavorites.isNotEmpty()
+                                val hasContent = showTicker || showLive || showUpcoming
+                                // Without a hero the list already starts below the header.
+                                val headerClearance = if (hasContent && state.heroItems.isNotEmpty()) {
+                                    with(density) { pinnedHeaderHeightPx.toDp() }
+                                } else {
+                                    0.dp
                                 }
-                            }
-                            if (sportsPopupLive && liveSportsEvents.isNotEmpty()) {
-                                item(key = "sports_live_alerts", contentType = "sports_alert") {
-                                    HomeSportsAlertCard(title = "Live games", events = liveSportsEvents.take(3))
-                                }
-                            }
-                            if (sportsPopupUpcoming && upcomingSportsEvents.isNotEmpty()) {
-                                item(key = "sports_upcoming_alerts", contentType = "sports_alert") {
-                                    HomeSportsAlertCard(title = "Upcoming games", events = upcomingSportsEvents.take(3))
+                                Column(Modifier.fillMaxWidth().heightIn(min = 1.dp).padding(top = headerClearance)) {
+                                    if (showTicker) {
+                                        HomeTopSportsTicker(homeSports.topEvents, onOpenSports = onNavigateToSports)
+                                    }
+                                    if (showLive) HomeSportsAlertCard("Live games", homeSports.live.take(3))
+                                    if (showUpcoming) {
+                                        HomeSportsAlertCard("Your teams, next 24 hours", homeSports.upcomingForFavorites.take(3))
+                                    }
                                 }
                             }
                             // 1. Apple TV Style Hero Carousel
                             if (state.heroItems.isNotEmpty()) {
-                                item(key = "hero_carousel", contentType = "hero") {
+                                item(key = HERO_KEY, contentType = "hero") {
                                     HeroCarousel(
                                         items = state.heroItems,
                                         pagerState = pagerState,
@@ -607,19 +646,28 @@ fun HomeScreen(
 
                             // 2. Category Snap Wheel Selector
                             if (state.availableTabs.size > 1) {
-                                stickyHeader(key = "category_tabs", contentType = "snap_wheel") {
-                                    FlickChipRow(
-                                        options = state.availableTabs.map { it.label },
-                                        selectedIndex = currentTabIndex,
-                                        onSelected = { index ->
-                                            if (index in state.availableTabs.indices) {
-                                                viewModel.selectTab(state.availableTabs[index])
+                                item(key = CATEGORY_TABS_KEY, contentType = "snap_wheel") {
+                                    CategoryTabs(state.availableTabs, selectedTab, viewModel::selectTab)
+                                }
+                            }
+
+                            if (selectedTab == HomeFilterTab.SPORTS) {
+                                item(key = "sports_tab_games", contentType = "sports_ticker") {
+                                    when {
+                                        homeSports.topEvents.isNotEmpty() -> HomeTopSportsTicker(
+                                            homeSports.topEvents, title = "Games", onOpenSports = onNavigateToSports
+                                        )
+                                        homeSports.loaded -> Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("No games to show right now.", style = MaterialTheme.typography.bodyMedium)
+                                            if (onNavigateToSports != null) {
+                                                TextButton(onClick = onNavigateToSports) { Text("All sports") }
                                             }
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = Dimens.spacing12)
-                                    )
+                                        }
+                                    }
                                 }
                             }
 
@@ -720,8 +768,10 @@ fun HomeScreen(
                                 }
                             }
 
-                            if (selectedTab == HomeFilterTab.ANIME && contentRowsForTab.isEmpty() && isAnimeLoading) {
-                                item(key = "anime_tab_loader", contentType = "loader") {
+                            val isTabLoading = (selectedTab == HomeFilterTab.ANIME && isAnimeLoading) ||
+                                (selectedTab == HomeFilterTab.SPORTS && isSportsLoading)
+                            if (contentRowsForTab.isEmpty() && isTabLoading) {
+                                item(key = "tab_loader", contentType = "loader") {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -793,6 +843,20 @@ fun HomeScreen(
                             }
                         }
                     }
+
+                        // Pinned copy of the category tabs. A sticky header would stop at the top edge
+                        // of the screen, behind the fixed header bar.
+                        if (areTabsPinned && state.availableTabs.size > 1) {
+                            CategoryTabs(
+                                tabs = state.availableTabs,
+                                selected = selectedTab,
+                                onSelect = viewModel::selectTab,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = with(density) { pinnedHeaderHeightPx.toDp() })
+                                    .background(screenBg.copy(alpha = 0.92f))
+                            )
+                        }
                 }
             }
         }
@@ -813,6 +877,7 @@ fun HomeScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .onSizeChanged { pinnedHeaderHeightPx = it.height }
                 .headerMotionGraphics(
                     progress = headerVisibilityProgress,
                     isAppearing = !isPreviewActive,
@@ -1092,32 +1157,86 @@ private fun deduplicateProminentRows(
     }
 }
 
+private const val HERO_KEY = "hero_carousel"
+private const val CATEGORY_TABS_KEY = "category_tabs"
+
+/** Items that sit above the category tabs in the Home list. */
+private val KEYS_ABOVE_TABS = setOf("home_sports_strip", HERO_KEY)
+
+/**
+ * True once the category tabs have scrolled up to the fixed header, or past it.
+ * [visibleItems] holds each visible item's key and its distance from the top of the screen.
+ */
+internal fun areCategoryTabsPinned(visibleItems: List<Pair<Any, Int>>, headerHeightPx: Int): Boolean {
+    if (visibleItems.isEmpty()) return false
+    val tabs = visibleItems.firstOrNull { it.first == CATEGORY_TABS_KEY }
+    return if (tabs != null) tabs.second < headerHeightPx else visibleItems.none { it.first in KEYS_ABOVE_TABS }
+}
+
+/** Score and clock once a game starts; date and kickoff time before that. */
+internal fun tickerDetail(event: TheSportsDbEvent): String {
+    if (event.homeScore == null && event.awayScore == null) {
+        val day = runCatching {
+            java.time.LocalDate.parse(event.date)
+                .format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.US))
+        }.getOrDefault(event.date)
+        return listOfNotNull(day, event.time).filter { it.isNotBlank() }.joinToString(" • ")
+            .ifBlank { event.status.orEmpty() }
+    }
+    // Event names read "Away at Home", so scores follow the same order.
+    val score = "${event.awayScore ?: "–"} – ${event.homeScore ?: "–"}"
+    val clock = event.status.orEmpty().removePrefix("In Progress • ")
+    return listOf(score, clock).filter { it.isNotBlank() }.joinToString(" • ")
+}
+
 @Composable
-private fun HomeTopSportsTicker(events: List<TheSportsDbEvent>) {
+private fun CategoryTabs(
+    tabs: List<HomeFilterTab>,
+    selected: HomeFilterTab,
+    onSelect: (HomeFilterTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FlickChipRow(
+        options = tabs.map { it.label },
+        selectedIndex = tabs.indexOf(selected).coerceAtLeast(0),
+        onSelected = { index -> tabs.getOrNull(index)?.let(onSelect) },
+        modifier = modifier.fillMaxWidth().padding(vertical = Dimens.spacing12)
+    )
+}
+
+@Composable
+private fun HomeTopSportsTicker(
+    events: List<TheSportsDbEvent>,
+    title: String = "Top sports",
+    onOpenSports: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("Top sports", modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (onOpenSports != null) TextButton(onClick = onOpenSports) { Text("All sports") }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             events.forEach { event ->
-                val score = listOfNotNull(event.homeScore, event.awayScore)
-                    .takeIf { it.isNotEmpty() }?.joinToString("–")
                 Card(
+                    onClick = { onOpenSports?.invoke() },
                     modifier = Modifier.widthIn(min = 150.dp, max = 230.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(event.league.ifBlank { event.sport }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                        Text(event.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                        Text(
-                            score ?: listOfNotNull(event.date, event.time).joinToString(" • ").ifBlank { event.status.orEmpty() },
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
-                        )
+                        Text(event.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(tickerDetail(event), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
             }
@@ -1132,8 +1251,7 @@ private fun HomeSportsAlertCard(title: String, events: List<TheSportsDbEvent>) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             events.forEach { event ->
                 Text(event.name, style = MaterialTheme.typography.bodyMedium)
-                val score = listOfNotNull(event.homeScore, event.awayScore).takeIf { it.isNotEmpty() }?.joinToString(" - ")
-                if (!score.isNullOrBlank()) Text(score, style = MaterialTheme.typography.labelLarge)
+                Text(tickerDetail(event), style = MaterialTheme.typography.labelLarge)
             }
         }
     }

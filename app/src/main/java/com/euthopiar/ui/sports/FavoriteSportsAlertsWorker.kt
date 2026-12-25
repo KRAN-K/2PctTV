@@ -12,9 +12,10 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.euthopiar.R
+import com.euthopiar.data.preferences.FavoriteSportsTeam
 import com.euthopiar.data.preferences.PreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import java.time.LocalDate
 
 /**
  * Low-frequency, opt-in score watcher for saved teams. WorkManager enforces a
@@ -38,33 +39,24 @@ class FavoriteSportsAlertsWorker(
             if (favorites.isEmpty()) return Result.success()
             val state = applicationContext.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
 
-            // Fetch the shared ESPN scoreboard once per worker run, not once per
-            // favorite. This avoids duplicate network requests when several NFL/NCAA
-            // teams are saved and keeps the 15-minute worker lightweight.
-            val hasFootballFavorites = favorites.any { team ->
-                team.sport.contains("football", ignoreCase = true) ||
-                    team.league.contains("football", ignoreCase = true) ||
-                    team.league.equals("NFL", ignoreCase = true) ||
-                    team.league.contains("NCAA", ignoreCase = true)
-            }
-            val espnFootballEvents = if (hasFootballFavorites) {
-                runCatching { AmericanFootballClient().eventsForDate(LocalDate.now()) }
-                    .getOrDefault(emptyList())
-            } else {
-                emptyList()
-            }
+            // Fetch each sport's scoreboard once per run, not once per favorite.
+            val espn = EspnSportsClient()
+            val directory = TheSportsDbDirectoryClient()
+            val eventsBySport = mutableMapOf<String, List<TheSportsDbEvent>>()
 
             for (team in favorites) {
-                val directory = TheSportsDbDirectoryClient()
-                // Upcoming events establish a baseline; recent events detect the transition into live play.
-                val directoryEvents = directory.teamEvents(team.id, upcoming = true) +
-                    directory.teamEvents(team.id, upcoming = false)
-                val isFootballFavorite = team.sport.contains("football", ignoreCase = true) ||
-                    team.league.contains("football", ignoreCase = true) ||
-                    team.league.equals("NFL", ignoreCase = true) ||
-                    team.league.contains("NCAA", ignoreCase = true)
-                val events = (directoryEvents + if (isFootballFavorite) espnFootballEvents else emptyList())
-                    .associateBy { it.id }.values.toList()
+                val sport = favoriteTeamSport(team)
+                val events = if (EspnSportsClient.isEspnTeamId(team.id) || team.league.uppercase() in ESPN_LEAGUES) {
+                    // One provider per team: each uses its own event IDs, so mixing them would
+                    // announce the same final score twice.
+                    eventsBySport.getOrPut(sport) {
+                        optional { espn.currentEvents(sport) }
+                    }.filter { it.sport == sport }
+                } else {
+                    // Upcoming events establish a baseline; recent events detect the change into play.
+                    optional { directory.teamEvents(team.id, upcoming = true) } +
+                        optional { directory.teamEvents(team.id, upcoming = false) }
+                }
                 for (event in events) {
                     // Provider names and saved directory names can use different
                     // city abbreviations; compare canonical franchise aliases too.
@@ -106,9 +98,20 @@ class FavoriteSportsAlertsWorker(
                 }
             }
             Result.success()
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Exception) {
             Result.retry()
         }
+    }
+
+    /** One team's provider being down must not stop alerts for the others. */
+    private suspend fun optional(load: suspend () -> List<TheSportsDbEvent>): List<TheSportsDbEvent> = try {
+        load()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        emptyList()
     }
 
     private fun createChannel() {
@@ -124,6 +127,12 @@ class FavoriteSportsAlertsWorker(
     companion object {
         const val UNIQUE_WORK_NAME = "favorite-sports-team-alerts"
         private const val CHANNEL_ID = "favorite_team_scores"
+        private val ESPN_LEAGUES = setOf("NFL", "NBA", "MLB", "NHL")
         private const val STATE_PREFS = "favorite_team_alert_state"
     }
+}
+
+/** Older favorites were saved without a sport, so fall back to the league. */
+internal fun favoriteTeamSport(team: FavoriteSportsTeam): String = team.sport.ifBlank {
+    EspnLeague.entries.firstOrNull { it.label.equals(team.league, ignoreCase = true) }?.sport.orEmpty()
 }

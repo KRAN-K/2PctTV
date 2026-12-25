@@ -6,6 +6,7 @@ internal fun normalizedSportsStatus(status: String?): String =
 
 internal fun normalizedSportsTeamName(name: String?): String =
     name.orEmpty().lowercase()
+        .replace(Regex("['’]"), "")
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
         .trim()
         .replace(Regex("\\s+"), " ")
@@ -16,6 +17,12 @@ internal fun normalizedSportsTeamName(name: String?): String =
  * use familiar short forms such as "LA Rams" or "SF 49ers".
  */
 internal fun sportsTeamsMatch(first: String?, second: String?): Boolean {
+    val left = canonicalSportsTeamName(first)
+    return left.isNotBlank() && left == canonicalSportsTeamName(second)
+}
+
+/** Normalizes a team name and expands familiar NFL short forms ("SF 49ers"). */
+internal fun canonicalSportsTeamName(name: String?): String {
     val aliases = mapOf(
         "la rams" to "los angeles rams",
         "la chargers" to "los angeles chargers",
@@ -31,18 +38,14 @@ internal fun sportsTeamsMatch(first: String?, second: String?): Boolean {
         "lv raiders" to "las vegas raiders",
         "az cardinals" to "arizona cardinals"
     )
-    fun canonical(name: String?): String {
-        val normalized = normalizedSportsTeamName(name)
-        return aliases[normalized] ?: normalized
-    }
-    val left = canonical(first)
-    return left.isNotBlank() && left == canonical(second)
+    val normalized = normalizedSportsTeamName(name)
+    return aliases[normalized] ?: normalized
 }
 
 internal fun isCompletedSportsStatus(status: String?): Boolean {
     val value = normalizedSportsStatus(status)
     return value in setOf("ft", "aet", "pen", "final", "finished", "full time", "ended", "complete", "completed") ||
-        value.startsWith("final/") || value.startsWith("final ") || value.contains("finished") || value.contains("full time")
+        value.startsWith("ft-") || value.startsWith("final/") || value.startsWith("final ") || value.contains("finished") || value.contains("full time")
 }
 
 internal fun isUpcomingSportsStatus(status: String?): Boolean {
@@ -79,5 +82,6 @@ internal fun isGameStatusActive(status: String?): Boolean {
 internal fun shouldNotifyGameStarted(previousSnapshot: String?, currentStatus: String?): Boolean {
     if (previousSnapshot == null) return false
     val previousStatus = previousSnapshot.substringAfter('|', "")
-    return isGameStatusActive(currentStatus) && !isGameStatusActive(previousStatus)
+    return isGameStatusActive(currentStatus) &&
+        !isGameStatusActive(previousStatus) && !isCompletedSportsStatus(previousStatus)
 }

@@ -1,0 +1,190 @@
+package com.euthopiar.ui.home
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
+import androidx.test.core.app.ApplicationProvider
+import com.euthopiar.core.model.CatalogRow
+import com.euthopiar.core.model.MediaItem
+import com.euthopiar.core.model.MediaType
+import com.euthopiar.core.repository.ProviderRepository
+import com.euthopiar.data.preferences.PreferencesRepository
+import com.euthopiar.ui.sports.EspnSportsClient
+import com.euthopiar.ui.sports.SportsScreen
+import com.euthopiar.ui.theme.EuthopiarTheme
+import com.euthopiar.ui.theme.LocalReduceMotion
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Renders the real Home and Sports screens against a fixed catalog and fixed scores. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-420dpi")
+class HomeSportsScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private lateinit var realTransport: (String) -> String
+
+    private fun items(prefix: String, type: MediaType) = (1..8).map {
+        MediaItem(id = "$prefix$it", title = "$prefix title $it", url = "", type = type, posterUrl = null, backdropUrl = "https://example.invalid/$prefix$it.jpg")
+    }
+
+    private inner class FakeCatalog : ProviderRepository() {
+        override suspend fun getHomeCatalog() = listOf(CatalogRow("Trending Now", items("Trend", MediaType.MOVIE))) +
+            (1..10).map { CatalogRow("Movie shelf $it", items("Movie$it-", MediaType.MOVIE)) } +
+            CatalogRow("Popular Series", items("Show", MediaType.TV_SERIES))
+        override suspend fun getProgressiveHomeRails(offset: Int, limit: Int) = emptyList<CatalogRow>()
+        override suspend fun getSportsCatalog() = listOf(CatalogRow("Sports Movies", items("Sport", MediaType.MOVIE)))
+        override suspend fun resolveHeroItem(mediaItem: MediaItem, providerName: String?) = mediaItem
+    }
+
+    private fun game(id: Int, home: String, away: String, state: String, detail: String, start: Instant, score: String) = """
+        {"id":"$id","date":"${start.truncatedTo(ChronoUnit.SECONDS)}","name":"$away at $home",
+        "competitions":[{"status":{"type":{"state":"$state","completed":false,"shortDetail":"$detail"}},
+        "competitors":[{"homeAway":"home","team":{"displayName":"$home"},"score":"$score"},
+        {"homeAway":"away","team":{"displayName":"$away"},"score":"$score"}]}]}"""
+
+    @Before
+    fun fakeScores() {
+        // Still to come, yet on today's schedule whatever time the test runs.
+        val endOfToday = LocalDate.now().atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant()
+        realTransport = EspnSportsClient.transport
+        EspnSportsClient.transport = { url ->
+            when {
+                "/teams" in url && "/nfl/" in url -> """{"sports":[{"leagues":[{"teams":[
+                    {"team":{"id":"25","displayName":"San Francisco 49ers","abbreviation":"SF"}},
+                    {"team":{"id":"6","displayName":"Dallas Cowboys","abbreviation":"DAL"}}]}]}]}"""
+                "/nfl/" in url -> """{"events":[
+                    ${game(1, "Chicago Bears", "Green Bay Packers", "in", "2nd 4:25", Instant.now(), "14")},
+                    ${game(2, "Kansas City Chiefs", "San Francisco 49ers", "pre", "12/27 - 4:25 PM EST", endOfToday, "0")}]}"""
+                else -> """{"events":[]}"""
+            }
+        }
+    }
+
+    @After
+    fun restoreScores() {
+        EspnSportsClient.transport = realTransport
+    }
+
+    private fun waitForText(text: String) = try {
+        compose.waitUntil(20_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    } catch (timeout: Throwable) {
+        screenshot("missing_${text.replace(' ', '_')}")
+        throw AssertionError("'$text' never appeared", timeout)
+    }
+
+    /** Set SCREENSHOT_DIR to keep pictures of each state. */
+    private fun screenshot(name: String) {
+        val dir = System.getenv("SCREENSHOT_DIR") ?: return
+        compose.waitForIdle()
+        val view = (compose.onRoot().fetchSemanticsNode().root as ViewRootForTest).view
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { view.draw(Canvas(image)) }
+        File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Reduced motion, because the hero's endless auto-advance never lets the test go idle. */
+    private fun show(content: @Composable () -> Unit) = compose.setContent {
+        EuthopiarTheme {
+            CompositionLocalProvider(LocalReduceMotion provides true) { Surface(content = content) }
+        }
+    }
+
+    private fun showHome() {
+        val model = HomeViewModel(ApplicationProvider.getApplicationContext(), FakeCatalog())
+        show { HomeScreen(onMediaClick = {}, onNavigateToSports = {}, viewModel = model) }
+        waitForText("Green Bay Packers at Chicago Bears")
+    }
+
+    private fun tab(label: String) = compose.onAllNodes(
+        hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)
+    ).onFirst()
+
+    @Test
+    fun tabsStayBelowTheHeaderWhileScrollingAndSportsTabWorks() {
+        showHome()
+        screenshot("home_top")
+        compose.onAllNodesWithText("Green Bay Packers at Chicago Bears").onFirst().assertIsDisplayed()
+
+        compose.onNode(hasScrollToKeyAction() and hasScrollToKeyActionVertical()).performScrollToKey("stremio_Movie shelf 8__")
+        compose.waitForIdle()
+        screenshot("home_scrolled")
+        tab("Movies").assertIsDisplayed()
+        compose.onNodeWithText("Movie shelf 8").assertIsDisplayed()
+        val headerBottom = compose.onAllNodesWithText("2%").onFirst().fetchSemanticsNode().boundsInRoot.bottom
+        val tabsTop = tab("Movies").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Tabs at $tabsTop are behind the header, which ends at $headerBottom", tabsTop >= headerBottom)
+
+        tab("Sports").performClick()
+        waitForText("Sports Movies")
+        compose.waitForIdle()
+        screenshot("home_sports_tab")
+        tab("Sports").assertIsDisplayed()
+    }
+
+    @Test
+    fun tickerCanBeHidden() {
+        val preferences = PreferencesRepository.getInstance(ApplicationProvider.getApplicationContext())
+        showHome()
+        waitForText("Top sports")
+        runBlocking { preferences.setSportsHomeTopBarEnabled(false) }
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Top sports").fetchSemanticsNodes().isEmpty() }
+        } finally {
+            runBlocking { preferences.setSportsHomeTopBarEnabled(true) }
+        }
+    }
+
+    @Test
+    fun sportsScreenListsUpcomingGamesAndNflTeams() {
+        show { SportsScreen(onManageSources = {}) }
+        waitForText("Games by date")
+        compose.waitUntil(20_000) {
+            runCatching { compose.onNode(hasScrollToKeyAction()).performScrollToKey("American Football_2") }.isSuccess
+        }
+        compose.onNodeWithText("San Francisco 49ers at Kansas City Chiefs").assertIsDisplayed()
+        screenshot("sports")
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("sports_controls")
+        compose.onNodeWithText("Upcoming").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("sports_teams")
+        waitForText("My Teams")
+        compose.onNodeWithText("NFL teams").performClick()
+        waitForText("Dallas Cowboys")
+        screenshot("sports_teams")
+        compose.onNodeWithText("Dallas Cowboys").assertIsDisplayed()
+    }
+
+    private fun hasScrollToKeyActionVertical() =
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+}

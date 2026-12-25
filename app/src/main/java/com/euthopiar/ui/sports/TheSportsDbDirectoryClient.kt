@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.ZoneId
 
 data class SportsTeam(
     val id: String,
@@ -12,7 +13,8 @@ data class SportsTeam(
     val sport: String,
     val league: String,
     val country: String,
-    val badgeUrl: String?
+    val badgeUrl: String?,
+    val abbreviation: String = ""
 )
 
 data class SportsTeamProfile(
@@ -24,7 +26,9 @@ data class SportsTeamProfile(
     val location: String,
     val league: String,
     val website: String?,
-    val badgeUrl: String?
+    val badgeUrl: String?,
+    val sport: String = "",
+    val record: String = ""
 )
 
 data class SportsPlayer(
@@ -134,7 +138,8 @@ class TheSportsDbDirectoryClient(
                 .filter { it.isNotBlank() }.joinToString(", "),
             league = item.value("strLeague").orEmpty(),
             website = website,
-            badgeUrl = item.value("strBadge")?.takeIf { it.startsWith("https://", true) }
+            badgeUrl = item.value("strBadge")?.takeIf { it.startsWith("https://", true) },
+            sport = item.value("strSport").orEmpty()
         )
     }
 
@@ -202,7 +207,7 @@ class TheSportsDbDirectoryClient(
                         date = item.value("dateEvent").orEmpty(),
                         time = item.value("strTime"),
                         status = item.value("strStatus")
-                    )
+                    ).inZone(ZoneId.systemDefault())
                 )
             }
         }
