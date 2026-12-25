@@ -120,6 +120,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val INSTALLED_SPORTS_PROVIDERS = stringSetPreferencesKey("installed_sports_providers")
         val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
         val FAVORITE_SPORTS_TEAM_DETAILS = stringPreferencesKey("favorite_sports_team_details")
+        val DEFAULT_SPORTS_FAVORITE_INITIALIZED = booleanPreferencesKey("default_sports_favorite_initialized")
         val SPORTS_TEAM_NOTIFICATIONS_ENABLED = booleanPreferencesKey("sports_team_notifications_enabled")
         val SPORTS_HOME_TOP_BAR_ENABLED = booleanPreferencesKey("sports_home_top_bar_enabled")
         val SPORTS_HOME_POPUP_LIVE = booleanPreferencesKey("sports_home_popup_live")
@@ -542,6 +543,34 @@ class PreferencesRepository private constructor(private val context: Context) {
             }.toList()
         }
         .distinctUntilChanged()
+
+    /** Seeds the 49ers as a one-time default without overriding other saved teams. */
+    suspend fun ensureDefaultFavoriteSportsTeam() {
+        context.preferencesDataStore.edit { preferences ->
+            if (preferences[PreferencesKeys.DEFAULT_SPORTS_FAVORITE_INITIALIZED] == true) {
+                return@edit
+            }
+
+            val teamId = "134948" // TheSportsDB: San Francisco 49ers
+            val current = preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] ?: emptySet()
+            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAMS] = current + teamId
+
+            val details = runCatching {
+                JSONObject(preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] ?: "{}")
+            }.getOrDefault(JSONObject())
+            if (!details.has(teamId)) {
+                details.put(teamId, JSONObject().apply {
+                    put("name", "San Francisco 49ers")
+                    put("sport", "American Football")
+                    put("league", "NFL")
+                    put("country", "United States")
+                    put("badgeUrl", "")
+                })
+            }
+            preferences[PreferencesKeys.FAVORITE_SPORTS_TEAM_DETAILS] = details.toString()
+            preferences[PreferencesKeys.DEFAULT_SPORTS_FAVORITE_INITIALIZED] = true
+        }
+    }
 
     suspend fun setFavoriteSportsTeam(team: FavoriteSportsTeam, favorite: Boolean) {
         require(team.id.matches(Regex("[A-Za-z0-9_-]{1,40}"))) { "Invalid team ID." }

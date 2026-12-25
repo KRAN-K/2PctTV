@@ -607,7 +607,7 @@ fun HomeScreen(
 
                             // 2. Category Snap Wheel Selector
                             if (state.availableTabs.size > 1) {
-                                item(key = "category_tabs", contentType = "snap_wheel") {
+                                stickyHeader(key = "category_tabs", contentType = "snap_wheel") {
                                     FlickChipRow(
                                         options = state.availableTabs.map { it.label },
                                         selectedIndex = currentTabIndex,
