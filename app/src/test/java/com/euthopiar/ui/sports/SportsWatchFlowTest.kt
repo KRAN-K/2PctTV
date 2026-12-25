@@ -32,6 +32,8 @@ import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import com.euthopiar.core.addons.AddonRepository
 import com.euthopiar.core.addons.ManagedAddon
+import com.euthopiar.data.preferences.PreferencesRepository
+import com.euthopiar.core.model.StreamSource
 import com.euthopiar.core.model.MediaType
 import com.euthopiar.ui.navigation.buildGamePlayerRoute
 import com.euthopiar.ui.player.PlayerViewModel
@@ -94,6 +96,7 @@ class SportsWatchFlowTest {
             {"name":"Expired 1080p","url":"$base/expired.m3u8"},
             {"name":"Working 720p","url":"$base/working.m3u8"}]}""".toByteArray()
         "/stream/tv/local:gone.json" -> "application/json" to """{"streams":[]}""".toByteArray()
+        "/playlist.m3u8" -> "application/x-mpegURL" to "#EXTM3U\n#EXTINF:-1 group-title=\"Sports\",Netflix HD\n$base/working.m3u8\n".toByteArray()
         "/working.m3u8" -> "application/vnd.apple.mpegurl" to
             "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:4.0,\nsegment1.ts\n#EXTINF:4.0,\nsegment2.ts\n".toByteArray()
         // Valid but empty transport stream packets.
@@ -190,11 +193,11 @@ class SportsWatchFlowTest {
                                 )
                             }
                             composable(
-                                "player/{mediaId}?provider={provider}&type={type}&episodeData={episodeData}&mediaTitle={mediaTitle}&episodeTitle={episodeTitle}&season={season}&episode={episode}",
-                                arguments = listOf("season", "episode").map { navArgument(it) { type = NavType.IntType } }
+                                "player/{mediaId}?provider={provider}&type={type}&episodeData={episodeData}&mediaTitle={mediaTitle}&episodeTitle={episodeTitle}&season={season}&episode={episode}&directUrl={directUrl}&directHeaders={directHeaders}",
+                                arguments = listOf("season", "episode").map { navArgument(it) { type = NavType.IntType } } + listOf("directUrl", "directHeaders").map { navArgument(it) { type = NavType.StringType; nullable = true; defaultValue = null } }
                             ) { entry ->
                                 val route = entry.arguments!!
-                                Text("Player ${route.getString("type")} ${route.getString("episodeData")} ${route.getString("mediaTitle")}")
+                                Text("Player ${route.getString("type")} ${route.getString("episodeData")} ${route.getString("mediaTitle")} ${route.getString("directUrl")} ${route.getString("directHeaders")}")
                             }
                         }
                     }
@@ -233,6 +236,26 @@ class SportsWatchFlowTest {
     }
 
     @Test
+    fun configuredM3uChannelMatchesBroadcastAndNavigatesWithDirectUrl() {
+        val preferences = PreferencesRepository.getInstance(context)
+        val saved = CoroutineScope(Dispatchers.IO).async { preferences.setSportsM3uPlaylistUrl("$base/playlist.m3u8") }
+        waitFor("M3U playlist preference") { saved.isCompleted }
+        try {
+            val controller = showSports()
+            waitForText("Game details")
+            compose.onNodeWithText("Game details").performClick()
+            compose.onNodeWithText("Watch").performClick()
+            waitForText("Netflix HD")
+            compose.onNodeWithText("Netflix HD").performClick()
+            waitForText("Player LIVE_TV")
+            compose.onNodeWithText("$base/working.m3u8", substring = true).assertIsDisplayed()
+        } finally {
+            val cleared = CoroutineScope(Dispatchers.IO).async { preferences.setSportsM3uPlaylistUrl("") }
+            waitFor("M3U playlist preference cleanup") { cleared.isCompleted }
+        }
+    }
+
+    @Test
     fun withoutALiveAddOnItSaysSo() {
         setAddons(listOf(ManagedAddon("$base/manifest.json", enabled = false)))
         showSports()
@@ -263,6 +286,30 @@ class SportsWatchFlowTest {
         waitFor("video to load") { "/segment1.ts" in requests }
         assertTrue(player.uiState.value.isLiveStream)
         assertEquals("$base/working.m3u8", player.getPlayer()?.currentMediaItem?.localConfiguration?.uri.toString())
+    }
+
+    @Test
+    fun directM3uStreamStartsInTheExistingPlayer() {
+        val player = PlayerViewModel(context)
+        val store = ViewModelStore().apply { put("player", player) }
+        try {
+            player.loadStream(
+                gameId,
+                gameId,
+                "M3U playlist",
+                MediaType.LIVE_TV,
+                "San Francisco 49ers at Kansas City Chiefs",
+                directStream = StreamSource(
+                    url = "$base/working.m3u8",
+                    serverName = "M3U playlist",
+                    headers = mapOf("User-Agent" to "2PctTV-Test"),
+                    isLive = true
+                )
+            )
+            assertWorkingStreamLoads(player)
+        } finally {
+            store.clear()
+        }
     }
 
     @Test
