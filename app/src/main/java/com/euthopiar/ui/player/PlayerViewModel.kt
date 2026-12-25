@@ -1609,7 +1609,8 @@ class PlayerViewModel(
         epTitle: String? = null,
         season: Int? = null,
         episode: Int? = null,
-        year: Int? = null
+        year: Int? = null,
+        directStream: com.euthopiar.core.model.StreamSource? = null
     ) {
         val isTv = (type == MediaType.TV_SERIES || type == MediaType.ANIME) && type != MediaType.LIVE_TV
         val targetEpisodeData = when {
@@ -1741,6 +1742,17 @@ class PlayerViewModel(
                 durationMs = 0L,
                 isOfflinePlayback = false
             )
+        }
+
+        if (directStream != null) {
+            val directOption = ServerSourceOption(
+                id = "direct_m3u_${directStream.url.hashCode()}",
+                serverName = directStream.serverName.ifBlank { provider ?: "M3U playlist" },
+                streamSource = directStream.copy(isLive = true)
+            )
+            _uiState.update { it.copy(availableServers = listOf(directOption)) }
+            selectServer(directOption, isUserExplicit = false)
+            return
         }
 
         streamJob = viewModelScope.launch(Dispatchers.IO) {
