@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -30,7 +27,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.repeatOnLifecycle
@@ -87,9 +83,7 @@ import com.euthopiar.ui.components.DonationReminderDialog
 import com.euthopiar.data.common.DonationConfig
 import com.euthopiar.data.preferences.PreferencesRepository
 import com.euthopiar.ui.sports.HomeSportsViewModel
-import com.euthopiar.ui.sports.TheSportsDbEvent
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import com.euthopiar.ui.sports.stripEvents
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.euthopiar.data.update.AppUpdateManager
@@ -158,6 +152,8 @@ fun HomeScreen(
         }
     }
     val sportsTopBarEnabled by preferencesRepository.sportsHomeTopBarEnabled.collectAsState(initial = true)
+    // Not saved on purpose: the strip starts collapsed every time Home opens.
+    var sportsStripExpanded by remember { mutableStateOf(false) }
     val sportsPopupLive by preferencesRepository.sportsHomePopupLive.collectAsState(initial = true)
     val sportsPopupUpcoming by preferencesRepository.sportsHomePopupUpcoming.collectAsState(initial = true)
     val autoCheckUpdates by preferencesRepository.autoCheckUpdates.collectAsState(initial = true)
@@ -596,10 +592,12 @@ fun HomeScreen(
                             // Always present, even with nothing to show: the list opens anchored to
                             // its first item, so a strip added later would land out of view above it.
                             item(key = "home_sports_strip", contentType = "sports_strip") {
-                                val showTicker = sportsTopBarEnabled && homeSports.topEvents.isNotEmpty()
-                                val showLive = sportsPopupLive && homeSports.live.isNotEmpty()
-                                val showUpcoming = sportsPopupUpcoming && homeSports.upcomingForFavorites.isNotEmpty()
-                                val hasContent = showTicker || showLive || showUpcoming
+                                val stripEvents = if (sportsTopBarEnabled) {
+                                    homeSports.stripEvents(showLive = sportsPopupLive, showUpcoming = sportsPopupUpcoming)
+                                } else {
+                                    emptyList()
+                                }
+                                val hasContent = stripEvents.isNotEmpty()
                                 // Without a hero the list already starts below the header.
                                 val headerClearance = if (hasContent && state.heroItems.isNotEmpty()) {
                                     with(density) { pinnedHeaderHeightPx.toDp() }
@@ -607,12 +605,13 @@ fun HomeScreen(
                                     0.dp
                                 }
                                 Column(Modifier.fillMaxWidth().heightIn(min = 1.dp).padding(top = headerClearance)) {
-                                    if (showTicker) {
-                                        HomeTopSportsTicker(homeSports.topEvents, onOpenSports = onNavigateToSports)
-                                    }
-                                    if (showLive) HomeSportsAlertCard("Live games", homeSports.live.take(3))
-                                    if (showUpcoming) {
-                                        HomeSportsAlertCard("Your teams, next 24 hours", homeSports.upcomingForFavorites.take(3))
+                                    if (hasContent) {
+                                        HomeSportsStrip(
+                                            events = stripEvents,
+                                            expanded = sportsStripExpanded,
+                                            onToggle = { sportsStripExpanded = !sportsStripExpanded },
+                                            onOpenSports = onNavigateToSports
+                                        )
                                     }
                                 }
                             }
@@ -654,9 +653,19 @@ fun HomeScreen(
                             if (selectedTab == HomeFilterTab.SPORTS) {
                                 item(key = "sports_tab_games", contentType = "sports_ticker") {
                                     when {
-                                        homeSports.topEvents.isNotEmpty() -> HomeTopSportsTicker(
-                                            homeSports.topEvents, title = "Games", onOpenSports = onNavigateToSports
-                                        )
+                                        homeSports.topEvents.isNotEmpty() -> Column {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("Games", style = MaterialTheme.typography.titleSmall)
+                                                if (onNavigateToSports != null) {
+                                                    TextButton(onClick = onNavigateToSports) { Text("All sports") }
+                                                }
+                                            }
+                                            MatchupRow(homeSports.topEvents, onNavigateToSports)
+                                        }
                                         homeSports.loaded -> Row(
                                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1173,22 +1182,6 @@ internal fun areCategoryTabsPinned(visibleItems: List<Pair<Any, Int>>, headerHei
     return if (tabs != null) tabs.second < headerHeightPx else visibleItems.none { it.first in KEYS_ABOVE_TABS }
 }
 
-/** Score and clock once a game starts; date and kickoff time before that. */
-internal fun tickerDetail(event: TheSportsDbEvent): String {
-    if (event.homeScore == null && event.awayScore == null) {
-        val day = runCatching {
-            java.time.LocalDate.parse(event.date)
-                .format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.US))
-        }.getOrDefault(event.date)
-        return listOfNotNull(day, event.time).filter { it.isNotBlank() }.joinToString(" • ")
-            .ifBlank { event.status.orEmpty() }
-    }
-    // Event names read "Away at Home", so scores follow the same order.
-    val score = "${event.awayScore ?: "–"} – ${event.homeScore ?: "–"}"
-    val clock = event.status.orEmpty().removePrefix("In Progress • ")
-    return listOf(score, clock).filter { it.isNotBlank() }.joinToString(" • ")
-}
-
 @Composable
 private fun CategoryTabs(
     tabs: List<HomeFilterTab>,
@@ -1202,57 +1195,4 @@ private fun CategoryTabs(
         onSelected = { index -> tabs.getOrNull(index)?.let(onSelect) },
         modifier = modifier.fillMaxWidth().padding(vertical = Dimens.spacing12)
     )
-}
-
-@Composable
-private fun HomeTopSportsTicker(
-    events: List<TheSportsDbEvent>,
-    title: String = "Top sports",
-    onOpenSports: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (onOpenSports != null) TextButton(onClick = onOpenSports) { Text("All sports") }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            events.forEach { event ->
-                Card(
-                    onClick = { onOpenSports?.invoke() },
-                    modifier = Modifier.widthIn(min = 150.dp, max = 230.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(event.league.ifBlank { event.sport }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                        Text(event.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(tickerDetail(event), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeSportsAlertCard(title: String, events: List<TheSportsDbEvent>) {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            events.forEach { event ->
-                Text(event.name, style = MaterialTheme.typography.bodyMedium)
-                Text(tickerDetail(event), style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -69,11 +70,18 @@ class HomeSportsScreenTest {
         override suspend fun resolveHeroItem(mediaItem: MediaItem, providerName: String?) = mediaItem
     }
 
+    private fun badge(team: String) = when (team) {
+        "Chicago Bears" -> """"abbreviation":"CHI","shortDisplayName":"Bears","color":"0b1c3a","alternateColor":"e64100""""
+        "Green Bay Packers" -> """"abbreviation":"GB","shortDisplayName":"Packers","color":"204e32","alternateColor":"ffb612""""
+        "Kansas City Chiefs" -> """"abbreviation":"KC","shortDisplayName":"Chiefs","color":"e31837","alternateColor":"ffb612""""
+        else -> """"abbreviation":"SF","shortDisplayName":"49ers","color":"aa0000","alternateColor":"b3995d""""
+    }
+
     private fun game(id: Int, home: String, away: String, state: String, detail: String, start: Instant, score: String) = """
         {"id":"$id","date":"${start.truncatedTo(ChronoUnit.SECONDS)}","name":"$away at $home",
         "competitions":[{"status":{"type":{"state":"$state","completed":false,"shortDetail":"$detail"}},
-        "competitors":[{"homeAway":"home","team":{"displayName":"$home"},"score":"$score"},
-        {"homeAway":"away","team":{"displayName":"$away"},"score":"$score"}]}]}"""
+        "competitors":[{"homeAway":"home","team":{"displayName":"$home",${badge(home)}},"score":"$score"},
+        {"homeAway":"away","team":{"displayName":"$away",${badge(away)}},"score":"$score"}]}]}"""
 
     @Before
     fun fakeScores() {
@@ -125,7 +133,7 @@ class HomeSportsScreenTest {
     private fun showHome() {
         val model = HomeViewModel(ApplicationProvider.getApplicationContext(), FakeCatalog())
         show { HomeScreen(onMediaClick = {}, onNavigateToSports = {}, viewModel = model) }
-        waitForText("Green Bay Packers at Chicago Bears")
+        waitForText("1 LIVE")
     }
 
     private fun tab(label: String) = compose.onAllNodes(
@@ -136,7 +144,17 @@ class HomeSportsScreenTest {
     fun tabsStayBelowTheHeaderWhileScrollingAndSportsTabWorks() {
         showHome()
         screenshot("home_top")
-        compose.onAllNodesWithText("Green Bay Packers at Chicago Bears").onFirst().assertIsDisplayed()
+        // Collapsed: scores only, in one slim row.
+        val toggle = compose.onNodeWithText("1 LIVE")
+        toggle.assertIsDisplayed()
+        compose.onNodeWithContentDescription("Green Bay Packers at Chicago Bears, 14 to 14, 2nd 4:25").assertExists()
+        compose.onNodeWithText("All sports").assertDoesNotExist()
+
+        toggle.performClick()
+        compose.onNodeWithText("All sports").assertIsDisplayed()
+        screenshot("home_expanded")
+        toggle.performClick()
+        compose.onNodeWithText("All sports").assertDoesNotExist()
 
         compose.onNode(hasScrollToKeyAction() and hasScrollToKeyActionVertical()).performScrollToKey("stremio_Movie shelf 8__")
         compose.waitForIdle()
@@ -158,10 +176,9 @@ class HomeSportsScreenTest {
     fun tickerCanBeHidden() {
         val preferences = PreferencesRepository.getInstance(ApplicationProvider.getApplicationContext())
         showHome()
-        waitForText("Top sports")
         try {
             saveTickerSetting(preferences, false)
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Top sports").fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("1 LIVE").fetchSemanticsNodes().isEmpty() }
         } finally {
             saveTickerSetting(preferences, true)
         }

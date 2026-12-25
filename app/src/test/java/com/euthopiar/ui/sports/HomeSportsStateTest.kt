@@ -2,10 +2,13 @@ package com.euthopiar.ui.sports
 
 import com.euthopiar.data.preferences.FavoriteSportsTeam
 import com.euthopiar.ui.home.areCategoryTabsPinned
-import com.euthopiar.ui.home.tickerDetail
+import com.euthopiar.ui.home.gameMoment
+import com.euthopiar.ui.home.teamColor
 import java.time.Instant
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,32 +31,36 @@ class HomeSportsStateTest {
                 game("live", "In Progress • 2nd 4:25", score = "3"),
                 game("mine", "Scheduled", home = "San Francisco 49ers", hoursAhead = 60)
             ),
-            listOf(niners), now
+            listOf(niners)
         )
-        assertEquals(listOf("mine", "live", "next", "done"), state.topEvents.map { it.id })
-        assertEquals(listOf("live"), state.live.map { it.id })
-        assertTrue("60 hours away is too early to alert", state.upcomingForFavorites.isEmpty())
-    }
-
-    @Test
-    fun upcomingAlertsAreOnlyForSavedTeamsWithinADay() {
-        val state = buildHomeSportsState(
-            listOf(game("other", "Scheduled"), game("mine", "Scheduled", home = "San Francisco 49ers")),
-            listOf(niners), now
-        )
-        assertEquals(listOf("mine"), state.upcomingForFavorites.map { it.id })
+        fun shown(live: Boolean, upcoming: Boolean) = state.stripEvents(live, upcoming).map { it.id }
+        assertEquals(listOf("mine", "live", "next", "done"), shown(live = true, upcoming = true))
+        assertEquals(listOf("mine", "next", "done"), shown(live = false, upcoming = true))
+        assertEquals(listOf("live", "done"), shown(live = true, upcoming = false))
     }
 
     @Test
     fun notLoadedIsDifferentFromNoGames() {
-        assertFalse(buildHomeSportsState(null, emptyList(), now).loaded)
-        assertTrue(buildHomeSportsState(emptyList(), emptyList(), now).loaded)
+        assertFalse(buildHomeSportsState(null, emptyList()).loaded)
+        assertTrue(buildHomeSportsState(emptyList(), emptyList()).loaded)
     }
 
     @Test
-    fun tickerShowsKickoffBeforeAGameAndScoreDuringIt() {
-        assertEquals("Fri, Dec 25 • 1:00 PM", tickerDetail(game("1", "Scheduled")))
-        assertEquals("3 – 3 • 2nd 4:25", tickerDetail(game("1", "In Progress • 2nd 4:25", score = "3")))
+    fun gameMomentIsShortForEveryStage() {
+        val next = game("1", "Scheduled")
+        assertEquals("1:00 PM", gameMoment(next, LocalDate.parse("2026-12-25")))
+        assertEquals("Fri 1:00 PM", gameMoment(next, LocalDate.parse("2026-12-23")))
+        assertEquals("Dec 25", gameMoment(next, LocalDate.parse("2026-12-01")))
+        assertEquals("2nd 4:25", gameMoment(game("1", "In Progress • 2nd 4:25", score = "3")))
+        assertEquals("Final", gameMoment(game("1", "Final", score = "3")))
+    }
+
+    @Test
+    fun teamColorSkipsColorsThatVanishOnBlack() {
+        fun badge(color: String?, alternate: String?) = SportsTeamBadge("SF", "49ers", null, color, alternate)
+        assertEquals(teamColor(badge("aa0000", null)), teamColor(badge("000000", "aa0000")))
+        assertNotEquals(teamColor(badge("aa0000", null)), teamColor(null))
+        assertEquals(teamColor(null), teamColor(badge("not-a-color", "")))
     }
 
     @Test

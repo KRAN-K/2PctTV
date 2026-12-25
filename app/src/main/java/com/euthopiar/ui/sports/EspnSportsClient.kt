@@ -249,8 +249,20 @@ internal class EspnSportsClient(
             var away = "TBD"
             var homeScore: String? = null
             var awayScore: String? = null
+            var homeBadge: SportsTeamBadge? = null
+            var awayBadge: SportsTeamBadge? = null
             competition.optJSONArray("competitors").objects().forEach { side ->
-                val name = side.optJSONObject("team")?.text("displayName") ?: "TBD"
+                val team = side.optJSONObject("team")
+                val name = team?.text("displayName") ?: "TBD"
+                val badge = team?.let {
+                    SportsTeamBadge(
+                        abbreviation = it.text("abbreviation"),
+                        shortName = it.text("shortDisplayName"),
+                        logoUrl = it.text("logo")?.takeIf { url -> url.startsWith("https://") },
+                        color = it.text("color"),
+                        alternateColor = it.text("alternateColor")
+                    )
+                }
                 // Scoreboards give a plain value; team schedules wrap it in an object.
                 val score = side.optJSONObject("score")?.text("displayValue") ?: side.text("score")
                 // ESPN reports 0-0 before kickoff; that is not a score yet.
@@ -258,9 +270,11 @@ internal class EspnSportsClient(
                 if (side.optString("homeAway") == "home") {
                     home = name
                     homeScore = shownScore
+                    homeBadge = badge
                 } else {
                     away = name
                     awayScore = shownScore
+                    awayBadge = badge
                 }
             }
 
@@ -293,7 +307,9 @@ internal class EspnSportsClient(
                 status = displayStatus(type, state),
                 eventUrl = safeEspnEventUrl(event),
                 startEpochMillis = start?.toEpochMilli(),
-                fromEspn = true
+                fromEspn = true,
+                homeBadge = homeBadge,
+                awayBadge = awayBadge
             )
         }
 
