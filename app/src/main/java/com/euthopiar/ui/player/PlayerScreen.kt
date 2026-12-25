@@ -624,14 +624,14 @@ fun PlayerScreen(
                         )
                         Spacer(modifier = Modifier.height(Dimens.spacing16))
                         Text(
-                            text = if (activeError is UserError.NoSources) "No Stream Providers Installed" else stringResource(R.string.error_source_failed_title),
+                            text = if (activeError is UserError.NoSources && uiState.isLiveStream) "This stream is no longer available" else if (activeError is UserError.NoSources) "No Stream Providers Installed" else stringResource(R.string.error_source_failed_title),
                             style = PlayerTokens.SheetHeadline.copy(fontSize = 20.sp, lineHeight = 24.sp),
                             color = Color.White,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(Dimens.spacing8))
                         Text(
-                            text = if (activeError is UserError.NoSources) "Install a provider plugin or Stremio addon in settings to stream content." else stringResource(R.string.error_source_failed_hint),
+                            text = if (activeError is UserError.NoSources && uiState.isLiveStream) "Go back and choose another source." else if (activeError is UserError.NoSources) "Install a provider plugin or Stremio addon in settings to stream content." else stringResource(R.string.error_source_failed_hint),
                             style = PlayerTokens.HeaderSubtitle,
                             color = EuthopiarColors.TextWhite72,
                             textAlign = TextAlign.Center

@@ -78,6 +78,7 @@ internal fun HomeSportsStrip(
     expanded: Boolean,
     onToggle: () -> Unit,
     onOpenSports: (() -> Unit)?,
+    onOpenGame: (TheSportsDbEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val liveCount = events.count { isGameStatusActive(it.status) }
@@ -96,26 +97,26 @@ internal fun HomeSportsStrip(
                     contentPadding = PaddingValues(start = 8.dp, end = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(events, key = { "${it.sport}_${it.id}" }) { ScoreChip(it, onOpenSports) }
+                    items(events, key = { "${it.sport}_${it.id}" }) { ScoreChip(it, onOpenGame) }
                 }
             }
         }
         if (expanded) {
             Spacer(Modifier.height(4.dp))
-            MatchupRow(events, onOpenSports)
+            MatchupRow(events, onOpenGame)
         }
     }
 }
 
 /** A scrolling row of matchup cards in the teams' colors. */
 @Composable
-internal fun MatchupRow(events: List<TheSportsDbEvent>, onOpenSports: (() -> Unit)?) {
+internal fun MatchupRow(events: List<TheSportsDbEvent>, onOpenGame: (TheSportsDbEvent) -> Unit) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(events, key = { "${it.sport}_${it.id}" }) { MatchupCard(it, onOpenSports) }
+        items(events, key = { "${it.sport}_${it.id}" }) { MatchupCard(it, onOpenGame) }
     }
 }
 
@@ -170,7 +171,7 @@ private fun LiveDot() {
 
 /** One game on one line: away logo and score, home score and logo, then the clock or kickoff. */
 @Composable
-private fun ScoreChip(event: TheSportsDbEvent, onOpenSports: (() -> Unit)?) {
+private fun ScoreChip(event: TheSportsDbEvent, onOpenGame: (TheSportsDbEvent) -> Unit) {
     val live = isGameStatusActive(event.status)
     val shape = RoundedCornerShape(10.dp)
     Row(
@@ -186,7 +187,7 @@ private fun ScoreChip(event: TheSportsDbEvent, onOpenSports: (() -> Unit)?) {
                 )
             )
             .border(1.dp, if (live) Accent.copy(alpha = 0.7f) else Outline, shape)
-            .openGame(event, onOpenSports)
+            .openGame(event, onOpenGame)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -208,7 +209,7 @@ private fun ScoreChip(event: TheSportsDbEvent, onOpenSports: (() -> Unit)?) {
 }
 
 @Composable
-private fun MatchupCard(event: TheSportsDbEvent, onOpenSports: (() -> Unit)?) {
+private fun MatchupCard(event: TheSportsDbEvent, onOpenGame: (TheSportsDbEvent) -> Unit) {
     val live = isGameStatusActive(event.status)
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -224,7 +225,7 @@ private fun MatchupCard(event: TheSportsDbEvent, onOpenSports: (() -> Unit)?) {
             // Keeps white text readable over bright team colors.
             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.15f), Color.Black.copy(alpha = 0.45f))))
             .border(1.dp, if (live) Accent.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.12f), shape)
-            .openGame(event, onOpenSports)
+            .openGame(event, onOpenGame)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -266,15 +267,12 @@ private fun TeamLogo(badge: SportsTeamBadge?, sizeDp: Int) {
 }
 
 /** Reads the whole game aloud as one item, with full team names. */
-private fun Modifier.openGame(event: TheSportsDbEvent, onOpenSports: (() -> Unit)?): Modifier {
+private fun Modifier.openGame(event: TheSportsDbEvent, onOpenGame: (TheSportsDbEvent) -> Unit): Modifier {
     val spoken = listOf(event.name, tickerScore(event), gameMoment(event)).filter { it.isNotBlank() }.joinToString(", ")
-    val clickable = if (onOpenSports != null) clickable(onClick = onOpenSports) else this
-    return clickable.clearAndSetSemantics {
+    return clickable { onOpenGame(event) }.clearAndSetSemantics {
         contentDescription = spoken
-        if (onOpenSports != null) {
-            role = Role.Button
-            onClick(label = "Open Sports") { onOpenSports(); true }
-        }
+        role = Role.Button
+        onClick(label = "Game details") { onOpenGame(event); true }
     }
 }
 

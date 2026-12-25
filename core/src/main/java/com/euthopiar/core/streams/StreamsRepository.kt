@@ -531,7 +531,7 @@ object StreamsRepository {
 
                 val targetType = when {
                     isLiveTv -> {
-                        listOf("tv", "channel", "live", "live_tv").firstOrNull { it in declaredTypes } ?: "tv"
+                        com.euthopiar.core.addons.LIVE_ADDON_TYPES.firstOrNull { it in declaredTypes } ?: "tv"
                     }
                     normType == "anime" && ("anime" in declaredTypes) -> {
                         "anime"
