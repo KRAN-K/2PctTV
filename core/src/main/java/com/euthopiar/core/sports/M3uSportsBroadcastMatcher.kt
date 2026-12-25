@@ -7,7 +7,7 @@ package com.euthopiar.core.sports
  * guess from team names, fuzzy-match unrelated channels, or resolve stream URLs.
  */
 object M3uSportsBroadcastMatcher {
-    private val qualitySuffix = Regex("""\\s+(?:sd|hd|fhd|uhd|4k|8k|\\d{3,4}p)$""", RegexOption.IGNORE_CASE)
+    private val qualitySuffix = Regex("""\s+(?:sd|hd|fhd|uhd|4k|8k|\d{3,4}p)$""", RegexOption.IGNORE_CASE)
     private val punctuation = Regex("""[^a-z0-9]+""")
 
     fun match(
@@ -45,6 +45,6 @@ object M3uSportsBroadcastMatcher {
 
     private fun normalize(raw: String): String {
         val withoutQuality = raw.trim().replace(qualitySuffix, "")
-        return punctuation.replace(withoutQuality.lowercase(), " ").trim().replace(Regex("""\\s+"""), " ")
+        return punctuation.replace(withoutQuality.lowercase(), " ").trim().replace(Regex("""\s+"""), " ")
     }
 }
