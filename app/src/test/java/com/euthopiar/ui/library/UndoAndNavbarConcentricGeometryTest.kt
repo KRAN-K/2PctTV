@@ -302,6 +302,16 @@ class UndoAndNavbarConcentricGeometryTest {
         assertTrue("Favorite status must be restored", prefRepo.favoriteMediaIds.first().contains("test_m1"))
     }
 
+    /** Runs the main looper while waiting: the view model's work resumes on it. */
+    private suspend fun awaitWatchlistCount(dao: com.euthopiar.data.local.WatchlistDao, mediaId: String, expected: Int) {
+        val start = System.currentTimeMillis()
+        while (dao.countWatchlist(mediaId, "default_user") != expected && System.currentTimeMillis() - start < 3000L) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(20L)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+
     @Test
     fun testLibraryViewModel_watchlistFilterDeletion_doesNotCorruptFavoritesOnUndo() = runBlocking {
         val db = AppDatabase.getInstance(context)
@@ -347,15 +357,14 @@ class UndoAndNavbarConcentricGeometryTest {
             undoCallback = undoAction
         }
 
-        // Wait for deletion
-        kotlinx.coroutines.delay(200L)
+        awaitWatchlistCount(watchlistDao, testMediaId, 0)
         assertEquals(0, watchlistDao.countWatchlist(testMediaId, "default_user"))
         // Favorite status must still be false
         org.junit.Assert.assertFalse(prefRepo.favoriteMediaIds.first().contains(testMediaId))
 
         // Trigger undo
         undoCallback?.invoke()
-        kotlinx.coroutines.delay(200L)
+        awaitWatchlistCount(watchlistDao, testMediaId, 1)
 
         // Item must be restored in watchlist
         assertEquals(1, watchlistDao.countWatchlist(testMediaId, "default_user"))

@@ -17,6 +17,19 @@ import org.robolectric.annotation.Config
 @UnstableApi
 class SequentialStreamManagerTest {
 
+    private val testFinished = java.util.concurrent.CountDownLatch(1)
+
+    /** A server that never answers, so a session's own download cannot race the test. */
+    private val silentClient = okhttp3.OkHttpClient.Builder()
+        .addInterceptor {
+            testFinished.await(30, java.util.concurrent.TimeUnit.SECONDS)
+            throw java.io.IOException("Test finished")
+        }
+        .build()
+
+    @org.junit.After
+    fun stopSilentDownloads() = testFinished.countDown()
+
     @Test
     fun isSequentialStream_recognizesNonRangeCloudStreams() {
         val nonRangeUrls = listOf(
@@ -135,7 +148,7 @@ class SequentialStreamManagerTest {
             context = context,
             url = "https://cdn.example.com/video.mp4",
             headers = emptyMap(),
-            okHttpClient = okhttp3.OkHttpClient()
+            okHttpClient = silentClient
         )
         try {
             assertTrue("Byte 0 must be available at start of session", session.isOffsetAvailable(0L))
@@ -154,7 +167,7 @@ class SequentialStreamManagerTest {
         SequentialStreamManager.pinResolvedUrl(orig, cdn)
 
         val resolved = SequentialStreamManager.preResolveAndPinUrl(
-            okHttpClient = okhttp3.OkHttpClient(),
+            okHttpClient = silentClient,
             url = orig
         )
         assertEquals(cdn, resolved)
@@ -164,7 +177,7 @@ class SequentialStreamManagerTest {
     fun preResolveAndPinUrl_ignoresLoopback() = kotlinx.coroutines.runBlocking {
         val loopback = "http://127.0.0.1:8080/stream.mp4"
         val resolved = SequentialStreamManager.preResolveAndPinUrl(
-            okHttpClient = okhttp3.OkHttpClient(),
+            okHttpClient = silentClient,
             url = loopback
         )
         assertEquals(loopback, resolved)
@@ -177,7 +190,7 @@ class SequentialStreamManagerTest {
             context = context,
             url = "https://cdn.example.com/video.mp4",
             headers = emptyMap(),
-            okHttpClient = okhttp3.OkHttpClient()
+            okHttpClient = silentClient
         )
         try {
             // totalContentLength is -1L (chunked / unknown length stream)
@@ -244,7 +257,7 @@ class SequentialStreamManagerTest {
             context = context,
             url = "https://cdn.example.com/video.mp4",
             headers = emptyMap(),
-            okHttpClient = okhttp3.OkHttpClient()
+            okHttpClient = silentClient
         )
         try {
             var listenerInvoked = false

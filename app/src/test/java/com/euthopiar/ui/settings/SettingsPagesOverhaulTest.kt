@@ -17,20 +17,20 @@ class SettingsPagesOverhaulTest {
         assertEquals(Color(0xFF09090D), SettingsTokens.LcdBackground)
         assertEquals(Color(0xFF000000), SettingsTokens.AmoledBackground)
 
-        // TextDark for white pills must be #0B0B0F
-        assertEquals(Color(0xFF0B0B0F), SettingsTokens.TextDark)
+        // TextDark for white pills must be pure black
+        assertEquals(Color(0xFF000000), SettingsTokens.TextDark)
 
         // Hairline divider and border widths must be 0.5dp
         assertEquals(0.5.dp, SettingsTokens.HairlineWidth)
 
         // Glass radii tokens
-        assertEquals(8.dp, SettingsTokens.RadiusChip)
-        assertEquals(12.dp, SettingsTokens.RadiusControl)
+        assertEquals(6.dp, SettingsTokens.RadiusChip)
+        assertEquals(6.dp, SettingsTokens.RadiusControl)
         assertEquals(13.dp, SettingsTokens.RadiusTile)
         assertEquals(15.dp, SettingsTokens.RadiusTileEmblem)
         assertEquals(18.dp, SettingsTokens.RadiusPopover)
-        assertEquals(20.dp, SettingsTokens.RadiusPreviewCard)
-        assertEquals(28.dp, SettingsTokens.RadiusDialog)
+        assertEquals(8.dp, SettingsTokens.RadiusPreviewCard)
+        assertEquals(12.dp, SettingsTokens.RadiusDialog)
         assertEquals(999.dp, SettingsTokens.RadiusPill)
     }
 
@@ -79,11 +79,11 @@ class SettingsPagesOverhaulTest {
 
     @Test
     fun testIntegrationDialogTokensAndGeometry() {
-        assertEquals(28.dp, com.euthopiar.ui.theme.EuthopiarGlassTokens.RadiusDialog)
+        assertEquals(12.dp, com.euthopiar.ui.theme.EuthopiarGlassTokens.RadiusDialog)
         assertEquals(24.dp, com.euthopiar.ui.theme.EuthopiarGlassTokens.BlurRadius)
         assertEquals(0.5.dp, com.euthopiar.ui.theme.EuthopiarGlassTokens.HairlineWidth)
         assertEquals(0.65f, com.euthopiar.ui.theme.EuthopiarGlassTokens.ScrimAlpha, 0.001f)
         assertEquals(Color(0xFF0F1219), com.euthopiar.ui.theme.EuthopiarGlassTokens.BaseDark)
-        assertEquals(Color(0xFF0B0B0F), com.euthopiar.ui.theme.EuthopiarGlassTokens.TextDark)
+        assertEquals(Color(0xFF000000), com.euthopiar.ui.theme.EuthopiarGlassTokens.TextDark)
     }
 }

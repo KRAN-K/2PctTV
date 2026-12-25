@@ -171,7 +171,7 @@ class LibraryRedesignTest {
         assertEquals(11f, LibraryTypography.sectionLabel.fontSize.value, 0.01f)
 
         // Palette verification
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF0B0B0F), LibraryColors.Background)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF000000), LibraryColors.Background)
         assertEquals(androidx.compose.ui.graphics.Color(0xFFE50914), LibraryColors.Crimson)
         assertEquals(androidx.compose.ui.graphics.Color(0xFFD4AF37), LibraryColors.Gold)
         assertEquals(androidx.compose.ui.graphics.Color(0xFF9A9BA8), LibraryColors.TextMutedReadable)

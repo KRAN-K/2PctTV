@@ -41,9 +41,25 @@ class StreamingPlaybackRegressionTest {
         override fun close() {}
     }
 
+    /** Shaped like the manifests some CDNs send: raw ampersands in URLs and hev1 codecs. */
+    private val rawMpd = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT60S"
+            minBufferTime="PT2S" profiles="urn:mpeg:dash:profile:isoff-live:2011">
+          <Period id="0" start="PT0S">
+            <AdaptationSet contentType="video" mimeType="video/mp4" segmentAlignment="true">
+              <Representation id="v0" bandwidth="2000000" codecs="hev1.1.6.L120.90" width="1920" height="1080">
+                <SegmentTemplate timescale="1000" duration="4000" startNumber="1"
+                    initialization="init.mp4?Policy=abc&Signature=def&Key-Pair-Id=ghi"
+                    media="seg-${'$'}Number${'$'}.m4s?Policy=abc&Signature=def&Key-Pair-Id=ghi"/>
+              </Representation>
+            </AdaptationSet>
+          </Period>
+        </MPD>
+    """.trimIndent()
+
     @Test
     fun testResponseHeaderOverridingDataSourceSanitizesDashManifestAndNormalizesCodecs() {
-        val rawMpd = java.io.File("c:/Euthopiar/scratch/orion_manifest.mpd").readText(Charsets.UTF_8)
         val dummyUri = Uri.parse("https://vidstuck.cc/backend/database/andromeda?ext=manifest.mpd")
         val fakeUpstream = FakeUpstreamDataSource(
             uri = dummyUri,
@@ -75,7 +91,6 @@ class StreamingPlaybackRegressionTest {
 
     @Test
     fun testDashManifestParserRawVsSanitized() {
-        val rawMpd = java.io.File("c:/Euthopiar/scratch/orion_manifest.mpd").readText(Charsets.UTF_8)
         val parser = androidx.media3.exoplayer.dash.manifest.DashManifestParser()
         val dummyUri = Uri.parse("https://vidstuck.cc/backend/database/andromeda?ext=manifest.mpd")
 
@@ -427,9 +442,32 @@ class StreamingPlaybackRegressionTest {
         val keptTorrent = deduped.first { it.streamSource.infoHash == "0123456789abcdef0123456789abcdef01234567" }
         assertEquals(100, keptTorrent.streamSource.seeders)
 
-        // Verify sorting hierarchy: 4K REMUX -> 4K WEB-DL -> 1080p streams
-        assertEquals("remux_4k", deduped[0].id)
-        assertEquals("webdl_4k", deduped[1].id)
+        // Auto quality puts 1080p first
+        assertEquals("1080p", deduped.first().resolutionLabel)
+
+        // Preferring 4K puts both 4K variants first. The Dolby Vision remux follows the WEB-DL
+        // because heavy and Dolby Vision-only files are harder to play.
+        assertEquals(listOf("webdl_4k", "remux_4k"), sortPreferring4k(vm, allOptions).take(2).map { it.id })
+    }
+
+    /** The view model picks up the saved quality asynchronously, so sort until it has. */
+    private fun sortPreferring4k(vm: PlayerViewModel, options: List<ServerSourceOption>): List<ServerSourceOption> {
+        val preferences = com.euthopiar.data.preferences.PreferencesRepository.getInstance(
+            androidx.test.core.app.ApplicationProvider.getApplicationContext()
+        )
+        kotlinx.coroutines.runBlocking { preferences.setDefaultQuality("4K") }
+        try {
+            val start = System.currentTimeMillis()
+            var sorted = vm.deduplicateAndSortServers(options)
+            while (!sorted.first().resolutionLabel.startsWith("4K") && System.currentTimeMillis() - start < 3000L) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                Thread.sleep(20L)
+                sorted = vm.deduplicateAndSortServers(options)
+            }
+            return sorted
+        } finally {
+            kotlinx.coroutines.runBlocking { preferences.setDefaultQuality("Auto") }
+        }
     }
 
     @Test
