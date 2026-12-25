@@ -30,6 +30,15 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew :core:testDebugUnitTest --no-daemon
 
+      # Compiles every app test and runs the ones covering Sports and Home. The rest of the
+      # app suite has older failures and is not required yet.
+      - name: Run Sports and Home Tests
+        run: >-
+          ./gradlew :app:testDebugUnitTest --no-daemon
+          --tests "com.euthopiar.ui.sports.*"
+          --tests "com.euthopiar.ui.home.HomeSportsScreenTest"
+          --tests "com.euthopiar.data.preferences.DefaultFavorite*"
+
       - name: Assemble Debug APK
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}

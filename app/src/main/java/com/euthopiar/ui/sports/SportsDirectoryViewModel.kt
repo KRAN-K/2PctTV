@@ -41,6 +41,8 @@ data class SportsDirectoryState(
 class SportsDirectoryViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = PreferencesRepository.getInstance(application)
     private val client = TheSportsDbDirectoryClient()
+    private val espnClient = EspnSportsClient()
+    private var espnRoster: Map<String, SportsPlayerProfile> = emptyMap()
     private val _state = MutableStateFlow(SportsDirectoryState())
     val state: StateFlow<SportsDirectoryState> = _state
 
@@ -77,7 +79,7 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         }
         _state.value = _state.value.copy(searching = true, teams = emptyList(), error = null)
         searchJob = viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { client.searchTeams(query) } }
+            runCatching { findTeams(query) }
                 .onSuccess { teams ->
                     _state.value = _state.value.copy(searching = false, teams = teams, error = null)
                 }
@@ -90,6 +92,43 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
                 }
         }
     }
+
+    /** Lists every NFL team so one can be picked without typing. */
+    fun browseNflTeams() {
+        searchJob?.cancel()
+        _state.value = _state.value.copy(searching = true, teams = emptyList(), error = null)
+        searchJob = viewModelScope.launch {
+            runCatching { espnClient.teams(EspnLeague.NFL).map(::withSavedId) }
+                .onSuccess { teams -> _state.value = _state.value.copy(searching = false, teams = teams) }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    _state.value = _state.value.copy(
+                        searching = false,
+                        error = error.message ?: "Teams could not be loaded."
+                    )
+                }
+        }
+    }
+
+    private suspend fun findTeams(query: String): List<SportsTeam> {
+        val found = try {
+            espnClient.searchTeams(query)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
+        }
+        // The second directory covers leagues ESPN's team lists leave out.
+        return found.ifEmpty { withContext(Dispatchers.IO) { client.searchTeams(query) } }.map(::withSavedId)
+    }
+
+    /** Reuses the ID a team was saved under, so one team never becomes two favorites. */
+    private fun withSavedId(team: SportsTeam): SportsTeam =
+        _state.value.favoriteTeams.firstOrNull { saved ->
+            (saved.sport.isBlank() || saved.sport == team.sport) &&
+                (saved.league.isBlank() || saved.league.equals(team.league, true)) &&
+                sportsTeamsMatch(saved.name, team.name)
+        }?.let { team.copy(id = it.id) } ?: team
 
     fun loadStandings(leagueId: String) {
         standingsJob?.cancel()
@@ -113,8 +152,9 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    fun openTeam(teamId: String) {
+    fun openTeam(teamId: String, name: String, sport: String, league: String) {
         teamDetailsJob?.cancel()
+        espnRoster = emptyMap()
         _state.value = _state.value.copy(
             selectedTeam = null,
             teamRoster = emptyList(),
@@ -124,33 +164,12 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
             teamDetailsError = null
         )
         teamDetailsJob = viewModelScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    coroutineScope {
-                        val detailsTask = async { client.teamDetails(teamId) }
-                        val rosterTask = async { client.teamRoster(teamId) }
-                        val upcomingTask = async {
-                            runCatching { client.teamEvents(teamId, upcoming = true) }.getOrDefault(emptyList())
-                        }
-                        val recentTask = async {
-                            runCatching { client.teamEvents(teamId, upcoming = false) }.getOrDefault(emptyList())
-                        }
-                        val details = detailsTask.await()
-                            ?: throw IllegalStateException("Team details are not available.")
-                        Triple(details, rosterTask.await(), upcomingTask.await() to recentTask.await())
-                    }
-                }
-            }.onSuccess { (details, roster, schedules) ->
-                _state.value = _state.value.copy(
-                    selectedTeam = details,
-                    teamRoster = roster,
-                    teamUpcomingEvents = schedules.first,
-                    teamRecentEvents = schedules.second,
-                    teamDetailsLoading = false,
-                    teamDetailsError = null
-                )
-            }.onFailure { error ->
-                if (error is CancellationException) throw error
+            try {
+                val espnId = espnTeamId(teamId, name, sport, league)
+                if (espnId != null) loadEspnTeam(teamId, espnId) else loadDirectoryTeam(teamId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
                 _state.value = _state.value.copy(
                     teamDetailsLoading = false,
                     teamDetailsError = error.message ?: "Team details could not be loaded."
@@ -159,8 +178,63 @@ class SportsDirectoryViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    private suspend fun espnTeamId(teamId: String, name: String, sport: String, league: String): String? {
+        if (EspnSportsClient.isEspnTeamId(teamId)) return teamId
+        return try {
+            espnClient.findTeam(name, sport, league)?.id
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun loadEspnTeam(savedId: String, espnId: String) {
+        val page = espnClient.teamPage(espnId)
+        _state.value = _state.value.copy(
+            selectedTeam = page.profile.copy(id = savedId),
+            teamUpcomingEvents = page.upcoming,
+            teamRecentEvents = page.recent,
+            teamDetailsLoading = false
+        )
+        // The roster is the slowest part and optional, so it fills in after the profile opens.
+        val roster = optional { espnClient.teamRoster(espnId) }
+        espnRoster = roster.associateBy { it.id }
+        _state.value = _state.value.copy(
+            teamRoster = roster.map { SportsPlayer(it.id, it.name, it.position, it.nationality, it.number) }
+        )
+    }
+
+    private suspend fun loadDirectoryTeam(teamId: String) = coroutineScope {
+        val upcoming = async(Dispatchers.IO) { optional { client.teamEvents(teamId, upcoming = true) } }
+        val recent = async(Dispatchers.IO) { optional { client.teamEvents(teamId, upcoming = false) } }
+        val roster = async(Dispatchers.IO) { optional { client.teamRoster(teamId) } }
+        val details = withContext(Dispatchers.IO) { client.teamDetails(teamId) }
+            ?: throw IllegalStateException("Team details are not available.")
+        _state.value = _state.value.copy(selectedTeam = details, teamDetailsLoading = false)
+        _state.value = _state.value.copy(
+            teamUpcomingEvents = upcoming.await(),
+            teamRecentEvents = recent.await(),
+            teamRoster = roster.await()
+        )
+    }
+
+    private suspend fun <T> optional(load: suspend () -> List<T>): List<T> = try {
+        load()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     fun openPlayer(playerId: String) {
         playerProfileJob?.cancel()
+        espnRoster[playerId]?.let { player ->
+            _state.value = _state.value.copy(
+                selectedPlayer = player, playerProfileLoading = false, playerProfileError = null
+            )
+            return
+        }
         _state.value = _state.value.copy(selectedPlayer = null, playerProfileLoading = true, playerProfileError = null)
         playerProfileJob = viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.playerDetails(playerId) } }

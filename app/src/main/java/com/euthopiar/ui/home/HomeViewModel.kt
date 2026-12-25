@@ -227,6 +227,8 @@ class HomeViewModel(
     private var sportsCatalogRows: List<CatalogRow> = emptyList()
     private var sportsLoadJob: kotlinx.coroutines.Job? = null
     private var animeLoadJob: kotlinx.coroutines.Job? = null
+    private val _isSportsLoading = MutableStateFlow(false)
+    val isSportsLoading: StateFlow<Boolean> = _isSportsLoading.asStateFlow()
     private val _isAnimeLoading = MutableStateFlow(false)
     val isAnimeLoading: StateFlow<Boolean> = _isAnimeLoading.asStateFlow()
 
@@ -284,6 +286,7 @@ class HomeViewModel(
     private fun loadSportsCatalogIfNeeded() {
         if (sportsLoadJob?.isActive == true) return
         sportsLoadJob = viewModelScope.launch {
+            _isSportsLoading.value = true
             try {
                 val fetched = repository.getSportsCatalog()
                 if (fetched.isNotEmpty()) {
@@ -293,6 +296,8 @@ class HomeViewModel(
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 android.util.Log.w("HomeViewModel", "Failed to load sports catalog: ${e.message}")
+            } finally {
+                _isSportsLoading.value = false
             }
         }
     }
@@ -445,6 +450,9 @@ class HomeViewModel(
                 fetchCatalog(isPullToRefresh = true)
                 if (_selectedTab.value == HomeFilterTab.ANIME) {
                     loadAnimeCatalogIfNeeded()
+                }
+                if (_selectedTab.value == HomeFilterTab.SPORTS) {
+                    loadSportsCatalogIfNeeded()
                 }
             } finally {
                 _isRefreshing.value = false

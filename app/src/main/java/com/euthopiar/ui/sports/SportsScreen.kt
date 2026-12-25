@@ -8,7 +8,10 @@ import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -83,7 +87,13 @@ fun SportsScreen(
 
     LaunchedEffect(selectedFilter, feed.selectedSport) {
         if (selectedFilter == "Live") feedViewModel.startLiveUpdates()
-        else feedViewModel.stopLiveUpdates()
+        else feedViewModel.showSchedule()
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            feedViewModel.refreshScoresIfPlaying()
+        }
     }
 
     // Offer team matches as the user types without blocking the Compose UI.
@@ -106,6 +116,13 @@ fun SportsScreen(
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { feedViewModel.stopLiveUpdates() }
     }
+    // Picking a date means the full day's games, not the live feed.
+    fun leaveLiveFeed() {
+        if (selectedFilter == "Live") {
+            selectedFilter = "All"
+            feedViewModel.stopLiveUpdates()
+        }
+    }
     val visibleEvents = when (selectedFilter) {
         // Providers return only in-progress events; do not apply soccer-only status codes.
         "Live" -> feed.events
@@ -114,64 +131,18 @@ fun SportsScreen(
         else -> feed.events
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),
+    // A busy day has well over a hundred games, so only the visible cards are composed.
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item(key = "sports_controls") { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
-        val topSportsTickerEnabled by preferences.sportsHomeTopBarEnabled.collectAsState(initial = true)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Top Sports on Home", style = MaterialTheme.typography.titleMedium)
-                    Text("Show the horizontally scrolling sports strip at the top of Home.", style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(
-                    checked = topSportsTickerEnabled,
-                    onCheckedChange = { enabled -> scope.launch { preferences.setSportsHomeTopBarEnabled(enabled) } }
-                )
-            }
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Favorite team alerts", style = MaterialTheme.typography.titleMedium)
-                    Text("Get score changes and final results for My Teams. Checks run about every 15 minutes.", style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(
-                    checked = teamAlertsEnabled,
-                    onCheckedChange = { enabled ->
-                        if (!enabled) {
-                            scope.launch { preferences.setSportsTeamNotificationsEnabled(false) }
-                        } else if (Build.VERSION.SDK_INT >= 33 &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            scope.launch { preferences.setSportsTeamNotificationsEnabled(true) }
-                        }
-                    }
-                )
-            }
-        }
         if (selectedFilter == "Live") {
             Text(
-                "Live score feed: ${feed.selectedSport ?: "American Football"}. Scores refresh automatically about once per minute.",
+                "Live scores: ${feed.selectedSport ?: "All sports"}. Scores refresh automatically about once per minute.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )
@@ -222,12 +193,12 @@ fun SportsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    OutlinedButton(onClick = { feedViewModel.previousDay() }) { Text("‹ Previous") }
+                    OutlinedButton(onClick = { leaveLiveFeed(); feedViewModel.previousDay() }) { Text("‹ Previous") }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(feed.date.toString(), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { feedViewModel.today() }) { Text("Today") }
+                        TextButton(onClick = { leaveLiveFeed(); feedViewModel.today() }) { Text("Today") }
                     }
-                    OutlinedButton(onClick = { feedViewModel.nextDay() }) { Text("Next ›") }
+                    OutlinedButton(onClick = { leaveLiveFeed(); feedViewModel.nextDay() }) { Text("Next ›") }
                 }
             }
         }
@@ -241,7 +212,7 @@ fun SportsScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Sports data unavailable", style = MaterialTheme.typography.titleMedium)
                     Text(error, color = MaterialTheme.colorScheme.onErrorContainer)
-                    OutlinedButton(onClick = { feedViewModel.loadDate() }) { Text("Try again") }
+                    OutlinedButton(onClick = { feedViewModel.retry() }) { Text("Try again") }
                 }
             }
         }
@@ -253,13 +224,15 @@ fun SportsScreen(
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("No games found", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        if (selectedFilter == "Live") "No ${feed.selectedSport ?: "American Football"} games are live right now. Live scores will refresh automatically."
-                        else "The free schedule feed has no events for this date and filter. Try another date or choose All.",                        style = MaterialTheme.typography.bodyMedium
+                        if (selectedFilter == "Live") "No ${feed.selectedSport?.let { "$it " }.orEmpty()}games are live right now. Live scores will refresh automatically."
+                        else "No games match this date and filter. Try another date or choose All.",
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
         }
-        visibleEvents.forEach { event ->
+        } }
+        items(visibleEvents, key = { "${it.sport}_${it.id}" }) { event ->
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(event.league.ifBlank { event.sport }, style = MaterialTheme.typography.labelLarge)
@@ -282,18 +255,11 @@ fun SportsScreen(
                         listOfNotNull(event.date, event.time, event.status).joinToString(" • "),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    if (event.sport == "American Football" && event.eventUrl != null) {
-                        TextButton(onClick = { runCatching { uriHandler.openUri(event.eventUrl) } }) {
-                            Text("Open ESPN event")
-                        }
-                    } else {
-                        TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
-                            Text("Event Details")
-                        }
-                    }
+                    EventDetailsButton(event, onOpenEvent = directoryViewModel::openEvent)
                 }
             }
         }
+        item(key = "sports_teams") { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(8.dp))
         Text("My Teams", style = MaterialTheme.typography.headlineSmall)
         if (directory.favoriteTeams.isEmpty()) {
@@ -309,12 +275,12 @@ fun SportsScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(team.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                listOf(team.league, team.sport, team.country).filter { it.isNotBlank() }.joinToString(" • "),
+                                teamSummary(team.league, team.sport, team.country),
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            TextButton(onClick = { directoryViewModel.openTeam(team.id) }) { Text("Team Profile") }
+                            TextButton(onClick = { directoryViewModel.openTeam(team.id, team.name, team.sport, team.league) }) { Text("Team Profile") }
                             TextButton(onClick = {
                                 directoryViewModel.setFavorite(
                                     SportsTeam(team.id, team.name, team.sport, team.league, team.country, team.badgeUrl),
@@ -327,7 +293,7 @@ fun SportsScreen(
             }
         }
         Text("Find Team", style = MaterialTheme.typography.headlineSmall)
-        Text("Search the team directory, then save your team to My Teams.", style = MaterialTheme.typography.bodyMedium)
+        Text("Search by city or team name, then tap Add to save it to My Teams.", style = MaterialTheme.typography.bodyMedium)
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = teamQuery,
@@ -378,12 +344,13 @@ fun SportsScreen(
                                 )
                                 // Keep every provider result available in a bounded, scrollable list.
                                 directory.teams.forEach { team ->
+                                    val saved = team.id in directory.favoriteTeamIds
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(
                                         onClick = {
-                                            showTeamResults = false
-                                            directoryViewModel.openTeam(team.id)
+                                            directoryViewModel.openTeam(team.id, team.name, team.sport, team.league)
                                         },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.weight(1f)
                                     ) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
@@ -391,11 +358,14 @@ fun SportsScreen(
                                         ) {
                                             Text(team.name, style = MaterialTheme.typography.titleSmall)
                                             Text(
-                                                listOf(team.league, team.sport, team.country)
-                                                    .filter { it.isNotBlank() }.joinToString(" • "),
+                                                teamSummary(team.league, team.sport, team.country),
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                         }
+                                    }
+                                    TextButton(onClick = { directoryViewModel.setFavorite(team, !saved) }) {
+                                        Text(if (saved) "Remove" else "Add")
+                                    }
                                     }
                                 }
                             }
@@ -416,12 +386,15 @@ fun SportsScreen(
                     showTeamResults = true
                 },
                 enabled = teamQuery.trim().length >= 2 && !directory.searching
-            ) { Text(if (directory.searching) "Searching…" else "Find team") }
+            ) { ButtonLabel(if (directory.searching) "Searching…" else "Find team") }
+            OutlinedButton(
+                onClick = {
+                    showTeamResults = true
+                    directoryViewModel.browseNflTeams()
+                },
+                enabled = !directory.searching
+            ) { Text("NFL teams") }
             if (directory.searching) CircularProgressIndicator()
-        }
-        directory.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (showTeamResults && !directory.searching && directory.teams.isEmpty() && directory.error == null) {
-            Text("No matching teams found. Try another spelling.", style = MaterialTheme.typography.bodySmall)
         }
         Text("League Standings", style = MaterialTheme.typography.headlineSmall)
         Text("Enter a TheSportsDB league ID. Featured soccer leagues have the broadest free-tier table coverage.",
@@ -433,7 +406,7 @@ fun SportsScreen(
             singleLine = true
         )
         Button(onClick = { directoryViewModel.loadStandings(leagueId) },
-            enabled = leagueId.isNotBlank() && !directory.standingsLoading) { Text("Load Standings") }
+            enabled = leagueId.isNotBlank() && !directory.standingsLoading) { ButtonLabel("Load Standings") }
         if (directory.standingsLoading) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 CircularProgressIndicator()
@@ -473,6 +446,56 @@ fun SportsScreen(
                 }
             }
         }
+        Text("Sports settings", style = MaterialTheme.typography.headlineSmall)
+        val topSportsTickerEnabled by preferences.sportsHomeTopBarEnabled.collectAsState(initial = true)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Top Sports on Home", style = MaterialTheme.typography.titleMedium)
+                    Text("Show the horizontally scrolling sports strip at the top of Home.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = topSportsTickerEnabled,
+                    onCheckedChange = { enabled -> scope.launch { preferences.setSportsHomeTopBarEnabled(enabled) } }
+                )
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Favorite team alerts", style = MaterialTheme.typography.titleMedium)
+                    Text("Get score changes and final results for My Teams. Checks run about every 15 minutes.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = teamAlertsEnabled,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) {
+                            scope.launch { preferences.setSportsTeamNotificationsEnabled(false) }
+                        } else if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            scope.launch { preferences.setSportsTeamNotificationsEnabled(true) }
+                        }
+                    }
+                )
+            }
+        }
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Home screen game popups", style = MaterialTheme.typography.titleMedium)
@@ -483,8 +506,9 @@ fun SportsScreen(
                 SportsPopupPreference("Score changes", popupScores) { scope.launch { preferences.setSportsHomePopupScores(it) } }
             }
         }
-        Text("Data provided by TheSportsDB free schedule and directory services. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
+        Text("Data provided by ESPN and TheSportsDB. Live-score availability depends on the provider and is not guaranteed.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onManageSources) { Text("Manage Sports Sources") }
+        } }
     }
 
     if (directory.eventDetailsLoading || directory.eventDetailsError != null || directory.selectedEvent != null) {
@@ -560,6 +584,7 @@ fun SportsScreen(
                             color = MaterialTheme.colorScheme.error
                         )
                         team != null -> {
+                            if (team.record.isNotBlank()) Text(team.record, style = MaterialTheme.typography.titleMedium)
                             if (team.league.isNotBlank()) Text("League: ${team.league}")
                             if (team.formed.isNotBlank()) Text("Founded: ${team.formed}")
                             if (team.stadium.isNotBlank()) Text("Stadium: ${team.stadium}")
@@ -576,7 +601,7 @@ fun SportsScreen(
                                         SportsTeam(
                                             id = team.id,
                                             name = team.name,
-                                            sport = "",
+                                            sport = team.sport,
                                             league = team.league,
                                             country = "",
                                             badgeUrl = team.badgeUrl
@@ -599,9 +624,7 @@ fun SportsScreen(
                                                 .filter { it.isNotBlank() }.joinToString(" • "),
                                             style = MaterialTheme.typography.bodyMedium
                                         )
-                                        TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
-                                            Text("Event Details")
-                                        }
+                                        EventDetailsButton(event, onOpenEvent = directoryViewModel::openEvent)
                                     }
                                 }
                             }
@@ -618,9 +641,7 @@ fun SportsScreen(
                                                 .filter { it.isNotBlank() }.joinToString(" • "),
                                             style = MaterialTheme.typography.bodyMedium
                                         )
-                                        TextButton(onClick = { directoryViewModel.openEvent(event.id) }) {
-                                            Text("Event Details")
-                                        }
+                                        EventDetailsButton(event, onOpenEvent = directoryViewModel::openEvent)
                                     }
                                 }
                             }
@@ -702,6 +723,27 @@ fun SportsScreen(
     }
 }
 
+/** League, sport and country on one line. The home country is left out as it adds nothing. */
+internal fun teamSummary(league: String, sport: String, country: String): String =
+    listOf(league, sport, country.takeUnless { it.lowercase() in setOf("united states", "usa", "us") }.orEmpty())
+        .filter { it.isNotBlank() }.joinToString(" • ")
+
+/** ESPN events open on ESPN; their IDs mean nothing to the TheSportsDB details lookup. */
+/** The theme's label style is always white, which cannot be read on a filled white button. */
+@Composable
+private fun ButtonLabel(text: String) = Text(text, color = LocalContentColor.current)
+
+@Composable
+private fun EventDetailsButton(event: TheSportsDbEvent, onOpenEvent: (String) -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    when {
+        event.eventUrl != null -> TextButton(onClick = { runCatching { uriHandler.openUri(event.eventUrl) } }) {
+            Text("Open on ESPN")
+        }
+        !event.fromEspn -> TextButton(onClick = { onOpenEvent(event.id) }) { Text("Event Details") }
+    }
+}
+
 @Composable
 fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerViewModel = viewModel()) {
     val repositoryUrls by viewModel.repositoryUrls.collectAsState()
@@ -724,12 +766,12 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
             Text("Sports Sources", style = MaterialTheme.typography.headlineMedium)
         }
         Text("Sports providers are managed separately from movie and TV plugins.", style = MaterialTheme.typography.bodyMedium)
-        Button(onClick = { showAddDialog = true }, enabled = !busy) { Text("Add Sports Repository") }
+        Button(onClick = { showAddDialog = true }, enabled = !busy) { ButtonLabel("Add Sports Repository") }
         val availableProviders = entries.values.flatMap { entry -> entry.manifest?.plugins.orEmpty().map { plugin -> entry.url to plugin } }
         val notInstalledCount = availableProviders.count { (url, plugin) -> viewModel.providerKey(url, plugin.id) !in installed }
         if (availableProviders.isNotEmpty()) {
             Button(onClick = { availableProviders.forEach { (url, plugin) -> viewModel.installProvider(url, plugin.id) } }, enabled = notInstalledCount > 0) {
-                Text(if (notInstalledCount == 0) "All providers added" else "Add All ($notInstalledCount)")
+                ButtonLabel(if (notInstalledCount == 0) "All providers added" else "Add All ($notInstalledCount)")
             }
             Text("Set Up All checks each provider API first. Only reachable providers are added; failed checks show an error and can be retried.", style = MaterialTheme.typography.bodySmall)
         }
@@ -780,7 +822,7 @@ fun SportsSourcesScreen(onBack: () -> Unit, viewModel: SportsRepositoryManagerVi
                                             enabled = !isInstalled && !isCheckingProvider,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(when {
+                                            ButtonLabel(when {
                                                 isInstalled -> "Connected"
                                                 isCheckingProvider -> "Checking provider…"
                                                 else -> "Set Up"

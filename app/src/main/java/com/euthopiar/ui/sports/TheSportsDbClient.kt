@@ -4,7 +4,13 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.net.URLEncoder
 
 /**
@@ -23,13 +29,50 @@ data class TheSportsDbEvent(
     val date: String,
     val time: String?,
     val status: String?,
-    val eventUrl: String? = null
+    val eventUrl: String? = null,
+    /** Kickoff instant, when the provider supplies one. Used for ordering. */
+    val startEpochMillis: Long? = null,
+    /** True when [id] is an ESPN ID, which TheSportsDB lookups cannot resolve. */
+    val fromEspn: Boolean = false
 )
+
+/** Converts TheSportsDB's UTC date and time ("2026-12-26", "01:15:00") to [zone]. */
+internal fun TheSportsDbEvent.inZone(zone: ZoneId): TheSportsDbEvent {
+    val start: Instant = runCatching {
+        LocalDateTime.parse("${date}T${time.orEmpty().take(8)}").toInstant(ZoneOffset.UTC)
+    }.getOrNull() ?: return this
+    val local = start.atZone(zone)
+    return copy(
+        date = local.toLocalDate().toString(),
+        time = local.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US)),
+        startEpochMillis = start.toEpochMilli()
+    )
+}
 
 class TheSportsDbClient(
     private val apiKey: String = FREE_API_KEY
 ) {
-    fun eventsForDate(date: String, sport: String? = null): List<TheSportsDbEvent> {
+    /** Games on [date] in the device's time zone. TheSportsDB files events under their UTC date. */
+    fun eventsForLocalDate(
+        date: LocalDate,
+        sport: String?,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): List<TheSportsDbEvent> {
+        val start = date.atStartOfDay(zone).withZoneSameInstant(ZoneOffset.UTC).toLocalDate()
+        val end = date.plusDays(1).atStartOfDay(zone).minusSeconds(1)
+            .withZoneSameInstant(ZoneOffset.UTC).toLocalDate()
+        val results = listOf(start, end).distinct().map { day ->
+            runCatching { eventsForDate(day.toString(), sport) }
+        }
+        if (results.all { it.isFailure }) throw results.first().exceptionOrNull()!!
+        return results.flatMap { it.getOrDefault(emptyList()) }
+            .map { it.inZone(zone) }
+            .filter { it.date == date.toString() }
+            .distinctBy { it.id }
+            .sortedWith(compareBy(nullsLast()) { it.startEpochMillis })
+    }
+
+    private fun eventsForDate(date: String, sport: String?): List<TheSportsDbEvent> {
         require(runCatching { LocalDate.parse(date) }.isSuccess) { "Date must use YYYY-MM-DD." }
         require(apiKey.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Invalid sports provider key." }
         require(sport == null || sport.length <= 60) { "Sport filter is too long." }

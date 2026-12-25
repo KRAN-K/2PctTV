@@ -6,6 +6,9 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,11 +26,13 @@ data class SportsFeedState(
     val error: String? = null
 )
 
-class SportsFeedViewModel(
-    private val client: TheSportsDbClient = TheSportsDbClient(),
+class SportsFeedViewModel internal constructor(
+    private val client: TheSportsDbClient,
     private val liveClient: ApiFootballClient = ApiFootballClient(),
-    private val americanFootballClient: AmericanFootballClient = AmericanFootballClient()
+    private val espnClient: EspnSportsClient = EspnSportsClient()
 ) : ViewModel() {
+    constructor() : this(TheSportsDbClient())
+
     private val _state = MutableStateFlow(SportsFeedState())
     val state: StateFlow<SportsFeedState> = _state
 
@@ -38,7 +43,8 @@ class SportsFeedViewModel(
 
     fun selectSport(sport: String?) {
         if (_state.value.selectedSport == sport) return
-        _state.value = _state.value.copy(selectedSport = sport)
+        // Drop the previous sport's games so they never appear under the new heading.
+        _state.value = _state.value.copy(selectedSport = sport, events = emptyList())
         if (liveRefreshJob?.isActive == true) loadLiveOnce()
         else loadDate(_state.value.date)
     }
@@ -46,13 +52,11 @@ class SportsFeedViewModel(
     fun loadDate(date: LocalDate = _state.value.date) {
         loadJob?.cancel()
         val sport = _state.value.selectedSport
-        _state.value = _state.value.copy(loading = true, date = date, error = null)
+        val shown = if (date == _state.value.date) _state.value.events else emptyList()
+        _state.value = _state.value.copy(loading = shown.isEmpty(), date = date, events = shown, error = null)
         loadJob = viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    if (sport == "American Football") americanFootballClient.eventsForDate(date)
-                    else client.eventsForDate(date.toString(), sport)
-                }
+                eventsForDate(sport, date)
             }.onSuccess { events ->
                 _state.value = _state.value.copy(loading = false, events = events, error = null)
             }.onFailure { error ->
@@ -77,6 +81,24 @@ class SportsFeedViewModel(
         }
     }
 
+    /** Returns from the live feed to the full day, which the live feed had replaced. */
+    fun showSchedule() {
+        if (liveRefreshJob == null) return
+        stopLiveUpdates()
+        loadDate(_state.value.date)
+    }
+
+    /** Updates scores in the full-day view while one of today's games is being played. */
+    fun refreshScoresIfPlaying() {
+        val current = _state.value
+        if (liveRefreshJob != null || current.date != LocalDate.now()) return
+        if (current.events.any { isGameStatusActive(it.status) }) loadDate(current.date)
+    }
+
+    fun retry() {
+        if (liveRefreshJob != null) loadLiveOnce() else loadDate()
+    }
+
     fun stopLiveUpdates() {
         liveRefreshJob?.cancel()
         liveRefreshJob = null
@@ -85,17 +107,12 @@ class SportsFeedViewModel(
     private fun loadLiveOnce() {
         loadJob?.cancel()
         val today = LocalDate.now()
-        _state.value = _state.value.copy(loading = true, date = today, error = null)
+        // Keep current scores on screen during the once-a-minute refresh.
+        val shown = _state.value.events.filter { isGameStatusActive(it.status) }
+        _state.value = _state.value.copy(loading = shown.isEmpty(), date = today, events = shown, error = null)
         loadJob = viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    when (_state.value.selectedSport) {
-                        "American Football" -> americanFootballClient.liveEvents()
-                        "Soccer" -> liveClient.liveFixtures()
-                        else -> client.eventsForDate(LocalDate.now().toString(), _state.value.selectedSport)
-                            .filter { isGameStatusActive(it.status) }
-                    }
-                }
+                liveEvents(_state.value.selectedSport)
             }.onSuccess { events ->
                 _state.value = _state.value.copy(loading = false, events = events, error = null)
             }.onFailure { error ->
@@ -107,6 +124,36 @@ class SportsFeedViewModel(
                 )
             }
         }
+    }
+
+    private suspend fun eventsForDate(sport: String?, date: LocalDate): List<TheSportsDbEvent> = when {
+        sport == null -> allSports { eventsForDate(it, date) }
+        EspnLeague.covers(sport) -> espnClient.eventsForDate(sport, date)
+        else -> withContext(Dispatchers.IO) { client.eventsForLocalDate(date, sport) }
+    }
+
+    private suspend fun liveEvents(sport: String?): List<TheSportsDbEvent> = when {
+        sport == null -> allSports { liveEvents(it) }
+        sport == "Soccer" -> try {
+            espnClient.liveEvents(sport)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            // The hosted sports server is only a backup; soccer must not depend on it.
+            withContext(Dispatchers.IO) { runCatching { liveClient.liveFixtures() }.getOrElse { throw error } }
+        }
+        EspnLeague.covers(sport) -> espnClient.liveEvents(sport)
+        else -> withContext(Dispatchers.IO) { client.eventsForLocalDate(LocalDate.now(), sport) }
+            .filter { isGameStatusActive(it.status) }
+    }
+
+    /** Loads every sport at once, football first. Fails only when no sport could be loaded. */
+    private suspend fun allSports(
+        load: suspend (String) -> List<TheSportsDbEvent>
+    ): List<TheSportsDbEvent> = coroutineScope {
+        val results = SPORTS.map { sport -> async { runCatching { load(sport) } } }.awaitAll()
+        if (results.all { it.isFailure }) throw results.first().exceptionOrNull()!!
+        results.flatMap { it.getOrDefault(emptyList()) }
     }
 
     fun previousDay() = loadDate(_state.value.date.minusDays(1))
@@ -121,5 +168,10 @@ class SportsFeedViewModel(
 
     companion object {
         private const val LIVE_REFRESH_INTERVAL_MS = 60_000L
+
+        /** Provider names in display order. Football is always first. */
+        val SPORTS = listOf(
+            "American Football", "Basketball", "Baseball", "Ice Hockey", "Soccer", "Tennis", "Motorsport"
+        )
     }
 }
