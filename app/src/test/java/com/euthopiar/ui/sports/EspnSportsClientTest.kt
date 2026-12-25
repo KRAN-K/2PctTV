@@ -90,6 +90,23 @@ class EspnSportsClientTest {
     }
 
     @Test
+    fun readsWhoCarriesTheGameWithoutRadio() {
+        fun channel(type: String, market: String, name: String) =
+            """{"type":{"shortName":"$type"},"market":{"type":"$market"},"media":{"shortName":"$name"}}"""
+        val channels = listOf(
+            channel("TV", "Home", "NESN"), channel("Radio", "National", "ERADM"), channel("Streaming", "National", "ESPN+")
+        ).joinToString()
+        fun read(competition: String) = EspnSportsClient.parseScoreboard(
+            """{"events":[{"id":"1","date":"2026-12-25T21:30Z","name":"A at B","competitions":[{$competition}]}]}""",
+            EspnLeague.NHL, losAngeles
+        ).single().broadcasts
+        val expected = listOf(SportsBroadcast("ESPN+", true), SportsBroadcast("NESN", false))
+        assertEquals(expected, read(""""broadcasts":[{"market":"national","names":["ESPN+"]}],"geoBroadcasts":[$channels]"""))
+        assertEquals("team schedules", expected, read(""""broadcasts":[$channels]"""))
+        assertTrue(read(""""broadcasts":[]""").isEmpty())
+    }
+
+    @Test
     fun unconfirmedKickoffShowsItsRealDateWithoutAFakeTime() {
         val game = parse(event("1", "2027-01-10T05:00Z", "pre", "TBD", extra = "\"timeValid\": false,")).single()
         assertEquals("2027-01-10", game.date)

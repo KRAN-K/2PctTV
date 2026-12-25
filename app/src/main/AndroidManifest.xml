@@ -19,6 +19,16 @@
 
     <queries>
         <package android:name="org.videolan.vlc" />
+        <!-- Official broadcasters opened from a game's "Where to watch". -->
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.netflix.ninja" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="com.amazon.amazonvideo.livingroom" />
+        <package android:name="com.peacocktv.peacockandroid" />
+        <package android:name="com.cbs.app" />
+        <package android:name="com.cbs.ott" />
+        <package android:name="com.espn.score_center" />
+        <package android:name="com.gotv.nflgamecenter.us.lite" />
         <package android:name="com.mxtech.videoplayer.ad" />
         <package android:name="com.mxtech.videoplayer.pro" />
         <package android:name="com.brouken.player" />

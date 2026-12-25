@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -99,6 +100,7 @@ fun SportsGameDetails(
                     textAlign = TextAlign.Center
                 )
                 if (canWatch(event)) {
+                    WhereToWatch(event.broadcasts)
                     Button(
                         onClick = viewModel::findStreams,
                         enabled = !state.searching,
@@ -117,11 +119,33 @@ fun SportsGameDetails(
                     state.result?.let { WatchResult(it, event, onPlay = { option -> onPlay(event, option) }, onManageAddons) }
                 }
                 if (event.fromEspn && event.eventUrl != null) {
-                    TextButton(onClick = { runCatching { uriHandler.openUri(event.eventUrl) } }) { Text("Open on ESPN") }
+                    TextButton(onClick = { runCatching { uriHandler.openUri(event.eventUrl) } }) { Text("Game page on ESPN") }
                 }
                 if (!event.fromEspn && onMoreDetails != null) {
                     TextButton(onClick = { onMoreDetails(event) }) { Text("More details") }
                 }
+            }
+        }
+    }
+}
+
+/** The game's official channels, with a button for each national service that has its own app or site. */
+@Composable
+private fun WhereToWatch(broadcasts: List<SportsBroadcast>) {
+    if (broadcasts.isEmpty()) return
+    val context = LocalContext.current
+    val (national, local) = broadcasts.partition { it.national }
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Where to watch in the US", style = MaterialTheme.typography.bodySmall)
+            if (national.isNotEmpty()) {
+                Text(national.joinToString(" • ") { it.name }, style = MaterialTheme.typography.titleMedium)
+            }
+            if (local.isNotEmpty()) {
+                Text("Local: ${local.joinToString(" • ") { it.name }}", style = MaterialTheme.typography.bodyMedium)
+            }
+            broadcastServices(broadcasts).forEach { service ->
+                OutlinedButton(onClick = { openBroadcastService(context, service) }) { Text("Open ${service.label}") }
             }
         }
     }

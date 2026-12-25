@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.euthopiar.data.preferences.PreferencesRepository
+import com.euthopiar.ui.home.MatchupRow
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +58,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
+
+/** Games on now, then the rest in their existing order. */
+internal fun liveFirst(events: List<TheSportsDbEvent>): List<TheSportsDbEvent> =
+    events.sortedByDescending { isGameStatusActive(it.status) }
 
 @Composable
 fun SportsScreen(
@@ -132,8 +137,9 @@ fun SportsScreen(
         "Live" -> feed.events
         "Results" -> feed.events.filter { event -> isCompletedSportsStatus(event.status) }
         "Upcoming" -> feed.events.filter { event -> isUpcomingSportsStatus(event.status) }
-        else -> feed.events
+        else -> liveFirst(feed.events)
     }
+    val liveNow = feed.events.filter { isGameStatusActive(it.status) }
 
     // A busy day has well over a hundred games, so only the visible cards are composed.
     LazyColumn(
@@ -144,6 +150,11 @@ fun SportsScreen(
         item(key = "sports_controls") { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Sports", style = MaterialTheme.typography.headlineLarge)
         Text("Schedules, scores and teams in one place.", style = MaterialTheme.typography.bodyLarge)
+        // The filters push the game list below the first screen, so games on now also get a row up here.
+        if (selectedFilter == "All" && liveNow.isNotEmpty()) {
+            Text("Live now", style = MaterialTheme.typography.titleMedium)
+            MatchupRow(liveNow, watchViewModel::open, contentPadding = PaddingValues(0.dp))
+        }
         if (selectedFilter == "Live") {
             Text(
                 "Live scores: ${feed.selectedSport?.let(::sportLabel) ?: "All sports"}. Scores refresh automatically about once per minute.",

@@ -309,9 +309,23 @@ internal class EspnSportsClient(
                 startEpochMillis = start?.toEpochMilli(),
                 fromEspn = true,
                 homeBadge = homeBadge,
-                awayBadge = awayBadge
+                awayBadge = awayBadge,
+                broadcasts = parseBroadcasts(competition)
             )
         }
+
+        /** Scoreboards list these under "geoBroadcasts"; team schedules put the same objects in "broadcasts". */
+        private fun parseBroadcasts(competition: JSONObject): List<SportsBroadcast> =
+            listOf("geoBroadcasts", "broadcasts")
+                .map { key ->
+                    competition.optJSONArray(key).objects().mapNotNull { entry ->
+                        if (entry.optJSONObject("type")?.optString("shortName").equals("Radio", ignoreCase = true)) return@mapNotNull null
+                        val name = entry.optJSONObject("media")?.text("shortName") ?: return@mapNotNull null
+                        SportsBroadcast(name, entry.optJSONObject("market")?.optString("type").equals("National", ignoreCase = true))
+                    }
+                }
+                .firstOrNull { it.isNotEmpty() }.orEmpty()
+                .distinctBy { it.name }.sortedByDescending { it.national }
 
         /**
          * ESPN's label is a clock ("2nd 4:25") or a date ("12/25 - 1:00 PM EST"), which says nothing

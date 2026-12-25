@@ -110,10 +110,14 @@ internal fun HomeSportsStrip(
 
 /** A scrolling row of matchup cards in the teams' colors. */
 @Composable
-internal fun MatchupRow(events: List<TheSportsDbEvent>, onOpenGame: (TheSportsDbEvent) -> Unit) {
+internal fun MatchupRow(
+    events: List<TheSportsDbEvent>,
+    onOpenGame: (TheSportsDbEvent) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp)
+) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(events, key = { "${it.sport}_${it.id}" }) { MatchupCard(it, onOpenGame) }
