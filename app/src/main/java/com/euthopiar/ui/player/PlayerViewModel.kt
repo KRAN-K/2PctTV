@@ -6067,7 +6067,8 @@ class PlayerViewModel(
 
     internal fun deduplicateAndSortServers(
         options: List<ServerSourceOption>,
-        hasDebrid: Boolean = isUserDebridActive()
+        hasDebrid: Boolean = isUserDebridActive(),
+        preferredHeight: Int = sortPrefHeight
     ): List<ServerSourceOption> {
         if (options.isEmpty()) return emptyList()
 
@@ -6163,7 +6164,7 @@ class PlayerViewModel(
         // A wrong-title release can therefore never outrank a verified one just for being 4K.
         val userScores: Map<String, Double> = tier1Deduped.associate { opt ->
             val cachedBonus = if (hasDebrid && (opt.isCached || opt.streamSource.isCached)) 150.0 else 0.0
-            opt.id to (scoreServerForInitialAutoPlay(opt, hasDebrid, sortPrefHeight) + cachedBonus)
+            opt.id to (scoreServerForInitialAutoPlay(opt, hasDebrid, preferredHeight) + cachedBonus)
         }
         return tier1Deduped.sortedWith(
             compareBy<ServerSourceOption> { opt ->

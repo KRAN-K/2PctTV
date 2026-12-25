@@ -86,26 +86,6 @@ class TieredStreamSelectionTest {
         assertEquals("Merged codec should be preserved", "HEVC", merged.codec)
     }
 
-    /** The view model picks up the saved quality asynchronously, so sort until it has. */
-    private fun sortPreferring4k(vm: PlayerViewModel, options: List<ServerSourceOption>): List<ServerSourceOption> {
-        val preferences = com.euthopiar.data.preferences.PreferencesRepository.getInstance(
-            androidx.test.core.app.ApplicationProvider.getApplicationContext()
-        )
-        kotlinx.coroutines.runBlocking { preferences.setDefaultQuality("4K") }
-        try {
-            val start = System.currentTimeMillis()
-            var sorted = vm.deduplicateAndSortServers(options)
-            while (!sorted.first().resolutionLabel.startsWith("4K") && System.currentTimeMillis() - start < 3000L) {
-                org.robolectric.shadows.ShadowLooper.idleMainLooper()
-                Thread.sleep(20L)
-                sorted = vm.deduplicateAndSortServers(options)
-            }
-            return sorted
-        } finally {
-            kotlinx.coroutines.runBlocking { preferences.setDefaultQuality("Auto") }
-        }
-    }
-
     @Test
     fun testDeduplicateAndSortServersPreservesDistinctVariantsAndSortsHierarchy() {
         val vm = getViewModel()
@@ -144,7 +124,7 @@ class TieredStreamSelectionTest {
         assertEquals(
             "4K must rank first once the user prefers it",
             "4k",
-            sortPreferring4k(vm, listOf(opt1080p, opt4k)).first().id
+            vm.deduplicateAndSortServers(listOf(opt1080p, opt4k), preferredHeight = 2160).first().id
         )
     }
 

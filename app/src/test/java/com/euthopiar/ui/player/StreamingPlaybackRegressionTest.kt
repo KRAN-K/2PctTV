@@ -447,27 +447,7 @@ class StreamingPlaybackRegressionTest {
 
         // Preferring 4K puts both 4K variants first. The Dolby Vision remux follows the WEB-DL
         // because heavy and Dolby Vision-only files are harder to play.
-        assertEquals(listOf("webdl_4k", "remux_4k"), sortPreferring4k(vm, allOptions).take(2).map { it.id })
-    }
-
-    /** The view model picks up the saved quality asynchronously, so sort until it has. */
-    private fun sortPreferring4k(vm: PlayerViewModel, options: List<ServerSourceOption>): List<ServerSourceOption> {
-        val preferences = com.euthopiar.data.preferences.PreferencesRepository.getInstance(
-            androidx.test.core.app.ApplicationProvider.getApplicationContext()
-        )
-        kotlinx.coroutines.runBlocking { preferences.setDefaultQuality("4K") }
-        try {
-            val start = System.currentTimeMillis()
-            var sorted = vm.deduplicateAndSortServers(options)
-            while (!sorted.first().resolutionLabel.startsWith("4K") && System.currentTimeMillis() - start < 3000L) {
-                org.robolectric.shadows.ShadowLooper.idleMainLooper()
-                Thread.sleep(20L)
-                sorted = vm.deduplicateAndSortServers(options)
-            }
-            return sorted
-        } finally {
-            kotlinx.coroutines.runBlocking { preferences.setDefaultQuality("Auto") }
-        }
+        assertEquals(listOf("webdl_4k", "remux_4k"), vm.deduplicateAndSortServers(allOptions, preferredHeight = 2160).take(2).map { it.id })
     }
 
     @Test

@@ -33,7 +33,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -157,12 +159,18 @@ class HomeSportsScreenTest {
         val preferences = PreferencesRepository.getInstance(ApplicationProvider.getApplicationContext())
         showHome()
         waitForText("Top sports")
-        runBlocking { preferences.setSportsHomeTopBarEnabled(false) }
         try {
+            saveTickerSetting(preferences, false)
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Top sports").fetchSemanticsNodes().isEmpty() }
         } finally {
-            runBlocking { preferences.setSportsHomeTopBarEnabled(true) }
+            saveTickerSetting(preferences, true)
         }
+    }
+
+    /** Saves away from the main thread. Blocking it can deadlock with the screen's own saves. */
+    private fun saveTickerSetting(preferences: PreferencesRepository, enabled: Boolean) {
+        val save = CoroutineScope(Dispatchers.IO).launch { preferences.setSportsHomeTopBarEnabled(enabled) }
+        compose.waitUntil(10_000) { save.isCompleted }
     }
 
     @Test
