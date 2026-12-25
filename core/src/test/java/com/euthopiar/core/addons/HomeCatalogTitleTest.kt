@@ -23,4 +23,16 @@ class HomeCatalogTitleTest {
     fun preservesNamesThatContainUsAsPartOfAnotherWord() {
         assertEquals("Australia Movies", formatHomeCatalogTitle("Australia Movies", "movie"))
     }
+
+    @Test
+    fun preservesTheWordUsInsideRealTitles() {
+        assertEquals("The Last of Us (Series)", formatHomeCatalogTitle("The Last of Us", "series"))
+    }
+
+    @Test
+    fun removesLeftoverBracketsAndPrepositions() {
+        assertEquals("Netflix (Movies)", formatHomeCatalogTitle("Netflix (US)", "movie"))
+        assertEquals("Trending (Movies)", formatHomeCatalogTitle("Trending in the United States", "movie"))
+        assertEquals("Movies", formatHomeCatalogTitle("US", "movie"))
+    }
 }
