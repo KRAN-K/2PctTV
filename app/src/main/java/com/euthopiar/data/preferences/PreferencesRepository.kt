@@ -117,6 +117,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val FIRST_DOWNLOAD_ALERT_DISMISSED = booleanPreferencesKey("first_download_alert_dismissed")
         val REPOSITORY_URLS = stringSetPreferencesKey("repository_urls")
         val SPORTS_REPOSITORY_URLS = stringSetPreferencesKey("sports_repository_urls")
+        val SPORTS_M3U_PLAYLIST_URL = stringPreferencesKey("sports_m3u_playlist_url")
         val INSTALLED_SPORTS_PROVIDERS = stringSetPreferencesKey("installed_sports_providers")
         val FAVORITE_SPORTS_TEAMS = stringSetPreferencesKey("favorite_sports_teams")
         val FAVORITE_SPORTS_TEAM_DETAILS = stringPreferencesKey("favorite_sports_team_details")
@@ -465,6 +466,20 @@ class PreferencesRepository private constructor(private val context: Context) {
 
     suspend fun setSportsHomeTopBarEnabled(enabled: Boolean) {
         context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_TOP_BAR_ENABLED] = enabled }
+    }
+
+    /** Optional user-configured M3U playlist used by the sports channel matcher. */
+    val sportsM3uPlaylistUrl: Flow<String> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_M3U_PLAYLIST_URL].orEmpty() }
+        .distinctUntilChanged()
+
+    suspend fun setSportsM3uPlaylistUrl(url: String) {
+        context.preferencesDataStore.edit { preferences ->
+            val normalized = url.trim()
+            if (normalized.isBlank()) preferences.remove(PreferencesKeys.SPORTS_M3U_PLAYLIST_URL)
+            else preferences[PreferencesKeys.SPORTS_M3U_PLAYLIST_URL] = normalized
+        }
     }
 
     val sportsHomePopupLive: Flow<Boolean> = context.preferencesDataStore.data
