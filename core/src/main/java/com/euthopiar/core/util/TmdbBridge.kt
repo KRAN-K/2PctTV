@@ -2215,31 +2215,31 @@ object TmdbBridge {
             feeds
         } else {
             val feeds = mutableListOf<FeedDef>()
-            val cleanName = preset.cleanName
+            val regionPrefix = preset.sectionPrefix
             val langParam = preset.originalLanguages?.let { "with_original_language=$it&" } ?: ""
             val regionParam = preset.regionCode?.let { "region=$it&" } ?: ""
 
-            feeds.add(FeedDef("Trending in $cleanName", appendApiKey("$BASE_URL/discover/movie?${langParam}${regionParam}sort_by=popularity.desc&primary_release_date.lte=$todayStr", apiKey), resolveLogos = true, eyebrow = "SPOTLIGHT", subtitle = "Top trending $cleanName releases"))
-            feeds.add(FeedDef("Popular $cleanName Movies", appendApiKey("$BASE_URL/discover/movie?${langParam}sort_by=popularity.desc&primary_release_date.lte=$todayStr", apiKey), resolveLogos = false, eyebrow = "MOVIES", subtitle = "Most watched $cleanName films"))
+            feeds.add(FeedDef(if (regionPrefix.isBlank()) "Trending Now" else "Trending in ${preset.cleanName}", appendApiKey("$BASE_URL/discover/movie?${langParam}${regionParam}sort_by=popularity.desc&primary_release_date.lte=$todayStr", apiKey), resolveLogos = true, eyebrow = "SPOTLIGHT", subtitle = "Top trending ${regionPrefix}releases"))
+            feeds.add(FeedDef("Popular ${regionPrefix}Movies", appendApiKey("$BASE_URL/discover/movie?${langParam}sort_by=popularity.desc&primary_release_date.lte=$todayStr", apiKey), resolveLogos = false, eyebrow = "MOVIES", subtitle = "Most watched ${regionPrefix}films"))
             val streamingOttNetworks = "213|1024|3919|2739|3422|2590|4768|2162|3698|2235|3144|2420|2552"
             if (preset.isIndianRegion) {
-                feeds.add(FeedDef("Popular $cleanName Web Series", appendApiKey("$BASE_URL/discover/tv?${langParam}with_networks=$streamingOttNetworks&without_genres=10766&sort_by=popularity.desc", apiKey), resolveLogos = true, eyebrow = "WEB SERIES", subtitle = "Top rated $cleanName OTT originals & web series"))
-                feeds.add(FeedDef("$cleanName Television Serials", appendApiKey("$BASE_URL/discover/tv?${langParam}sort_by=popularity.desc&first_air_date.lte=$todayStr", apiKey), resolveLogos = false, eyebrow = "TV SERIALS", subtitle = "Daily broadcast serials & television shows"))
+                feeds.add(FeedDef("Popular ${regionPrefix}Web Series", appendApiKey("$BASE_URL/discover/tv?${langParam}with_networks=$streamingOttNetworks&without_genres=10766&sort_by=popularity.desc", apiKey), resolveLogos = true, eyebrow = "WEB SERIES", subtitle = "Top rated ${regionPrefix}OTT originals & web series"))
+                feeds.add(FeedDef("${regionPrefix}Television Serials", appendApiKey("$BASE_URL/discover/tv?${langParam}sort_by=popularity.desc&first_air_date.lte=$todayStr", apiKey), resolveLogos = false, eyebrow = "TV SERIALS", subtitle = "Daily broadcast serials & television shows"))
             } else {
-                feeds.add(FeedDef("Popular $cleanName Series", appendApiKey("$BASE_URL/discover/tv?${langParam}sort_by=popularity.desc&first_air_date.lte=$todayStr", apiKey), resolveLogos = true, eyebrow = "SERIES", subtitle = "Top rated $cleanName television & series"))
+                feeds.add(FeedDef("Popular ${regionPrefix}Series", appendApiKey("$BASE_URL/discover/tv?${langParam}sort_by=popularity.desc&first_air_date.lte=$todayStr", apiKey), resolveLogos = true, eyebrow = "SERIES", subtitle = "Top rated ${regionPrefix}television & series"))
             }
-            feeds.add(FeedDef("Top Rated $cleanName Cinema", appendApiKey("$BASE_URL/discover/movie?${langParam}sort_by=vote_average.desc&vote_count.gte=20", apiKey), resolveLogos = false, eyebrow = "TOP RATED", subtitle = "Critically acclaimed $cleanName titles"))
-            feeds.add(FeedDef("$cleanName Action Blockbusters", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=28,12&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "ACTION", subtitle = "Action & thrillers from $cleanName"))
-            feeds.add(FeedDef("$cleanName Thrillers & Suspense", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=53&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "THRILLER", subtitle = "Suspenseful mysteries & investigations"))
-            feeds.add(FeedDef("$cleanName Comedy Hits", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=35&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "COMEDY", subtitle = "Best comedies & lighthearted entertainment"))
-            feeds.add(FeedDef("$cleanName Romantic Stories", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=10749&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "ROMANCE", subtitle = "Love & romantic relationships"))
-            feeds.add(FeedDef("$cleanName Drama", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=18&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "DRAMA", subtitle = "Powerful narratives & character drama"))
-            feeds.add(FeedDef("$cleanName Family Entertainment", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=10751&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "FAMILY", subtitle = "Entertaining stories for everyone"))
-            feeds.add(FeedDef("$cleanName Crime & Mystery", appendApiKey("$BASE_URL/discover/tv?${langParam}with_genres=80,9648&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "CRIME", subtitle = "Dark mysteries & detective cases"))
-            feeds.add(FeedDef("$cleanName Sci-Fi & Fantasy", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=878,14&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "SCI-FI", subtitle = "Speculative fiction & adventures"))
-            feeds.add(FeedDef("$cleanName Horror & Supernatural", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=27&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "HORROR", subtitle = "Spine-chilling terror & supernatural mysteries"))
-            feeds.add(FeedDef("$cleanName Adventure & Epic Stories", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=12&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "ADVENTURE", subtitle = "Exciting journeys & quest sagas"))
-            feeds.add(FeedDef("All-Time $cleanName Classics", appendApiKey("$BASE_URL/discover/movie?${langParam}sort_by=vote_count.desc&primary_release_date.lte=2021-01-01", apiKey), resolveLogos = false, eyebrow = "CLASSICS", subtitle = "Timeless cinematic masterworks"))
+            feeds.add(FeedDef("Top Rated ${regionPrefix}Cinema", appendApiKey("$BASE_URL/discover/movie?${langParam}sort_by=vote_average.desc&vote_count.gte=20", apiKey), resolveLogos = false, eyebrow = "TOP RATED", subtitle = "Critically acclaimed ${regionPrefix}titles"))
+            feeds.add(FeedDef("${regionPrefix}Action Blockbusters", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=28,12&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "ACTION", subtitle = "High-energy ${regionPrefix}action & adventure"))
+            feeds.add(FeedDef("${regionPrefix}Thrillers & Suspense", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=53&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "THRILLER", subtitle = "Suspenseful mysteries & investigations"))
+            feeds.add(FeedDef("${regionPrefix}Comedy Hits", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=35&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "COMEDY", subtitle = "Best comedies & lighthearted entertainment"))
+            feeds.add(FeedDef("${regionPrefix}Romantic Stories", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=10749&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "ROMANCE", subtitle = "Love & romantic relationships"))
+            feeds.add(FeedDef("${regionPrefix}Drama", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=18&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "DRAMA", subtitle = "Powerful narratives & character drama"))
+            feeds.add(FeedDef("${regionPrefix}Family Entertainment", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=10751&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "FAMILY", subtitle = "Entertaining stories for everyone"))
+            feeds.add(FeedDef("${regionPrefix}Crime & Mystery", appendApiKey("$BASE_URL/discover/tv?${langParam}with_genres=80,9648&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "CRIME", subtitle = "Dark mysteries & detective cases"))
+            feeds.add(FeedDef("${regionPrefix}Sci-Fi & Fantasy", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=878,14&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "SCI-FI", subtitle = "Speculative fiction & adventures"))
+            feeds.add(FeedDef("${regionPrefix}Horror & Supernatural", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=27&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "HORROR", subtitle = "Spine-chilling terror & supernatural mysteries"))
+            feeds.add(FeedDef("${regionPrefix}Adventure & Epic Stories", appendApiKey("$BASE_URL/discover/movie?${langParam}with_genres=12&sort_by=popularity.desc", apiKey), resolveLogos = false, eyebrow = "ADVENTURE", subtitle = "Exciting journeys & quest sagas"))
+            feeds.add(FeedDef("All-Time ${regionPrefix}Classics", appendApiKey("$BASE_URL/discover/movie?${langParam}sort_by=vote_count.desc&primary_release_date.lte=2021-01-01", apiKey), resolveLogos = false, eyebrow = "CLASSICS", subtitle = "Timeless cinematic masterworks"))
             feeds
         }
     }

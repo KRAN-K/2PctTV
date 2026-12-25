@@ -21,12 +21,15 @@ enum class ContentRegionPreset(
     SOUTH_INDIA_MALAYALAM("south_india_ml", "India (South)", "Malayalam (Mollywood)", "Critically acclaimed Malayalam cinema & series", "IN", "IN", "ml", "Malayalam"),
     SOUTH_INDIA_KANNADA("south_india_kn", "India (South)", "Kannada (Sandalwood)", "Kannada blockbusters, theatrical releases & series", "IN", "IN", "kn", "Kannada"),
     NORTH_INDIA_HINDI("north_india_hi", "India (North)", "North India (Hindi / Punjabi)", "Bollywood, Hindi & Punjabi movies and series", "IN", "IN", "hi|pa", "North India"),
-    UNITED_STATES("us", "International", "US", "Hollywood & US network releases", "US", "US", "en", "US"),
+    UNITED_STATES("us", "International", "Hollywood", "English-language movies & network series", "US", "US", "en"),
     UNITED_KINGDOM("gb", "International", "United Kingdom", "British cinema & television", "GB", "GB", "en", "United Kingdom"),
     SOUTH_KOREA("kr", "International", "South Korea", "K-Dramas & Korean cinema", "KR", "KR", "ko", "South Korea"),
     JAPAN("jp", "International", "Japan", "Japanese cinema, anime & live-action", "JP", "JP", "ja", "Japan");
 
     val isIndianRegion: Boolean get() = regionCode == "IN" || countryGroup.startsWith("India")
+
+    /** Region word placed before section names; blank for the default region, which needs no qualifier. */
+    val sectionPrefix: String get() = if (this == UNITED_STATES) "" else "$cleanName "
 
     companion object {
         fun fromId(id: String?): ContentRegionPreset = entries.firstOrNull { it.id == id } ?: UNITED_STATES

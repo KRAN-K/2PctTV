@@ -84,6 +84,28 @@ fun buildSearchCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogD
             }
     }.distinctBy { it.key }
 
+private val UNITED_STATES_QUALIFIER = Regex("\\b(?:(?i:United\\s+States)|US)\\b")
+private val EMPTY_BRACKETS = Regex("\\(\\s*\\)|\\[\\s*]")
+private val DANGLING_PREPOSITION = Regex("\\s+(?:in|from|for|of)(?:\\s+the)?$", RegexOption.IGNORE_CASE)
+
+/**
+ * Removes "United States" and "US" from a section name. "US" only matches in capitals, so
+ * titles containing the word "us" ("The Last of Us") keep their full name.
+ */
+internal fun stripUnitedStatesQualifier(name: String): String {
+    if (!UNITED_STATES_QUALIFIER.containsMatchIn(name)) return name.trim()
+    return name
+        .replace(UNITED_STATES_QUALIFIER, " ")
+        .replace(EMPTY_BRACKETS, " ")
+        .replace(Regex("\\s{2,}"), " ")
+        .trim(' ', '-', '|', '•', ':', '&', ',', '/')
+        .replace(DANGLING_PREPOSITION, "")
+}
+
+/**
+ * Produces a user-facing section name without redundant country/region qualifiers.
+ * Catalog identity and provider data remain unchanged; only the displayed title is cleaned.
+ */
 fun formatHomeCatalogTitle(catalogName: String, type: String): String {
     val typeLabel = when (type.lowercase()) {
         "movie", "movies" -> "Movies"
@@ -91,17 +113,15 @@ fun formatHomeCatalogTitle(catalogName: String, type: String): String {
         "anime" -> "Anime"
         else -> type.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
     }
-    val cleanCatalogName = catalogName
-        .replace(Regex("\\bUnited\\s+States\\b", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("\\s{2,}"), " ")
-        .trim(' ', '-', '|', '•', ':')
-    return if (cleanCatalogName.contains(typeLabel, ignoreCase = true) ||
-        (type.equals("movie", ignoreCase = true) && cleanCatalogName.contains("movie", ignoreCase = true)) ||
-        (type.equals("series", ignoreCase = true) && (cleanCatalogName.contains("series", ignoreCase = true) || cleanCatalogName.contains("show", ignoreCase = true)))
+    val cleanCatalogName = stripUnitedStatesQualifier(catalogName)
+    val baseName = cleanCatalogName.ifBlank { typeLabel }
+    return if (baseName.contains(typeLabel, ignoreCase = true) ||
+        (type.equals("movie", ignoreCase = true) && baseName.contains("movie", ignoreCase = true)) ||
+        (type.equals("series", ignoreCase = true) && (baseName.contains("series", ignoreCase = true) || baseName.contains("show", ignoreCase = true)))
     ) {
-        cleanCatalogName
+        baseName
     } else {
-        "$cleanCatalogName ($typeLabel)"
+        "$baseName ($typeLabel)"
     }
 }
 
