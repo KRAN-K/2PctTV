@@ -80,6 +80,9 @@ fun SportsScreen(
     val popupUpcoming by preferences.sportsHomePopupUpcoming.collectAsState(initial = true)
     val popupUpdates by preferences.sportsHomePopupUpdates.collectAsState(initial = true)
     val popupScores by preferences.sportsHomePopupScores.collectAsState(initial = true)
+    val savedSportsM3uUrl by preferences.sportsM3uPlaylistUrl.collectAsState(initial = "")
+    var sportsM3uUrlDraft by remember { mutableStateOf("") }
+    LaunchedEffect(savedSportsM3uUrl) { sportsM3uUrlDraft = savedSportsM3uUrl }
     val teamAlertsEnabled by preferences.sportsTeamNotificationsEnabled.collectAsState(initial = false)
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) scope.launch { preferences.setSportsTeamNotificationsEnabled(true) }
@@ -462,6 +465,44 @@ fun SportsScreen(
             }
         }
         Text("Sports settings", style = MaterialTheme.typography.headlineSmall)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("M3U sports playlist", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Add an M3U/M3U8 playlist URL containing channels you are authorized to watch. Matching channels will be offered alongside sports add-ons.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = sportsM3uUrlDraft,
+                    onValueChange = { sportsM3uUrlDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Playlist URL") },
+                    placeholder = { Text("https://example.com/playlist.m3u8") },
+                    singleLine = true
+                )
+                val validPlaylistUrl = sportsM3uUrlDraft.isBlank() ||
+                    sportsM3uUrlDraft.trim().startsWith("https://", ignoreCase = true) ||
+                    sportsM3uUrlDraft.trim().startsWith("http://", ignoreCase = true)
+                if (!validPlaylistUrl) {
+                    Text("Enter an HTTP or HTTPS playlist URL.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { scope.launch { preferences.setSportsM3uPlaylistUrl(sportsM3uUrlDraft) } },
+                        enabled = validPlaylistUrl && sportsM3uUrlDraft.trim() != savedSportsM3uUrl
+                    ) { Text("Save playlist") }
+                    if (savedSportsM3uUrl.isNotBlank()) {
+                        OutlinedButton(onClick = {
+                            sportsM3uUrlDraft = ""
+                            scope.launch { preferences.setSportsM3uPlaylistUrl("") }
+                        }) { Text("Remove") }
+                    }
+                }
+            }
+        }
         val topSportsTickerEnabled by preferences.sportsHomeTopBarEnabled.collectAsState(initial = true)
         Card(
             modifier = Modifier.fillMaxWidth(),
