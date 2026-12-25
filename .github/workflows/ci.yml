@@ -1,48 +1,31 @@
-name: Euthopiar Staging CI
-
+name: Diagnose Home test crash
 on:
   push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main, develop ]
-
+    branches: [ claude/diag-home-test-crash ]
 jobs:
-  build-and-test:
-    name: Build & Test Staging
+  loop:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [ d34ee0d6c7f727ef29bb69c48d8204441fac71d7, 3f2a203 ]
+        copy: [ 1, 2, 3 ]
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Setup Gradle Cache
-        uses: gradle/actions/setup-gradle@v3
-
-      - name: Grant Execute Permission for Gradlew
-        run: chmod +x gradlew
-
-      - name: Run Unit Tests
-        run: ./gradlew :core:testDebugUnitTest --no-daemon
-
-      - name: Run App Unit Tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
-
-      - name: Assemble Debug APK
-        env:
-          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: euthopiar-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: git checkout -q ${{ matrix.ref }}
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Loop
+        run: |
+          chmod +x gradlew; mkdir -p /tmp/hs
+          cat > /tmp/crash.gradle <<'G'
+          allprojects { tasks.withType(Test).configureEach { jvmArgs("-XX:ErrorFile=/tmp/hs/hs_%p.log"); testLogging.showStandardStreams = true } }
+          G
+          for n in $(seq 1 12); do
+            ./gradlew -I /tmp/crash.gradle :app:testDebugUnitTest --rerun --tests '*HomeSportsScreenTest' > /tmp/run.log 2>&1; rc=$?
+            echo "RUN $n rc=$rc $(grep -E 'exit value| FAILED$|status code 429' /tmp/run.log | head -3 | tr '\n' ' ')"
+            if ls /tmp/hs/*.log >/dev/null 2>&1; then echo CRASHREPORT; f=$(ls /tmp/hs/*.log | head -1); head -150 $f; echo CRASHOUT; grep -v '^$' /tmp/run.log | tail -60; break; fi
+          done || true
