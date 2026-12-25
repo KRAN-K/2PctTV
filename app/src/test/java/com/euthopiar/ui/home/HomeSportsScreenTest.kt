@@ -1,5 +1,6 @@
 package com.euthopiar.ui.home
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.material3.Surface
@@ -20,6 +21,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
 import com.euthopiar.core.model.CatalogRow
 import com.euthopiar.core.model.MediaItem
 import com.euthopiar.core.model.MediaType
@@ -30,6 +35,7 @@ import com.euthopiar.ui.sports.SportsScreen
 import com.euthopiar.ui.theme.EuthopiarTheme
 import com.euthopiar.ui.theme.LocalReduceMotion
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -101,9 +107,22 @@ class HomeSportsScreenTest {
         }
     }
 
+    /**
+     * Keeps pictures off the network. Besides being slow, decoding a downloaded one on a background
+     * thread can abort the whole test process inside Robolectric's native image decoder.
+     */
+    @Before
+    fun blockImages() {
+        val noImages = Interceptor { chain -> ErrorResult(null, chain.request, IOException("Images are off in tests")) }
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(ApplicationProvider.getApplicationContext<Context>()).components { add(noImages) }.build()
+        )
+    }
+
     @After
     fun restoreScores() {
         EspnSportsClient.transport = realTransport
+        SingletonImageLoader.reset()
     }
 
     private fun waitForText(text: String) = try {
