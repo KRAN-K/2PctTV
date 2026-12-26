@@ -82,7 +82,11 @@ fun SportsScreen(
     val popupScores by preferences.sportsHomePopupScores.collectAsState(initial = true)
     val savedSportsM3uUrl by preferences.sportsM3uPlaylistUrl.collectAsState(initial = "")
     var sportsM3uUrlDraft by remember { mutableStateOf("") }
-    LaunchedEffect(savedSportsM3uUrl) { sportsM3uUrlDraft = savedSportsM3uUrl }
+    var channelQuery by remember { mutableStateOf("") }
+    LaunchedEffect(savedSportsM3uUrl) {
+        sportsM3uUrlDraft = savedSportsM3uUrl.ifBlank { FREECATV_PLAYLIST_URL }
+        watchViewModel.refreshPlaylistChannels(savedSportsM3uUrl.ifBlank { FREECATV_PLAYLIST_URL })
+    }
     val teamAlertsEnabled by preferences.sportsTeamNotificationsEnabled.collectAsState(initial = false)
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) scope.launch { preferences.setSportsTeamNotificationsEnabled(true) }
@@ -274,6 +278,72 @@ fun SportsScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                     GameDetailsButton { watchViewModel.open(event) }
+                }
+            }
+        }
+        item(key = "freecatv_channel_header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Freecatv live sports channels", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            when {
+                                watch.playlistLoading -> "Loading the complete repository playlist…"
+                                watch.playlistError != null -> "Playlist unavailable: " + watch.playlistError
+                                else -> watch.playlistChannels.size.toString() + " channels loaded from your GitHub repository"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    TextButton(onClick = { watchViewModel.refreshPlaylistChannels() }) { Text("Refresh") }
+                }
+                OutlinedTextField(
+                    value = channelQuery,
+                    onValueChange = { channelQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Find a sports channel") },
+                    placeholder = { Text("Search all Freecatv channels") },
+                    singleLine = true
+                )
+            }
+        }
+        items(
+            watch.playlistChannels.filter { channelQuery.isBlank() || it.name.contains(channelQuery, ignoreCase = true) || it.group.orEmpty().contains(channelQuery, ignoreCase = true) },
+            key = { "freecatv_" + it.streamUrl }
+        ) { channel ->
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(channel.name, style = MaterialTheme.typography.titleSmall)
+                        channel.group?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    Button(onClick = {
+                        val event = TheSportsDbEvent(
+                            id = "freecatv:" + channel.streamUrl.hashCode(),
+                            name = channel.name,
+                            sport = "Sports",
+                            league = channel.group ?: "Freecatv",
+                            homeTeam = channel.name,
+                            awayTeam = "",
+                            homeScore = null,
+                            awayScore = null,
+                            date = "",
+                            time = null,
+                            status = "Live"
+                        )
+                        onPlayGame(event, SportsWatchOption(
+                            listingId = channel.streamUrl,
+                            addonName = "Freecatv",
+                            title = channel.name,
+                            sourceCount = 1,
+                            directStreamUrl = channel.streamUrl,
+                            directStreamHeaders = channel.headers
+                        ))
+                    }) { Text("Play") }
                 }
             }
         }
@@ -472,7 +542,7 @@ fun SportsScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("M3U sports playlist", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Add an M3U/M3U8 playlist URL containing channels you are authorized to watch. Matching channels will be offered alongside sports add-ons.",
+                    "The Freecatv GitHub playlist is connected by default. All listed channels appear above, and matching broadcasts are also offered on game cards. You can replace the source URL below.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
@@ -494,12 +564,10 @@ fun SportsScreen(
                         onClick = { scope.launch { preferences.setSportsM3uPlaylistUrl(sportsM3uUrlDraft) } },
                         enabled = validPlaylistUrl && sportsM3uUrlDraft.trim() != savedSportsM3uUrl
                     ) { Text("Save playlist") }
-                    if (savedSportsM3uUrl.isNotBlank()) {
-                        OutlinedButton(onClick = {
-                            sportsM3uUrlDraft = ""
-                            scope.launch { preferences.setSportsM3uPlaylistUrl("") }
-                        }) { Text("Remove") }
-                    }
+                    OutlinedButton(onClick = {
+                        sportsM3uUrlDraft = FREECATV_PLAYLIST_URL
+                        scope.launch { preferences.setSportsM3uPlaylistUrl(FREECATV_PLAYLIST_URL) }
+                    }) { Text("Reset to Freecatv") }
                 }
             }
         }
