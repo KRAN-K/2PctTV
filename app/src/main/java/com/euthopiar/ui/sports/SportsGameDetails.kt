@@ -99,9 +99,8 @@ fun SportsGameDetails(
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
-                // Keep Watch available for the event that was opened, even if a background
-                // score refresh updates its status while the details dialog is on screen.
-                if (canWatch(opened)) {
+                // Keep Watch available from game details even when providers report an
+                // unfamiliar or stale status; the stream resolver will report no sources safely.
                     WhereToWatch(event.broadcasts)
                     Button(
                         onClick = viewModel::findStreams,
@@ -118,8 +117,7 @@ fun SportsGameDetails(
                         )
                     }
                     if (state.searching) CircularProgressIndicator(Modifier.size(32.dp))
-                    state.result?.let { WatchResult(it, event, onPlay = { option -> onPlay(event, option) }, onManageAddons) }
-                }
+                state.result?.let { WatchResult(it, event, onPlay = { option -> onPlay(event, option) }, onManageAddons) }
                 if (event.fromEspn && event.eventUrl != null) {
                     TextButton(onClick = { runCatching { uriHandler.openUri(event.eventUrl) } }) { Text("Game page on ESPN") }
                 }
