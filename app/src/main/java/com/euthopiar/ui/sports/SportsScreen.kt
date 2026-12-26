@@ -567,12 +567,10 @@ fun SportsScreen(
                         onClick = { scope.launch { preferences.setSportsM3uPlaylistUrl(sportsM3uUrlDraft) } },
                         enabled = validPlaylistUrl && sportsM3uUrlDraft.trim() != savedSportsM3uUrl
                     ) { Text("Save playlist") }
-                    if (savedSportsM3uUrl.isNotBlank()) {
-                        OutlinedButton(onClick = {
-                            sportsM3uUrlDraft = ""
-                            scope.launch { preferences.setSportsM3uPlaylistUrl("") }
-                        }) { Text("Remove") }
-                    }
+                    OutlinedButton(onClick = {
+                        sportsM3uUrlDraft = FREECATV_PLAYLIST_URL
+                        scope.launch { preferences.setSportsM3uPlaylistUrl(FREECATV_PLAYLIST_URL) }
+                    }) { Text("Reset to Freecatv") }
                 }
             }
         }
