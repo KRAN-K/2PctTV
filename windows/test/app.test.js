@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { _electron } = require('playwright');
+const { spawn } = require('node:child_process');
+const { chromium } = require('playwright');
 
 const shots = process.env.SCREENSHOT_DIR;
 const media = path.join(__dirname, 'media');
@@ -33,13 +34,31 @@ const server = http.createServer((req, res) => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const manifest = `http://127.0.0.1:${server.address().port}/manifest.json`;
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'twopct-'));
-  const launch = () => _electron.launch({
-    ...(process.env.APP_EXE ? { executablePath: process.env.APP_EXE, args: [] } : { executablePath: require('electron'), args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), path.join(__dirname, '..')] }),
-    env: { ...process.env, TWOPCT_USER_DATA: userData }
-  });
+  /** Starts the app as an ordinary program. Only its window is driven, so nothing holds up its exit. */
+  const launch = async () => {
+    const port = await new Promise((done) => {
+      const probe = http.createServer().listen(0, '127.0.0.1', () => { const { port: free } = probe.address(); probe.close(() => done(free)); });
+    });
+    const args = [`--remote-debugging-port=${port}`];
+    if (process.platform === 'linux') args.push('--no-sandbox');
+    if (!process.env.APP_EXE) args.push(path.join(__dirname, '..'));
+    const child = spawn(process.env.APP_EXE || require('electron'), args, { env: { ...process.env, TWOPCT_USER_DATA: userData }, stdio: 'ignore' });
+    const exited = new Promise((done) => child.once('exit', done));
+    for (let tries = 0; ; tries += 1) {
+      try {
+        const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+        const context = browser.contexts()[0];
+        const window = context.pages()[0] || await context.waitForEvent('page');
+        return { child, exited, window };
+      } catch (error) {
+        if (tries > 60) throw error;
+        await new Promise((done) => setTimeout(done, 250));
+      }
+    }
+  };
   let app = await launch();
   try {
-    let win = await app.firstWindow();
+    let win = app.window;
     const errors = [];
     win.on('pageerror', (e) => errors.push(e.message));
     const shot = async (name) => { if (shots) await win.screenshot({ path: path.join(shots, `win-${name}.png`) }); };
@@ -101,28 +120,14 @@ const server = http.createServer((req, res) => {
     }
     assert.deepEqual(errors, []);
 
-    // Close the window as a person would. The app must shut down by itself, or it could not be opened again.
-    // Its process is then ended here, because Node can wait forever for the test tool's debugger to let go.
-    const quit = new Promise((done, fail) => {
-      app.process().stderr.on('data', (text) => { if (String(text).includes('TEST: quit')) done(); });
-      setTimeout(() => fail(new Error('The app kept running after its window closed.')), 10_000).unref();
-    });
-    await app.evaluate(({ app: electronApp, BrowserWindow, session }) => {
-      session.defaultSession.flushStorageData();
-      electronApp.on('quit', () => process.stderr.write('TEST: quit\n'));
-      setTimeout(() => BrowserWindow.getAllWindows()[0].close(), 500);
-    });
-    await quit;
-    if (app.process().exitCode === null) {
-      const ended = new Promise((done) => app.process().once('exit', done));
-      app.process().kill('SIGKILL');
-      await ended;
-    }
+    // The app must exit by itself when its window closes, and keep what was saved.
+    await win.evaluate(() => { setTimeout(() => window.close(), 100); });
+    await Promise.race([app.exited, new Promise((_, fail) => { setTimeout(() => fail(new Error('The app kept running after its window closed.')), 10_000).unref(); })]);
     app = await launch();
-    win = await app.firstWindow();
+    win = app.window;
     await win.getByRole('button', { name: 'My List' }).click();
     await win.getByRole('button', { name: 'Test Movie' }).waitFor();
     console.log('App test passed.');
-  } finally { app.process().kill(); }
+  } finally { app.child.kill(); }
   process.exit(0);
 })().catch((error) => { console.error(error); process.exit(1); });
