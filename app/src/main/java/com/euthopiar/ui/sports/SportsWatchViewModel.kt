@@ -26,7 +26,10 @@ data class SportsWatchState(
     val event: TheSportsDbEvent? = null,
     val searching: Boolean = false,
     /** Null until Watch is pressed. */
-    val result: SportsWatchResult? = null
+    val result: SportsWatchResult? = null,
+    val playlistChannels: List<com.euthopiar.core.sports.M3uSportsChannel> = emptyList(),
+    val playlistLoading: Boolean = false,
+    val playlistError: String? = null
 )
 
 /** Holds the open game and its search results, so both are still there after leaving the player. */
@@ -38,6 +41,7 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
         .callTimeout(12, TimeUnit.SECONDS)
         .build()
     private var search: Job? = null
+    private var playlistLoad: Job? = null
     private val _state = MutableStateFlow(SportsWatchState())
     val state: StateFlow<SportsWatchState> = _state
 
@@ -51,6 +55,43 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
         _state.value = SportsWatchState()
     }
 
+    fun refreshPlaylistChannels(urlOverride: String? = null) {
+        playlistLoad?.cancel()
+        playlistLoad = viewModelScope.launch {
+            _state.update { it.copy(playlistLoading = true, playlistError = null) }
+            try {
+                val configured = urlOverride ?: preferences.sportsM3uPlaylistUrl.first().trim()
+                val playlistUrl = configured.ifBlank { FREECATV_PLAYLIST_URL }
+                require(playlistUrl.toHttpUrlOrNull() != null) { "Enter a valid HTTP or HTTPS playlist URL." }
+                val channels = withContext(Dispatchers.IO) {
+                    val request = Request.Builder().url(playlistUrl).header("Accept", "audio/x-mpegurl, application/vnd.apple.mpegurl, */*").build()
+                    playlistHttpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) throw java.io.IOException("Playlist request returned HTTP ${response.code}")
+                        val body = response.body ?: throw java.io.IOException("Playlist response was empty")
+                        if (body.contentLength() > MAX_PLAYLIST_BYTES) throw java.io.IOException("Playlist is larger than the 2 MB limit")
+                        val output = ByteArrayOutputStream()
+                        body.byteStream().use { input ->
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > MAX_PLAYLIST_BYTES) throw java.io.IOException("Playlist is larger than the 2 MB limit")
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                        M3uSportsPlaylistParser.parse(output.toString(Charsets.UTF_8.name()))
+                    }
+                }
+                _state.update { it.copy(playlistChannels = channels, playlistLoading = false, playlistError = null) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update { it.copy(playlistLoading = false, playlistError = error.message ?: "Playlist could not be loaded") }
+            }
+        }
+    }
     fun findStreams() {
         val event = _state.value.event ?: return
         search?.cancel()
@@ -80,8 +121,7 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
      * against the event's published broadcast names; no event/team-name guessing is performed.
      */
     private suspend fun loadConfiguredPlaylistOptions(event: TheSportsDbEvent): List<SportsWatchOption> {
-        val playlistUrl = preferences.sportsM3uPlaylistUrl.first().trim()
-        if (playlistUrl.isBlank()) return emptyList()
+        val playlistUrl = preferences.sportsM3uPlaylistUrl.first().trim().ifBlank { FREECATV_PLAYLIST_URL }
         if (playlistUrl.toHttpUrlOrNull() == null) {
             android.util.Log.w("SportsWatchViewModel", "Ignoring invalid M3U playlist URL")
             return emptyList()
@@ -131,5 +171,6 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
 
     private companion object {
         const val MAX_PLAYLIST_BYTES = 2 * 1024 * 1024
+        const val FREECATV_PLAYLIST_URL = "https://raw.githubusercontent.com/KRAN-K/freecatv.github.io/main/freecatv.m3u8"
     }
 }
