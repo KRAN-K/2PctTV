@@ -84,11 +84,11 @@ fun SportsScreen(
     var sportsM3uUrlDraft by remember { mutableStateOf("") }
     var channelQuery by remember { mutableStateOf("") }
     LaunchedEffect(savedSportsM3uUrl) {
-        sportsM3uUrlDraft = savedSportsM3uUrl.ifBlank { SportsWatchViewModel.FREECATV_PLAYLIST_URL }
+        sportsM3uUrlDraft = savedSportsM3uUrl.ifBlank { FREECATV_PLAYLIST_URL }
         if (savedSportsM3uUrl.isBlank()) {
-            scope.launch { preferences.setSportsM3uPlaylistUrl(SportsWatchViewModel.FREECATV_PLAYLIST_URL) }
+            scope.launch { preferences.setSportsM3uPlaylistUrl(FREECATV_PLAYLIST_URL) }
         }
-        watchViewModel.refreshPlaylistChannels(savedSportsM3uUrl.ifBlank { SportsWatchViewModel.FREECATV_PLAYLIST_URL })
+        watchViewModel.refreshPlaylistChannels(savedSportsM3uUrl.ifBlank { FREECATV_PLAYLIST_URL })
     }
     val teamAlertsEnabled by preferences.sportsTeamNotificationsEnabled.collectAsState(initial = false)
     val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
