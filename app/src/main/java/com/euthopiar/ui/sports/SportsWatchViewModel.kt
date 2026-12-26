@@ -22,6 +22,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 
+internal const val FREECATV_PLAYLIST_URL = "https://raw.githubusercontent.com/KRAN-K/freecatv.github.io/main/freecatv.m3u8"
+
 data class SportsWatchState(
     val event: TheSportsDbEvent? = null,
     val searching: Boolean = false,
@@ -47,12 +49,12 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
 
     fun open(event: TheSportsDbEvent) {
         search?.cancel()
-        _state.value = SportsWatchState(event)
+        _state.update { it.copy(event = event, searching = false, result = null) }
     }
 
     fun close() {
         search?.cancel()
-        _state.value = SportsWatchState()
+        _state.update { it.copy(event = null, searching = false, result = null) }
     }
 
     fun refreshPlaylistChannels(urlOverride: String? = null) {
@@ -171,6 +173,5 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
 
     private companion object {
         const val MAX_PLAYLIST_BYTES = 2 * 1024 * 1024
-        const val FREECATV_PLAYLIST_URL = "https://raw.githubusercontent.com/KRAN-K/freecatv.github.io/main/freecatv.m3u8"
     }
 }
