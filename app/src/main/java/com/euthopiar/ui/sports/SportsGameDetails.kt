@@ -99,7 +99,9 @@ fun SportsGameDetails(
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
                 )
-                if (canWatch(event)) {
+                // Keep Watch available for the event that was opened, even if a background
+                // score refresh updates its status while the details dialog is on screen.
+                if (canWatch(opened)) {
                     WhereToWatch(event.broadcasts)
                     Button(
                         onClick = viewModel::findStreams,
