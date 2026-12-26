@@ -1,0 +1,60 @@
+{
+  "name": "2pct-tv-windows",
+  "productName": "2%TV",
+  "version": "1.0.0",
+  "description": "2%TV for Windows",
+  "author": "KRAN-K",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit.test.js",
+    "test:app": "node test/app.test.js",
+    "build": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "hls.js": "1.7.5"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright": "1.63.0"
+  },
+  "build": {
+    "appId": "com.krank.twopcttv",
+    "productName": "2%TV",
+    "executableName": "2PctTV",
+    "artifactName": "2PctTV-Windows-Setup-${version}.exe",
+    "files": [
+      "main.js",
+      "preload.js",
+      "ui/**",
+      "node_modules/hls.js/dist/hls.min.js",
+      "!node_modules/hls.js/{src,dist/*.map}"
+    ],
+    "asar": true,
+    "directories": {
+      "buildResources": "assets",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "2%TV",
+      "createDesktopShortcut": "always",
+      "runAfterFinish": true
+    }
+  }
+}

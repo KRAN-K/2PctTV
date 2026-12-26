@@ -1,0 +1,87 @@
+name: Windows app
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'windows/**', '.github/workflows/windows.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'windows/**', '.github/workflows/windows.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test installer
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: windows
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Build installer
+        run: npm run build
+      - name: Install it
+        shell: pwsh
+        run: |
+          $setup = Get-Item dist/2PctTV-Windows-Setup-*.exe
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 2PctTV.exe | Select-Object -First 1
+          if (-not $exe) { throw 'The app was not installed.' }
+          "APP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Test the installed app
+        timeout-minutes: 4
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}
+        run: npm run test:app
+      - name: Write checksum
+        run: cd dist && sha256sum 2PctTV-Windows-Setup-*.exe | tee "$(ls 2PctTV-Windows-Setup-*.exe).sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            windows/dist/2PctTV-Windows-Setup-*.exe
+            windows/dist/2PctTV-Windows-Setup-*.exe.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: ${{ runner.temp }}/win-*.png
+
+  publish:
+    name: Add installer to the newest release
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c ./*.sha256
+          EXE=$(ls 2PctTV-Windows-Setup-*.exe)
+          TAG=$(gh release view --json tagName --jq .tagName)
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$EXE"; then
+            echo "$EXE is already in $TAG. Raise the version to publish a new one."
+            exit 0
+          fi
+          gh release upload "$TAG" "$EXE" "$EXE.sha256"
+          echo "Added $EXE to $TAG."
