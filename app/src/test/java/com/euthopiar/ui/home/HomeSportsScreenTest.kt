@@ -1,5 +1,8 @@
 package com.euthopiar.ui.home
 
+import org.junit.Assert.assertEquals
+import com.euthopiar.ui.sports.TheSportsDbEvent
+import androidx.compose.ui.test.hasContentDescription
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -163,14 +166,19 @@ class HomeSportsScreenTest {
     fun tabsStayBelowTheHeaderWhileScrollingAndSportsTabWorks() {
         showHome()
         screenshot("home_top")
-        // Collapsed: scores only, in one slim row.
+        // Collapsed: only the button, no games.
         val toggle = compose.onNodeWithText("1 LIVE")
         toggle.assertIsDisplayed()
-        compose.onNodeWithContentDescription("Green Bay Packers at Chicago Bears, 14 to 14, 2nd 4:25").assertExists()
+        compose.onNodeWithContentDescription("Green Bay Packers at Chicago Bears, 14 to 14, 2nd 4:25").assertDoesNotExist()
         compose.onNodeWithText("All sports").assertDoesNotExist()
 
         toggle.performClick()
         compose.onNodeWithText("All sports").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Green Bay Packers at Chicago Bears, 14 to 14, 2nd 4:25").assertExists()
+        // My team's game leads, even though another game is live.
+        val mine = compose.onNode(hasContentDescription("San Francisco 49ers at Kansas City Chiefs", substring = true)).fetchSemanticsNode().boundsInRoot
+        val live = compose.onNodeWithContentDescription("Green Bay Packers at Chicago Bears, 14 to 14, 2nd 4:25").fetchSemanticsNode().boundsInRoot
+        assertTrue("$mine before $live", mine.right <= live.left)
         screenshot("home_expanded")
         toggle.performClick()
         compose.onNodeWithText("All sports").assertDoesNotExist()
@@ -192,8 +200,48 @@ class HomeSportsScreenTest {
     }
 
     @Test
+    fun gamesScrollThemselvesWhileTheFavoriteStays() {
+        val games = (0..9).map {
+            TheSportsDbEvent("$it", "Away $it at Home $it", "American Football", "NFL", "Home $it", "Away $it", "1", "2", "2026-12-25", "1:00 PM", "In Progress • 2nd", startEpochMillis = 0)
+        }
+        var opened = ""
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            EuthopiarTheme {
+                CompositionLocalProvider(LocalReduceMotion provides false) {
+                    HomeSportsStrip(games, games[0], expanded = true, onToggle = {}, onOpenSports = null, onOpenGame = { opened = it.id })
+                }
+            }
+        }
+        fun game(id: Int) = compose.onNode(hasContentDescription("Away $id at Home $id", substring = true))
+        fun left(id: Int) = game(id).fetchSemanticsNode().positionInRoot.x
+        compose.mainClock.advanceTimeBy(500)
+        val favorite = left(0)
+        val start = left(1)
+        compose.mainClock.advanceTimeBy(5_000)
+        val drifted = left(1)
+        assertTrue("moved from $start to $drifted", drifted < start - 50)
+        assertEquals(favorite, left(0))
+
+        // A tap on a moving game opens it.
+        game(2).performClick()
+        compose.mainClock.advanceTimeBy(200)
+        assertEquals("2", opened)
+
+        // It reaches the last game, then starts over.
+        fun shown(id: Int) = compose.onAllNodes(hasContentDescription("Away $id at Home $id", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        var seconds = 0
+        while (!shown(9) && seconds++ < 120) compose.mainClock.advanceTimeBy(1_000)
+        assertTrue("last game shown", shown(9))
+        while (!shown(1) && seconds++ < 160) compose.mainClock.advanceTimeBy(1_000)
+        assertTrue("starts over", shown(1))
+        assertEquals(favorite, left(0))
+    }
+
+    @Test
     fun tappingAGameOpensItsDetails() {
         showHome()
+        compose.onNodeWithText("1 LIVE").performClick()
         compose.onNodeWithContentDescription("Green Bay Packers at Chicago Bears, 14 to 14, 2nd 4:25").performClick()
         compose.onNodeWithText("Football • NFL").assertIsDisplayed()
         compose.onNodeWithText("Watch").assertIsDisplayed()

@@ -1,5 +1,7 @@
 package com.euthopiar.ui.home
 
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -171,6 +173,8 @@ fun HomeScreen(
     val sportsTopBarEnabled by preferencesRepository.sportsHomeTopBarEnabled.collectAsState(initial = true)
     // Not saved on purpose: the strip starts collapsed every time Home opens.
     var sportsStripExpanded by remember { mutableStateOf(false) }
+    // Collapsed again whenever Home is left, including by leaving the app.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { sportsStripExpanded = false }
     val sportsPopupLive by preferencesRepository.sportsHomePopupLive.collectAsState(initial = true)
     val sportsPopupUpcoming by preferencesRepository.sportsHomePopupUpcoming.collectAsState(initial = true)
     val autoCheckUpdates by preferencesRepository.autoCheckUpdates.collectAsState(initial = true)
@@ -631,6 +635,7 @@ fun HomeScreen(
                                     if (hasContent) {
                                         HomeSportsStrip(
                                             events = stripEvents,
+                                            favorite = stripEvents.firstOrNull()?.takeIf { it in homeSports.favoriteEvents },
                                             expanded = sportsStripExpanded,
                                             onToggle = { sportsStripExpanded = !sportsStripExpanded },
                                             onOpenSports = onNavigateToSports,

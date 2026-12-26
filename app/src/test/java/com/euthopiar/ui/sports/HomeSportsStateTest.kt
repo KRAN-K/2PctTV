@@ -23,7 +23,7 @@ class HomeSportsStateTest {
         )
 
     @Test
-    fun liveGamesLeadThenFavoritesThenUpcomingThenFinished() {
+    fun favoritesLeadThenLiveThenUpcomingThenFinished() {
         val state = buildHomeSportsState(
             listOf(
                 game("done", "Final", score = "7"),
@@ -33,8 +33,9 @@ class HomeSportsStateTest {
             ),
             listOf(niners)
         )
+        assertEquals(listOf("mine"), state.favoriteEvents.map { it.id })
         fun shown(live: Boolean, upcoming: Boolean) = state.stripEvents(live, upcoming).map { it.id }
-        assertEquals(listOf("live", "mine", "next", "done"), shown(live = true, upcoming = true))
+        assertEquals(listOf("mine", "live", "next", "done"), shown(live = true, upcoming = true))
         assertEquals(listOf("mine", "next", "done"), shown(live = false, upcoming = true))
         assertEquals(listOf("live", "done"), shown(live = true, upcoming = false))
     }

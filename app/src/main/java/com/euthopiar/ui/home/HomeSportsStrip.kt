@@ -1,5 +1,23 @@
 package com.euthopiar.ui.home
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -69,12 +87,13 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
- * Sports at the top of Home. Collapsed it is one slim row of scrolling scores; expanded it is one
- * scrolling row of matchup cards.
+ * Sports at the top of Home. Collapsed it is a single button; expanded it adds a row of matchup cards
+ * that scrolls by itself, with [favorite] held in place at the front.
  */
 @Composable
 internal fun HomeSportsStrip(
     events: List<TheSportsDbEvent>,
+    favorite: TheSportsDbEvent?,
     expanded: Boolean,
     onToggle: () -> Unit,
     onOpenSports: (() -> Unit)?,
@@ -91,22 +110,91 @@ internal fun HomeSportsStrip(
                 Spacer(Modifier.weight(1f))
                 if (onOpenSports != null) TextButton(onClick = onOpenSports) { Text("All sports") }
                 Spacer(Modifier.width(8.dp))
-            } else {
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 8.dp, end = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(events, key = { "${it.sport}_${it.id}" }) { ScoreChip(it, onOpenGame) }
-                }
             }
         }
         if (expanded) {
             Spacer(Modifier.height(4.dp))
-            MatchupRow(events, onOpenGame)
+            SelfScrollingGames(events, favorite, onOpenGame)
         }
     }
 }
+
+/**
+ * Drifts through [events] and starts over at the end. It holds still while someone is touching it or
+ * has a remote on it, and does not drift at all with reduced motion.
+ */
+@Composable
+private fun SelfScrollingGames(
+    events: List<TheSportsDbEvent>,
+    favorite: TheSportsDbEvent?,
+    onOpenGame: (TheSportsDbEvent) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
+    val density = LocalDensity.current.density
+    var touching by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(reduceMotion, touching, focused, listState.isScrollInProgress) {
+        if (reduceMotion || touching || focused || listState.isScrollInProgress) return@LaunchedEffect
+        delay(START_PAUSE_MS)
+        val pixelsPerSecond = DRIFT_DP_PER_SECOND * density
+        while (true) {
+            var last = withFrameNanos { it }
+            while (listState.canScrollForward) {
+                val now = withFrameNanos { it }
+                // Moved directly rather than as a scroll: a scrolling list takes the first tap to stop
+                // itself, so a tap on a moving game would not open it.
+                listState.dispatchRawDelta(pixelsPerSecond * (now - last).coerceAtMost(MAX_FRAME_NANOS) / 1_000_000_000f)
+                last = now
+            }
+            // Everything fits, so there is nothing to scroll.
+            if (!listState.canScrollBackward) return@LaunchedEffect
+            delay(END_PAUSE_MS)
+            listState.scrollToItem(0)
+            delay(START_PAUSE_MS)
+        }
+    }
+
+    BoxWithConstraints {
+        // Narrow enough on a phone that a whole game still fits beside the favorite.
+        val cardWidth = if (maxWidth < 600.dp) 172.dp else 232.dp
+        Row(
+            Modifier
+                .onFocusChanged { focused = it.hasFocus }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        touching = true
+                        try {
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Final)
+                            } while (event.changes.any { it.pressed })
+                        } finally {
+                            touching = false
+                        }
+                    }
+                }
+        ) {
+            if (favorite != null) {
+                Box(Modifier.padding(start = 16.dp)) { MatchupCard(favorite, onOpenGame, cardWidth, favorite = true) }
+            }
+            LazyRow(
+                state = listState,
+                modifier = Modifier.weight(1f).testTag("sports_games"),
+                contentPadding = PaddingValues(start = if (favorite != null) 10.dp else 16.dp, end = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(events.filter { it != favorite }, key = { "${it.sport}_${it.id}" }) { MatchupCard(it, onOpenGame, cardWidth) }
+            }
+        }
+    }
+}
+
+private const val DRIFT_DP_PER_SECOND = 28f
+private const val START_PAUSE_MS = 2_500L
+private const val END_PAUSE_MS = 2_500L
+private const val MAX_FRAME_NANOS = 50_000_000L
 
 /** A scrolling row of matchup cards in the teams' colors. */
 @Composable
@@ -173,52 +261,18 @@ private fun LiveDot() {
     Box(Modifier.size(8.dp).graphicsLayer { alpha = pulse }.background(Accent, CircleShape))
 }
 
-/** One game on one line: away logo and score, home score and logo, then the clock or kickoff. */
 @Composable
-private fun ScoreChip(event: TheSportsDbEvent, onOpenGame: (TheSportsDbEvent) -> Unit) {
-    val live = isGameStatusActive(event.status)
-    val shape = RoundedCornerShape(10.dp)
-    Row(
-        modifier = Modifier
-            .height(40.dp)
-            .clip(shape)
-            .background(SurfaceLow)
-            .background(
-                Brush.horizontalGradient(
-                    0f to teamColor(event.awayBadge).copy(alpha = 0.6f),
-                    0.5f to Color.Transparent,
-                    1f to teamColor(event.homeBadge).copy(alpha = 0.6f)
-                )
-            )
-            .border(1.dp, if (live) Accent.copy(alpha = 0.7f) else Outline, shape)
-            .openGame(event, onOpenGame)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        TeamLogo(event.awayBadge, 20)
-        Text(shortTeamName(event.awayTeam, event.awayBadge), style = AppTypography.labelLarge, fontSize = 13.sp, maxLines = 1)
-        if (event.awayScore != null || event.homeScore != null) {
-            Text(
-                "${event.awayScore ?: "–"} – ${event.homeScore ?: "–"}",
-                style = AppTypography.labelLarge, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1
-            )
-        } else {
-            Text("at", style = AppTypography.labelMedium, color = TextSecondary, maxLines = 1)
-        }
-        Text(shortTeamName(event.homeTeam, event.homeBadge), style = AppTypography.labelLarge, fontSize = 13.sp, maxLines = 1)
-        TeamLogo(event.homeBadge, 20)
-        Text(gameMoment(event), style = AppTypography.labelMedium, color = TextPrimary.copy(alpha = 0.85f), maxLines = 1)
-    }
-}
-
-@Composable
-private fun MatchupCard(event: TheSportsDbEvent, onOpenGame: (TheSportsDbEvent) -> Unit) {
+private fun MatchupCard(
+    event: TheSportsDbEvent,
+    onOpenGame: (TheSportsDbEvent) -> Unit,
+    width: Dp = 232.dp,
+    favorite: Boolean = false
+) {
     val live = isGameStatusActive(event.status)
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = Modifier
-            .width(232.dp)
+            .width(width)
             .clip(shape)
             .background(SurfaceLow)
             .background(
@@ -234,6 +288,7 @@ private fun MatchupCard(event: TheSportsDbEvent, onOpenGame: (TheSportsDbEvent) 
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (favorite) Icon(Icons.Filled.Star, contentDescription = null, tint = TextPrimary, modifier = Modifier.size(14.dp))
             Text(
                 event.league.ifBlank { event.sport },
                 style = AppTypography.labelMedium, color = TextPrimary.copy(alpha = 0.8f),
