@@ -40,6 +40,20 @@ class DownloadBatch1IntegrityTest {
         connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     }
 
+    /** Saves the setting and waits for the repository to hear about it, which happens in the background. */
+    private suspend fun setWifiOnly(repository: DownloadRepository, enabled: Boolean) {
+        preferencesRepository.setWifiOnlyDownloads(enabled)
+        awaitTrue { repository.isWifiOnlyEnabled() == enabled }
+    }
+
+    /** Gives up after ten seconds and leaves it to the test's own assertions to say what is wrong. */
+    private suspend fun awaitTrue(condition: () -> Boolean) {
+        repeat(500) {
+            if (condition()) return
+            kotlinx.coroutines.delay(20)
+        }
+    }
+
     @Test
     fun testJobServiceRequiredNetworkTypeConfiguration() {
         val scheduler = context.getSystemService(JobScheduler::class.java)
@@ -98,7 +112,7 @@ class DownloadBatch1IntegrityTest {
         val repository = DownloadRepository.getInstance(context)
 
         // Set wifi-only to true
-        preferencesRepository.setWifiOnlyDownloads(true)
+        setWifiOnly(repository, true)
         assertTrue(preferencesRepository.wifiOnlyDownloads.first())
 
         // In Robolectric test environment with no active unmetered Wi-Fi, isNetworkMeteredOrCellular should return true
@@ -134,14 +148,14 @@ class DownloadBatch1IntegrityTest {
 
         // Cleanup
         repository.removeDownload("test_media_wifi_1")
-        preferencesRepository.setWifiOnlyDownloads(false)
+        setWifiOnly(repository, false)
     }
 
     @Test
     fun testManualPauseClearsFailureReason() = runBlocking {
         val repository = DownloadRepository.getInstance(context)
 
-        preferencesRepository.setWifiOnlyDownloads(true)
+        setWifiOnly(repository, true)
 
         val sampleDetail = MediaDetail(
             id = "test_media_manual_pause",
@@ -175,7 +189,7 @@ class DownloadBatch1IntegrityTest {
 
         // Cleanup
         repository.removeDownload("test_media_manual_pause")
-        preferencesRepository.setWifiOnlyDownloads(false)
+        setWifiOnly(repository, false)
     }
 
     @Test
@@ -183,7 +197,7 @@ class DownloadBatch1IntegrityTest {
         val repository = DownloadRepository.getInstance(context)
 
         // Start with wifiOnly = true
-        preferencesRepository.setWifiOnlyDownloads(true)
+        setWifiOnly(repository, true)
 
         val sampleDetail = MediaDetail(
             id = "test_media_resume_flow",
@@ -210,8 +224,8 @@ class DownloadBatch1IntegrityTest {
         assertEquals("Waiting for Wi-Fi", item?.failureReason)
 
         // Disabling wifi-only downloads triggers auto-resume
-        preferencesRepository.setWifiOnlyDownloads(false)
-        kotlinx.coroutines.delay(300)
+        setWifiOnly(repository, false)
+        awaitTrue { repository.downloads.value.firstOrNull { it.id == "test_media_resume_flow" }?.failureReason != "Waiting for Wi-Fi" }
 
         item = repository.downloads.value.firstOrNull { it.id == "test_media_resume_flow" }
         // When resumed, it leaves PAUSED waiting state
