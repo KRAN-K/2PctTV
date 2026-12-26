@@ -123,7 +123,27 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
      * against the event's published broadcast names; no event/team-name guessing is performed.
      */
     private suspend fun loadConfiguredPlaylistOptions(event: TheSportsDbEvent): List<SportsWatchOption> {
-        val playlistUrl = preferences.sportsM3uPlaylistUrl.first().trim().ifBlank { FREECATV_PLAYLIST_URL }
+        val configuredUrl = preferences.sportsM3uPlaylistUrl.first().trim()
+        // The default Freecatv playlist is loaded asynchronously for the channel directory.
+        // Reuse that cache here; don't make Watch wait on a second external request (or make
+        // offline/unit-test sessions depend on GitHub being reachable).
+        if (configuredUrl.isBlank()) {
+            val cachedChannels = _state.value.playlistChannels
+            if (cachedChannels.isEmpty()) return emptyList()
+            return M3uSportsBroadcastMatcher.match(event.broadcasts.map { it.name }, cachedChannels).map { channel ->
+                SportsWatchOption(
+                    listingId = channel.streamUrl,
+                    addonName = "M3U playlist",
+                    title = channel.name,
+                    sourceCount = 1,
+                    qualities = emptyList(),
+                    dateConfirmed = true,
+                    directStreamUrl = channel.streamUrl,
+                    directStreamHeaders = channel.headers
+                )
+            }
+        }
+        val playlistUrl = configuredUrl
         if (playlistUrl.toHttpUrlOrNull() == null) {
             android.util.Log.w("SportsWatchViewModel", "Ignoring invalid M3U playlist URL")
             return emptyList()
