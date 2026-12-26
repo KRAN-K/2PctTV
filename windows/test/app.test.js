@@ -99,13 +99,28 @@ const server = http.createServer((req, res) => {
     }
     assert.deepEqual(errors, []);
 
-    console.log('Main checks passed; restarting.');
-    await app.close();
+    // Close the window as a person would. The app must shut down by itself, or it could not be opened again.
+    // Its process is then ended here, because Node can wait forever for the test tool's debugger to let go.
+    const quit = new Promise((done, fail) => {
+      app.process().stderr.on('data', (text) => { if (String(text).includes('TEST: quit')) done(); });
+      setTimeout(() => fail(new Error('The app kept running after its window closed.')), 10_000).unref();
+    });
+    await app.evaluate(({ app: electronApp, BrowserWindow, session }) => {
+      session.defaultSession.flushStorageData();
+      electronApp.on('quit', () => process.stderr.write('TEST: quit\n'));
+      setTimeout(() => BrowserWindow.getAllWindows()[0].close(), 500);
+    });
+    await quit;
+    if (app.process().exitCode === null) {
+      const ended = new Promise((done) => app.process().once('exit', done));
+      app.process().kill('SIGKILL');
+      await ended;
+    }
     app = await launch();
     win = await app.firstWindow();
     await win.getByRole('button', { name: 'My List' }).click();
     await win.getByRole('button', { name: 'Test Movie' }).waitFor();
     console.log('App test passed.');
-  } finally { await app.close().catch(() => {}); server.close(); }
+  } finally { app.process().kill(); }
   process.exit(0);
 })().catch((error) => { console.error(error); process.exit(1); });
