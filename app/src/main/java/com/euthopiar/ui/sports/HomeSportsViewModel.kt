@@ -17,7 +17,9 @@ import kotlinx.coroutines.launch
 internal data class HomeSportsState(
     val loaded: Boolean = false,
     /** Ticker games: your teams first, then live, upcoming and finished games. */
-    val topEvents: List<TheSportsDbEvent> = emptyList()
+    val topEvents: List<TheSportsDbEvent> = emptyList(),
+    /** The ones among [topEvents] that your teams play in. */
+    val favoriteEvents: Set<TheSportsDbEvent> = emptySet()
 )
 
 /** Games for the strip at the top of Home, following the "Games shown on Home" settings. */
@@ -67,13 +69,17 @@ internal fun buildHomeSportsState(
         (team.sport.isBlank() || team.sport == event.sport) &&
             (sportsTeamsMatch(event.homeTeam, team.name) || sportsTeamsMatch(event.awayTeam, team.name))
     }
-    // Games on now always lead; favorite teams come first within each part.
+    // Favorite teams lead, then games on now, then everything else.
     val live = events.filter { isGameStatusActive(it.status) }
     val upcoming = events.filter { isUpcomingSportsStatus(it.status) }
     val finished = events.filter { isCompletedSportsStatus(it.status) }.reversed()
-    val (mine, others) = (upcoming + finished).partition(::isFavorite)
+    val (mine, others) = (live + upcoming + finished).partition(::isFavorite)
+    val myGames = mine.take(MAX_FAVORITE_GAMES)
     return HomeSportsState(
         loaded = true,
-        topEvents = (live.sortedByDescending(::isFavorite) + mine.take(4) + others).take(20)
+        topEvents = (myGames + others).take(20),
+        favoriteEvents = myGames.toSet()
     )
 }
+
+private const val MAX_FAVORITE_GAMES = 6
