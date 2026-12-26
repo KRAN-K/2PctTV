@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src http: https: file: data:; media-src http: https: file: blob:; connect-src http: https:; worker-src blob:">
+<title>2%TV</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="">
+  <nav aria-label="Main">
+    <button data-page="home">Home</button>
+    <button data-page="sports">Sports</button>
+    <button data-page="list">My List</button>
+    <button data-page="addons">Add-ons</button>
+    <button data-page="open">Open video</button>
+  </nav>
+  <form id="search"><input type="search" placeholder="Search movies and shows" aria-label="Search movies and shows"></form>
+</header>
+<main id="page" tabindex="-1"></main>
+<section id="player" hidden aria-label="Player">
+  <div id="playerTop"><button id="closePlayer">Back</button><strong id="playerTitle"></strong><select id="subtitles" aria-label="Subtitles" hidden></select></div>
+  <video id="video" controls autoplay></video>
+  <div id="playerError" role="alert" hidden></div>
+</section>
+<script src="../node_modules/hls.js/dist/hls.min.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
