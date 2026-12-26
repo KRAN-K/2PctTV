@@ -232,14 +232,14 @@ fun ProfileGlassPill(
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
+            .tvFocusable(shape = CircleShape)
             .pressable(
                 enabled = enabled,
                 scaleDown = EuthopiarMotionTokens.PressScaleLarge,
                 interactionSource = interactionSource,
                 role = Role.Button,
                 onClick = onClick
-            )
-            .tvFocusable(shape = CircleShape),
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -295,6 +295,7 @@ fun ProfileWhitePillButton(
         modifier = modifier
             .fillMaxWidth()
             .height(Dimens.buttonHeight)
+            .tvFocusable(shape = CircleShape)
             .pressable(
                 enabled = enabled && !isLoading,
                 scaleDown = EuthopiarMotionTokens.PressScaleLarge,
@@ -302,8 +303,7 @@ fun ProfileWhitePillButton(
                 onClick = onClick
             )
             .clip(CircleShape)
-            .background(if (enabled) Color.White else Color.White.copy(alpha = 0.40f))
-            .tvFocusable(shape = CircleShape),
+            .background(if (enabled) Color.White else Color.White.copy(alpha = 0.40f)),
         contentAlignment = Alignment.Center
     ) {
         if (isLoading) {
@@ -406,6 +406,7 @@ fun SettingsHairlineRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = Dimens.spacing64)
+            .tvFocusable(shape = ShapeM)
             .pressable(
                 enabled = enabled,
                 scaleDown = EuthopiarMotionTokens.PressScaleLarge,
@@ -414,8 +415,7 @@ fun SettingsHairlineRow(
                 onClick = onClick
             )
             .background(rowBgColor)
-            .padding(contentPadding)
-            .tvFocusable(shape = ShapeM),
+            .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -489,14 +489,14 @@ fun DashedCircleButton(
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
+            .tvFocusable(shape = CircleShape)
             .pressable(
                 enabled = enabled,
                 scaleDown = EuthopiarMotionTokens.PressScaleLarge,
                 role = Role.Button,
                 onClickLabel = contentDescription,
                 onClick = onClick
-            )
-            .tvFocusable(shape = CircleShape),
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -739,6 +739,7 @@ fun GlassConfirmDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(Dimens.buttonHeight)
+                                .tvFocusable(shape = CircleShape)
                                 .pressable(
                                     scaleDown = EuthopiarMotionTokens.PressScaleLarge,
                                     role = Role.Button,
@@ -750,8 +751,7 @@ fun GlassConfirmDialog(
                                     EuthopiarGlassTokens.HairlineWidth,
                                     EuthopiarColors.Error.copy(alpha = 0.40f),
                                     CircleShape
-                                )
-                                .tvFocusable(shape = CircleShape),
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(

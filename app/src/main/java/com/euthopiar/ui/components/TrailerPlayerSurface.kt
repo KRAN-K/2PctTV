@@ -435,8 +435,8 @@ fun TrailerPlayerSurface(
                     modifier = Modifier
                         .size(Dimens.minTouchTarget)
                         .clip(ShapeFull)
-                        .clickable { isMuted = !isMuted }
-                        .tvFocusable(shape = ShapeFull),
+                        .tvFocusable(shape = ShapeFull)
+                        .clickable { isMuted = !isMuted },
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
@@ -461,11 +461,11 @@ fun TrailerPlayerSurface(
                         modifier = Modifier
                             .size(Dimens.minTouchTarget)
                             .clip(ShapeFull)
+                            .tvFocusable(shape = ShapeFull)
                             .clickable {
                                 exoPlayer?.pause()
                                 onCloseVideo()
-                            }
-                            .tvFocusable(shape = ShapeFull),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
@@ -535,6 +535,7 @@ fun TrailerPlayerSurface(
                                     .clip(CircleShape)
                                     .background(overlayFill)
                                     .border(Dimens.HairlineWidth, EuthopiarColors.HairlineBorder, CircleShape)
+                                    .tvFocusable(shape = CircleShape)
                                     .pressable(
                                         role = Role.Button,
                                         onClickLabel = if (isPlaying) "Pause" else "Play",
@@ -548,8 +549,7 @@ fun TrailerPlayerSurface(
                                             }
                                             interactionTick++
                                         }
-                                    )
-                                    .tvFocusable(shape = CircleShape),
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -574,6 +574,7 @@ fun TrailerPlayerSurface(
                             modifier = Modifier
                                 .size(Dimens.minTouchTarget)
                                 .clip(ShapeM)
+                                .tvFocusable(shape = ShapeM)
                                 .pressable(
                                     role = Role.Button,
                                     onClickLabel = if (isMuted) "Unmute" else "Mute",
@@ -581,8 +582,7 @@ fun TrailerPlayerSurface(
                                         isMuted = !isMuted
                                         interactionTick++
                                     }
-                                )
-                                .tvFocusable(shape = ShapeM),
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
@@ -607,6 +607,7 @@ fun TrailerPlayerSurface(
                                 modifier = Modifier
                                     .size(Dimens.minTouchTarget)
                                     .clip(ShapeM)
+                                    .tvFocusable(shape = ShapeM)
                                     .pressable(
                                         role = Role.Button,
                                         onClickLabel = if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
@@ -614,8 +615,7 @@ fun TrailerPlayerSurface(
                                             onToggleFullscreen()
                                             interactionTick++
                                         }
-                                    )
-                                    .tvFocusable(shape = ShapeM),
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Box(

@@ -9,7 +9,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -736,6 +735,7 @@ private fun NavbarRow(
                             scaleX = scale.value
                             scaleY = scale.value
                         }
+                        .tvFocusable(shape = tabFocusShape, focusedScale = 1.0f)
                         .selectable(
                             selected = isSelected,
                             interactionSource = interaction,
@@ -757,21 +757,7 @@ private fun NavbarRow(
                                 }
                             }
                         )
-                        .padding(horizontal = Dimens.spacing4, vertical = Dimens.spacing4)
-                        .tvFocusable(
-                            shape = tabFocusShape,
-                            focusedScale = 1.0f,
-                            onClick = {
-                                if (isSelected) {
-                                    onTabReselected?.invoke(tab)
-                                } else {
-                                    try {
-                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    } catch (_: Exception) {}
-                                    onTabSelected(tab)
-                                }
-                            }
-                        ),
+                        .padding(horizontal = Dimens.spacing4, vertical = Dimens.spacing4),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -1106,12 +1092,14 @@ fun FrostedNavigationRail(
     style: NavbarStyle = NavbarStyle.FLOATING,
     isCompactHeight: Boolean = false,
     isVisible: Boolean = true,
+    /** Hide when [isVisible] is false in every style; otherwise a docked rail always shows. */
+    canHide: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val hazeState = LocalNavbarHazeState.current
     val reduceMotion = LocalReduceMotion.current
     val density = LocalDensity.current
-    val effectivelyVisible = style == NavbarStyle.DOCKED || isVisible
+    val effectivelyVisible = isVisible || (style == NavbarStyle.DOCKED && !canHide)
 
     val layoutDirection = LocalLayoutDirection.current
     val horizontalInsets = WindowInsets.displayCutout.union(WindowInsets.navigationBars).asPaddingValues()
@@ -1259,7 +1247,7 @@ fun FrostedNavigationRail(
                 },
                 contentAlignment = Alignment.Center
             ) {
-                if (style == NavbarStyle.DOCKED && !isCompactHeight) {
+                if (style == NavbarStyle.DOCKED && !isCompactHeight && !canHide) {
                     Text(
                         text = "E",
                         style = AppTypography.titleLarge,
@@ -1447,6 +1435,7 @@ private fun NavbarRailColumn(
                             this.role = Role.Tab
                             this.selected = isSelected
                         }
+                        .tvFocusable(shape = tabFocusShape, focusedScale = 1.0f)
                         .selectable(
                             selected = isSelected,
                             interactionSource = interaction,
@@ -1454,12 +1443,7 @@ private fun NavbarRailColumn(
                             role = Role.Tab,
                             onClick = activateTab
                         )
-                        .padding(horizontal = Dimens.spacing4, vertical = Dimens.spacing4)
-                        .tvFocusable(
-                            shape = tabFocusShape,
-                            focusedScale = 1.0f,
-                            onClick = activateTab
-                        ),
+                        .padding(horizontal = Dimens.spacing4, vertical = Dimens.spacing4),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {

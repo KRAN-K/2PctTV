@@ -518,6 +518,7 @@ fun ProfileManagementSheet(
                                             this.selected = isSelected
                                             this.contentDescription = "${profile.name}, ${if (isSelected) "selected" else "not selected"}"
                                         }
+                                        .tvFocusable(shape = CircleShape)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -535,8 +536,7 @@ fun ProfileManagementSheet(
                                                     }
                                                 }
                                             }
-                                        )
-                                        .tvFocusable(shape = CircleShape),
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(

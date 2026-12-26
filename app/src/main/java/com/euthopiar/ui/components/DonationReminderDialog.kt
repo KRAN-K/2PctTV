@@ -288,15 +288,15 @@ fun DonationReminderDialog(
                             .clip(ShapeFull)
                             .background(Color.White)
                             .focusRequester(focusRequester)
-                            .pressable(
-                                scaleDown = 0.98f,
-                                onClickLabel = "Donate",
-                                onClick = openDonationLink
-                            )
                             .tvFocusable(
                                 shape = ShapeFull,
                                 focusedScale = 1.02f,
                                 focusedBorderColor = Accent
+                            )
+                            .pressable(
+                                scaleDown = 0.98f,
+                                onClickLabel = "Donate",
+                                onClick = openDonationLink
                             )
                             .padding(horizontal = Dimens.spacing16),
                         contentAlignment = Alignment.Center
@@ -330,12 +330,12 @@ fun DonationReminderDialog(
                         modifier = Modifier
                             .sizeIn(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
                             .clip(ShapeS)
+                            .tvFocusable(shape = ShapeS, focusedScale = 1.02f)
                             .pressable(
                                 scaleDown = 0.98f,
                                 onClickLabel = "Maybe Later",
                                 onClick = dismissWithAnim
                             )
-                            .tvFocusable(shape = ShapeS, focusedScale = 1.02f)
                             .padding(horizontal = Dimens.spacing16, vertical = Dimens.spacing8),
                         contentAlignment = Alignment.Center
                     ) {

@@ -182,16 +182,16 @@ fun AppSnackbar(
                 modifier = Modifier
                     .clip(ShapeS)
                     .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
+                    .tvFocusable(
+                        shape = ShapeS,
+                        focusedScale = 1.0f
+                    )
                     .pressable(
                         role = Role.Button,
                         onClickLabel = snackbarData.actionLabel
                     ) {
                         snackbarData.performAction()
                     }
-                    .tvFocusable(
-                        shape = ShapeS,
-                        focusedScale = 1.0f
-                    )
                     .padding(horizontal = Dimens.spacing12, vertical = Dimens.spacing8),
                 contentAlignment = Alignment.Center
             ) {

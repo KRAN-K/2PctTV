@@ -419,12 +419,10 @@ fun SupportEuthopiarSheet(
                             .clip(CircleShape)
                             .background(Color.White)
                             .focusRequester(focusRequester)
-                            .settingsPressable(scaleDown = 0.96f, onClick = openDonationLink)
                             .tvFocusable(
                                 shape = CircleShape,
-                                focusedBorderColor = Accent,
-                                onClick = openDonationLink
-                            ),
+                                focusedBorderColor = Accent)
+                            .settingsPressable(scaleDown = 0.96f, onClick = openDonationLink),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
@@ -464,8 +462,8 @@ fun SupportEuthopiarSheet(
                                 color = Color.White.copy(alpha = 0.18f),
                                 shape = CircleShape
                             )
-                            .settingsPressable(scaleDown = 0.96f, onClick = copyDonationLink)
-                            .tvFocusable(shape = CircleShape, onClick = copyDonationLink),
+                            .tvFocusable(shape = CircleShape)
+                            .settingsPressable(scaleDown = 0.96f, onClick = copyDonationLink),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(

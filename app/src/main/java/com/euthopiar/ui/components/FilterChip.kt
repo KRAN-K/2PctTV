@@ -44,8 +44,8 @@ fun AppFilterChip(
                 this.role = Role.Checkbox
                 this.selected = selected
             }
-            .pressable(role = Role.Checkbox, onClick = onClick)
-            .tvFocusable(shape = ShapeFull),
+            .tvFocusable(shape = ShapeFull)
+            .pressable(role = Role.Checkbox, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Box(

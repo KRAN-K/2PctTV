@@ -1,5 +1,6 @@
 package com.euthopiar.ui.details.downloads
 
+import com.euthopiar.ui.components.defaultFocusRing
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -512,6 +513,7 @@ fun Modifier.editorialPress(
             scaleY = scale
         }
         .background(backgroundColor)
+        .defaultFocusRing(interactionSource)
         .then(
             if (onLongClick != null) {
                 Modifier.combinedClickable(

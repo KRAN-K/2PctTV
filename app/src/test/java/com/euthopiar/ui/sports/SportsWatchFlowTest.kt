@@ -1,5 +1,12 @@
 package com.euthopiar.ui.sports
 
+import com.euthopiar.ui.player.PlayerSidePanelType
+import com.euthopiar.ui.player.PlayerScreen
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.isFocused
+import android.view.KeyEvent
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -58,6 +65,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -73,7 +82,15 @@ import org.robolectric.shadows.ShadowLooper
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-420dpi")
 class SportsWatchFlowTest {
-    @get:Rule
+    /** Buttons refuse focus in touch mode, which has to be off before the window opens. */
+    @get:Rule(order = 0)
+    val touchMode = object : TestWatcher() {
+        override fun starting(description: Description) =
+            InstrumentationRegistry.getInstrumentation().setInTouchMode(!description.methodName.startsWith("remote"))
+        override fun finished(description: Description) = InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+    }
+
+    @get:Rule(order = 1)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val requests = CopyOnWriteArrayList<String>()
@@ -334,5 +351,55 @@ class SportsWatchFlowTest {
             player.setSmartFailoverEnabled(false)
             ShadowLooper.idleMainLooper()
         }
+    }
+
+    /** On TV the arrows must reach the player's buttons, not only seek. */
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun remoteReachesThePlayersButtons() = withPlayer { player ->
+        shadowOf(context.packageManager).setSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK, true)
+        compose.setContent {
+            EuthopiarTheme {
+                CompositionLocalProvider(LocalReduceMotion provides true) {
+                    PlayerScreen(mediaId = gameId, provider = gameId, type = "LIVE_TV", onBack = {}, viewModel = player)
+                }
+            }
+        }
+        fun here() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().lastOrNull()?.let { node ->
+            "${node.config.getOrNull(SemanticsProperties.ContentDescription) ?: node.config.getOrNull(SemanticsProperties.Text)} @${node.positionInRoot}"
+        }
+        fun press(code: Int): String? {
+            compose.runOnUiThread {
+                compose.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                compose.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            }
+            compose.mainClock.advanceTimeBy(500)
+            return here()
+        }
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.runOnUiThread { player.hideControls() }
+        compose.mainClock.advanceTimeBy(1_000)
+
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("Up brings up the controls", player.uiState.value.controlsVisible)
+        val stops = linkedSetOf(press(KeyEvent.KEYCODE_DPAD_DOWN))
+        repeat(8) { stops += press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        repeat(2) { stops += press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        repeat(8) { stops += press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        for (button in listOf("Audio Tracks", "Subtitles", "Stream Sources", "Player Settings")) {
+            assertTrue("$button not reached: $stops", stops.any { it != null && button in it })
+        }
+
+        compose.runOnUiThread { player.openSidePanel(PlayerSidePanelType.SOURCES) }
+        compose.mainClock.advanceTimeBy(1_500)
+        val inPanel = linkedSetOf<String?>()
+        repeat(6) { inPanel += press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        val x = compose.onAllNodes(isFocused()).fetchSemanticsNodes().last().positionInRoot.x
+        assertTrue("stays in the panel: x=$x $inPanel", x > 900)
+        assertTrue("moves in the panel: $inPanel", inPanel.size >= 2)
+        press(KeyEvent.KEYCODE_BACK)
+        assertEquals(PlayerSidePanelType.NONE, player.uiState.value.activeSidePanel)
     }
 }

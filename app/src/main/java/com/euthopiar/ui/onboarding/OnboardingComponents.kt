@@ -186,14 +186,14 @@ fun OnboardingBackButton(
                 scaleX = scale
                 scaleY = scale
             }
+            .tvFocusable(shape = CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClickLabel = "Back",
                 onClick = onClick,
-            )
-            .tvFocusable(shape = CircleShape),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -243,14 +243,14 @@ fun OnboardingSkipChip(
                 scaleX = scale
                 scaleY = scale
             }
+            .tvFocusable(shape = CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClickLabel = "Skip onboarding",
                 onClick = onClick,
-            )
-            .tvFocusable(shape = CircleShape),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -317,6 +317,7 @@ fun OnboardingWhitePillButton(
             }
             .clip(CircleShape)
             .background(Color.White.copy(alpha = backgroundAlpha))
+            .tvFocusable(shape = CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -324,7 +325,6 @@ fun OnboardingWhitePillButton(
                 enabled = enabled && !isLoading,
                 onClick = onClick,
             )
-            .tvFocusable(shape = CircleShape)
             .padding(horizontal = Dimens.spacing16),
         contentAlignment = Alignment.Center,
     ) {
@@ -447,11 +447,11 @@ fun <T> OnboardingSegmentedControl(
                             .weight(1f)
                             .height(Dimens.minTouchTarget)
                             .clip(innerShape)
+                            .tvFocusable(shape = innerShape)
                             .pressable(
                                 scaleDown = EuthopiarMotionTokens.PressScaleLarge,
                                 onClick = { onOptionSelected(option) }
                             )
-                            .tvFocusable(shape = innerShape)
                             .padding(horizontal = Dimens.spacing8),
                         contentAlignment = Alignment.Center,
                     ) {

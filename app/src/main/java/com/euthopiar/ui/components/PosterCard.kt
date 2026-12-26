@@ -75,8 +75,8 @@ fun PosterCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = a11yDescription
             }
-            .pressable(onClick = onClick, onLongClick = onLongClick)
             .tvFocusable(shape = cardShape)
+            .pressable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Box(
             modifier = Modifier

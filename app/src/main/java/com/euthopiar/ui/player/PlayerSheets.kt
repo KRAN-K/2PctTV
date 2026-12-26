@@ -641,7 +641,7 @@ fun StreamHeroCard(
             .clip(PlayerTokens.RadiusMedium)
             .background(containerBg)
             .border(HairlineWidth, containerBorder, PlayerTokens.RadiusMedium)
-            .tvFocusable(shape = PlayerTokens.RadiusMedium, onClick = onClick)
+            .tvFocusable(shape = PlayerTokens.RadiusMedium)
             .playerPressable(
                 role = Role.Button,
                 onClickLabel = "Select recommended source: ${server.serverName}",
@@ -866,7 +866,7 @@ fun SourceItemRow(
             .clip(rowShape)
             .background(rowBg)
             .border(if (isSelected) HairlineWidth else 0.dp, rowBorder, rowShape)
-            .tvFocusable(shape = rowShape, onClick = onClick)
+            .tvFocusable(shape = rowShape)
             .playerPressable(
                 role = Role.Button,
                 onClickLabel = server.serverName,

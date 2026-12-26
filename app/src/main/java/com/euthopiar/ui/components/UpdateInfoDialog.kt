@@ -682,6 +682,11 @@ fun UpdateInfoDialog(
                             .clip(ShapeFull)
                             .background(if (isDownloading) Color.White.copy(alpha = 0.50f) else Color.White)
                             .focusRequester(primaryFocusRequester)
+                            .tvFocusable(
+                                shape = ShapeFull,
+                                focusedScale = 1.02f,
+                                focusedBorderColor = Accent
+                            )
                             .pressable(
                                 enabled = !isDownloading,
                                 scaleDown = 0.98f,
@@ -693,12 +698,6 @@ fun UpdateInfoDialog(
                                         onDownloadAndInstall(release)
                                     }
                                 }
-                            )
-                            .tvFocusable(
-                                shape = ShapeFull,
-                                focusedScale = 1.02f,
-                                focusedBorderColor = Accent,
-                                enabled = !isDownloading
                             )
                             .padding(horizontal = Dimens.spacing16),
                         contentAlignment = Alignment.Center
@@ -733,13 +732,13 @@ fun UpdateInfoDialog(
                                 .height(Dimens.buttonHeight)
                                 .clip(ShapeFull)
                                 .background(Color.White.copy(alpha = 0.10f))
+                                .tvFocusable(shape = ShapeFull, focusedScale = 1.02f, focusedBorderColor = Accent)
                                 .pressable(
                                     enabled = !isDownloading,
                                     scaleDown = 0.98f,
                                     onClickLabel = "Download APK only",
                                     onClick = { onDownloadApk(release) }
-                                )
-                                .tvFocusable(shape = ShapeFull, focusedScale = 1.02f, focusedBorderColor = Accent, enabled = !isDownloading),
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(text = "Download APK to Downloads", style = AppGlassTypography.secondaryButton, color = EuthopiarColors.TextWhite96, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -757,12 +756,12 @@ fun UpdateInfoDialog(
                             modifier = Modifier
                                 .sizeIn(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
                                 .clip(ShapeS)
+                                .tvFocusable(shape = ShapeS, focusedScale = 1.02f)
                                 .pressable(
                                     scaleDown = 0.98f,
                                     onClickLabel = if (isNewerUpdate) "Remind Me Later" else "Close",
                                     onClick = dismissWithAnim
                                 )
-                                .tvFocusable(shape = ShapeS, focusedScale = 1.02f)
                                 .padding(horizontal = Dimens.spacing16, vertical = Dimens.spacing8),
                             contentAlignment = Alignment.Center
                         ) {
@@ -788,6 +787,7 @@ fun UpdateInfoDialog(
                                 modifier = Modifier
                                     .sizeIn(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
                                     .clip(ShapeS)
+                                    .tvFocusable(shape = ShapeS, focusedScale = 1.02f)
                                     .pressable(
                                         scaleDown = 0.98f,
                                         onClickLabel = "Skip Version",
@@ -796,7 +796,6 @@ fun UpdateInfoDialog(
                                             dismissWithAnim()
                                         }
                                     )
-                                    .tvFocusable(shape = ShapeS, focusedScale = 1.02f)
                                     .padding(horizontal = Dimens.spacing12, vertical = Dimens.spacing8),
                                 contentAlignment = Alignment.Center
                             ) {

@@ -242,6 +242,7 @@ fun QuickProfileSwitcherDialog(
                                     modifier = Modifier
                                         .width(76.dp)
                                         .clip(ShapeM)
+                                        .tvFocusable(shape = ShapeM)
                                         .pressable(
                                             scaleDown = EuthopiarMotionTokens.PressScaleLarge,
                                             role = Role.Tab,
@@ -265,8 +266,7 @@ fun QuickProfileSwitcherDialog(
                                         .semantics {
                                             this.role = Role.Tab
                                             this.selected = isActive
-                                        }
-                                        .tvFocusable(shape = ShapeM),
+                                        },
                                 ) {
                                     Box(contentAlignment = Alignment.BottomEnd) {
                                         AvatarWithThinRing(
@@ -320,6 +320,7 @@ fun QuickProfileSwitcherDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(Dimens.buttonHeight)
+                                .tvFocusable(shape = CircleShape)
                                 .pressable(
                                     scaleDown = EuthopiarMotionTokens.PressScaleLarge,
                                     role = Role.Button,
@@ -331,13 +332,7 @@ fun QuickProfileSwitcherDialog(
                                     }
                                 )
                                 .clip(CircleShape)
-                                .background(Color.White)
-                                .tvFocusable(shape = CircleShape, onClick = {
-                                    animateDismiss {
-                                        onDismissRequest()
-                                        onManageProfilesClick()
-                                    }
-                                }),
+                                .background(Color.White),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(

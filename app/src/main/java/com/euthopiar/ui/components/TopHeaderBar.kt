@@ -486,14 +486,14 @@ fun HeaderGlassActionButton(
         modifier = modifier
             .size(Dimens.minTouchTarget)
             .aspectRatio(1f)
+            .tvFocusable(shape = ShapeFull)
             .liquidGlassPressable(
                 pressState = pressState,
                 enabled = enabled,
                 swellScale = EuthopiarMotionTokens.LiquidButtonSwellScaleCircle,
                 onClickLabel = onClickLabel,
                 onClick = onClick
-            )
-            .tvFocusable(shape = ShapeFull),
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(

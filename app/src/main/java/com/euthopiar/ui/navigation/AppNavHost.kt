@@ -1,5 +1,7 @@
 package com.euthopiar.ui.navigation
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -469,16 +471,17 @@ fun AppNavHost(
 
         val showNavRail = windowDimensions.useSideNavigationRail && !isFullscreen
         val showBottomNav = !windowDimensions.useSideNavigationRail && !isFullscreen
-        // TV interfaces (including Raspberry Pi TV builds) use a compact icon-only rail
-        // so the navigation chrome does not consume the usable viewing width.
-        val compactSideRail = windowDimensions.isCompactHeight || windowDimensions.isTV
+        // On TV the rail is a menu that slides over the page on request, so it takes no width.
+        val isTV = windowDimensions.isTV
+        val tvMenu = remember { TvMenuState() }
+        val compactSideRail = windowDimensions.isCompactHeight && !isTV
 
         val layoutDirection = LocalLayoutDirection.current
         val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val leftSysInset = WindowInsets.displayCutout.union(WindowInsets.navigationBars)
             .asPaddingValues()
             .calculateLeftPadding(layoutDirection)
-        val sideRailStartClearance = if (showNavRail) {
+        val sideRailStartClearance = if (showNavRail && !isTV) {
             calculateSideRailStartClearance(
                 style = navbarStyle,
                 isCompactHeight = compactSideRail,
@@ -525,6 +528,11 @@ fun AppNavHost(
                     tabReselectionEvents.emit(tab)
                 }
             }
+        }
+
+        val onTvMenuSelect: (NavTab) -> Unit = { tab ->
+            tvMenu.close()
+            if (normalizeNavTabRoute(currentRoute) == tab.route) onReselectNavTab(tab) else onSelectNavTab(tab)
         }
 
         LaunchedEffect(showNavRail) {
@@ -617,6 +625,13 @@ fun AppNavHost(
                         modifier = Modifier
                             .fillMaxSize()
                             .hazeSource(state = overlayHazeState)
+                            .then(
+                                if (isTV) {
+                                    Modifier.tvRemoteNavigation(tvMenu, currentRoute, menuAvailable = showNavRail, onTvMenuSelect)
+                                } else {
+                                    Modifier
+                                }
+                            )
                     ) {
                     NavHost(
                         navController = navController,
@@ -1527,15 +1542,25 @@ fun AppNavHost(
             }
                 }
 
+            androidx.activity.compose.BackHandler(enabled = tvMenu.isOpen) { tvMenu.close() }
+            if (tvMenu.isOpen) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+            }
+
             if (showNavRail) {
                 FrostedNavigationRail(
-                    currentRoute = currentRoute,
+                    // On TV the filled tab is the one the remote is on.
+                    currentRoute = tvMenu.highlighted?.route ?: currentRoute,
                     style = navbarStyle,
                     isCompactHeight = compactSideRail,
-                    isVisible = navbarVisible.value,
-                    onTabSelected = onSelectNavTab,
-                    onTabReselected = onReselectNavTab,
-                    modifier = Modifier.align(Alignment.CenterStart)
+                    isVisible = if (isTV) tvMenu.isOpen else navbarVisible.value,
+                    canHide = isTV,
+                    onTabSelected = if (isTV) onTvMenuSelect else onSelectNavTab,
+                    onTabReselected = if (isTV) onTvMenuSelect else onReselectNavTab,
+                    // The remote drives the menu through tvMenu; its tabs must not catch stray focus.
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .then(if (isTV) Modifier.focusProperties { canFocus = false } else Modifier)
                 )
             }
 

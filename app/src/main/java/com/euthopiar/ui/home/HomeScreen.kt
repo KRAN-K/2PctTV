@@ -1,5 +1,10 @@
 package com.euthopiar.ui.home
 
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -301,12 +306,15 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(windowDimensions.isTV, uiState) {
-        if (windowDimensions.isTV && uiState is HomeUiState.Success) {
+    // Once per visit: the page updates as rows load, and must not pull the remote back to the top.
+    val listFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    val homeLoaded = uiState is HomeUiState.Success
+    LaunchedEffect(windowDimensions.isTV, homeLoaded) {
+        if (windowDimensions.isTV && homeLoaded) {
             kotlinx.coroutines.delay(120)
-            try {
-                heroPlayFocusRequester.requestFocus()
-            } catch (_: Exception) {}
+            // Coming back from a title further down stays there.
+            val start = if (lazyListState.firstVisibleItemIndex > 1) listFocusRequester else heroPlayFocusRequester
+            runCatching { start.requestFocus() }
         }
     }
 
@@ -594,11 +602,14 @@ fun HomeScreen(
                         androidx.compose.runtime.CompositionLocalProvider(
                             androidx.compose.foundation.LocalOverscrollConfiguration provides null
                         ) {
+                            HomeScrollBehavior(windowDimensions.isTV) {
                             LazyColumn(
                                 state = lazyListState,
                                 contentPadding = PaddingValues(top = lazyTopPadding),
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .focusRequester(listFocusRequester)
+                                    .focusGroup()
                                     .then(heroStretchModifier)
                             ) {
                             // Always present, even with nothing to show: the list opens anchored to
@@ -864,6 +875,7 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(navLayout.recommendedBottomContentPadding))
                             }
                         }
+                            }
                     }
 
                         // Pinned copy of the category tabs. A sticky header would stop at the top edge
@@ -1208,4 +1220,32 @@ private fun CategoryTabs(
         onSelected = { index -> tabs.getOrNull(index)?.let(onSelect) },
         modifier = modifier.fillMaxWidth().padding(vertical = Dimens.spacing12)
     )
+}
+
+/**
+ * TVs normally scroll every focused item to a third of the way down, which pushed the live scores and
+ * the featured title off screen as soon as Home opened. Here the page moves only when the item is
+ * under the pinned tabs or past the bottom edge.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeScrollBehavior(isTV: Boolean, content: @Composable () -> Unit) {
+    if (isTV) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides TvHomeScroll, content = content)
+    } else {
+        content()
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private object TvHomeScroll : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val start = containerSize * 0.3f
+        val end = containerSize * 0.97f
+        return when {
+            offset < start || size > end - start -> offset - start
+            offset + size > end -> offset + size - end
+            else -> 0f
+        }
+    }
 }

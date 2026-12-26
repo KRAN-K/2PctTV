@@ -287,14 +287,14 @@ fun SettingsRootScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .tvFocusable(shape = ShapeM)
                                 .settingsPressable(
                                     scaleDown = EuthopiarMotionTokens.PressScaleCard,
                                     role = Role.Button,
                                     onClickLabel = "Switch or manage accounts",
                                     onClick = { showProfileSheet = true }
                                 )
-                                .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing16)
-                                .tvFocusable(shape = ShapeM),
+                                .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing16),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AvatarWithThinRing(

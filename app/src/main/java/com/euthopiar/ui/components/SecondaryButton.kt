@@ -122,8 +122,8 @@ fun SecondaryButton(
             .defaultMinSize(minWidth = 80.dp)
             .clip(ShapeS)
             .then(backgroundModifier)
-            .pressable(enabled = enabled, onClickLabel = text, onClick = onClick)
             .tvFocusable(shape = ShapeS)
+            .pressable(enabled = enabled, onClickLabel = text, onClick = onClick)
             .padding(horizontal = Dimens.spacing16),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

@@ -1,5 +1,6 @@
 package com.euthopiar.ui.player
 
+import com.euthopiar.ui.components.defaultFocusRing
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -605,6 +606,7 @@ fun Modifier.playerPressable(
                 Modifier
             }
         )
+        .defaultFocusRing(actualSource)
         .then(clickModifier)
 }
 
