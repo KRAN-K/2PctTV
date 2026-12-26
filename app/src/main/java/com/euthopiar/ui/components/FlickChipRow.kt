@@ -51,8 +51,8 @@ fun FlickChipRow(
                     .clip(shape)
                     .background(if (selected) Accent.copy(alpha = 0.20f) else Color(0xFF141414))
                     .border(1.dp, if (selected) Accent.copy(alpha = 0.40f) else Color(0xFF2E2E2E), shape)
-                    .clickable(role = Role.Tab) { onSelected(index) }
                     .tvFocusable(shape = shape)
+                    .clickable(role = Role.Tab) { onSelected(index) }
                     .semantics {
                         this.role = Role.Tab
                         this.selected = selected

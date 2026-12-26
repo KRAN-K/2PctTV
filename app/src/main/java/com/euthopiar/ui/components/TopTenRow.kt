@@ -303,13 +303,13 @@ private fun TopTenRankCardPosterTinted(
                 this.role = Role.Button
                 this.contentDescription = "Rank $rank, ${item.title}"
             }
+            .tvFocusable(shape = ShapeS)
             .pressable(
                 scaleDown = 1f,
                 interactionSource = interactionSource,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .tvFocusable(shape = ShapeS)
     ) {
         // LAYER 1: GLOW (Luminous multi-stop radial diffusion centered behind numeral, radius ~140dp, BlendMode.Plus)
         val glowXOffset = if (isTwoDigit) (-18).dp else (-30).dp
@@ -437,13 +437,13 @@ private fun TopTenRankCardGlassTab(
                 this.role = Role.Button
                 this.contentDescription = "Rank $rank, ${item.title}"
             }
+            .tvFocusable(shape = ShapeS)
             .pressable(
                 scaleDown = 1f,
                 interactionSource = interactionSource,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .tvFocusable(shape = ShapeS)
     ) {
         // LAYER 1: GLOW (Subtle radial gradient behind tab using Accent, radius ~90dp, alpha ~55% fading to 0%)
         val glowXOffset = if (isTwoDigit) 0.dp else (-10).dp
@@ -587,13 +587,13 @@ private fun LegacyTopTenRankCard(
                 this.role = Role.Button
                 this.contentDescription = "Rank $rank, ${item.title}"
             }
+            .tvFocusable(shape = ShapeS)
             .pressable(
                 scaleDown = 1f,
                 interactionSource = interactionSource,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .tvFocusable(shape = ShapeS)
     ) {
         // LAYER 1: NUMERAL (Rendered behind the poster, anchored to bottom-left with 5° italic slant)
         Box(

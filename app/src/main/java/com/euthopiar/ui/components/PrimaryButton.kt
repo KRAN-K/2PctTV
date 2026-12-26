@@ -65,6 +65,7 @@ fun PrimaryButton(
 
     Row(
         modifier = modifier
+            .tvFocusable(shape = ShapeS)
             .pressable(
                 enabled = enabled,
                 scaleDown = EuthopiarMotionTokens.PressScaleLarge,
@@ -76,7 +77,6 @@ fun PrimaryButton(
             .clip(ShapeS)
             .background(backgroundColor)
             .then(borderModifier)
-            .tvFocusable(shape = ShapeS)
             .padding(horizontal = Dimens.spacing24),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center

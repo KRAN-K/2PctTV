@@ -267,6 +267,7 @@ fun EuthopiarGlassDialog(
                                     .focusRequester(cancelFocusRequester)
                                     .clip(ShapeFull)
                                     .background(Color.White)
+                                    .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                                     .pressable(
                                         scaleDown = 0.98f,
                                         onClickLabel = dismissText,
@@ -277,7 +278,6 @@ fun EuthopiarGlassDialog(
                                             dismissWithAnim(onDismiss)
                                         }
                                     )
-                                    .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                                     .padding(horizontal = Dimens.spacing12),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -302,6 +302,7 @@ fun EuthopiarGlassDialog(
                                         EuthopiarColors.HairlineBorder,
                                         ShapeFull
                                     )
+                                    .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                                     .pressable(
                                         scaleDown = 0.98f,
                                         onClickLabel = confirmText,
@@ -312,7 +313,6 @@ fun EuthopiarGlassDialog(
                                             dismissWithAnim(onConfirm)
                                         }
                                     )
-                                    .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                                     .padding(horizontal = Dimens.spacing12),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -336,6 +336,7 @@ fun EuthopiarGlassDialog(
                                 .focusRequester(cancelFocusRequester)
                                 .clip(ShapeFull)
                                 .background(Color.White)
+                                .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                                 .pressable(
                                     scaleDown = 0.98f,
                                     onClickLabel = confirmText,
@@ -346,7 +347,6 @@ fun EuthopiarGlassDialog(
                                         dismissWithAnim(onConfirm)
                                     }
                                 )
-                                .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                                 .padding(horizontal = Dimens.spacing16),
                             contentAlignment = Alignment.Center
                         ) {

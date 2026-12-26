@@ -1849,13 +1849,13 @@ fun FrostedMuteButton(
     Box(
         modifier = modifier
             .sizeIn(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
+            .tvFocusable(shape = ShapeFull)
             .pressable(
                 role = Role.Button,
                 onClickLabel = if (isMuted) "Unmute trailer" else "Mute trailer",
                 debounceIntervalMs = 0L,
                 onClick = onToggle
-            )
-            .tvFocusable(shape = ShapeFull),
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -2872,6 +2872,7 @@ private fun ActionButtonItem(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .tvFocusable(shape = tileShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -2903,8 +2904,7 @@ private fun ActionButtonItem(
                         shape = tileShape,
                         hazeState = hazeState,
                         alphaFill = if (isActive) 0.14f else 0.07f
-                    )
-                    .tvFocusable(shape = tileShape),
+                    ),
                 contentAlignment = Alignment.Center
             ) {
             if (isPressed) {

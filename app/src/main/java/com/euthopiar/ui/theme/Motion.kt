@@ -1,5 +1,6 @@
 package com.euthopiar.ui.theme
 
+import com.euthopiar.ui.components.defaultFocusRing
 import android.os.SystemClock
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -765,6 +766,7 @@ fun Modifier.pressable(
             scaleY = scale
             this.alpha = alpha
         }
+        .defaultFocusRing(actualInteractionSource)
         .then(clickModifier)
         .pointerInput(enabled) {
             if (!enabled) return@pointerInput
@@ -805,6 +807,7 @@ fun Modifier.playButtonSpringPress(
         },
         label = "playSpring"
     )
+    val interactionSource = remember { MutableInteractionSource() }
 
     val lastClickTime = remember { longArrayOf(-100000L) }
     val debouncedOnClick = remember(onClick, debounceIntervalMs) {
@@ -822,8 +825,9 @@ fun Modifier.playButtonSpringPress(
             scaleX = scale
             scaleY = scale
         }
+        .defaultFocusRing(interactionSource)
         .clickable(
-            interactionSource = remember { MutableInteractionSource() },
+            interactionSource = interactionSource,
             indication = null,
             enabled = enabled,
             role = role,

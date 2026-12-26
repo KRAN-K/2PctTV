@@ -47,12 +47,12 @@ fun AppSegmentedControl(
                     .fillMaxHeight()
                     .clip(ShapeFull)
                     .background(if (isSelected) SurfaceHigh else Color.Transparent)
+                    .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                     .pressable(
                         role = Role.Tab,
                         onClickLabel = label,
                         onClick = { onItemSelected(index) }
                     )
-                    .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                     .semantics {
                         this.role = Role.Tab
                         this.selected = isSelected

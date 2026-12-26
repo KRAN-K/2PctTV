@@ -84,12 +84,12 @@ fun WhoIsWatchingScreen(onChosen: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ShapeM)
+                        .tvFocusable(shape = ShapeM)
                         .clickable {
                             if (!profile.isPinLocked) ProfileRepository.unlockProfile(profile.id)
                             ProfileRepository.selectProfile(profile.id)
                             onChosen()
                         }
-                        .tvFocusable(shape = ShapeM)
                         .padding(vertical = 8.dp)
                 ) {
                     AvatarWithThinRing(

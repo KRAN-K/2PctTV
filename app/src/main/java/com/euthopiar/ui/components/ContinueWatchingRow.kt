@@ -200,8 +200,8 @@ fun ContinueWatchingCard(
     Column(
         modifier = modifier
             .width(cardWidth)
-            .pressable(onClick = onClick, onLongClick = onLongClick)
             .tvFocusable(shape = ShapeM)
+            .pressable(onClick = onClick, onLongClick = onLongClick)
     ) {
         // 16:9 Thumbnail
         Box(

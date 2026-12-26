@@ -1,5 +1,13 @@
 package com.euthopiar.ui.player
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.focusGroup
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.graphics.drawable.ColorDrawable
@@ -220,6 +228,22 @@ fun PlayerScreen(
             try {
                 playPauseFocusRequester.requestFocus()
             } catch (_: Exception) {}
+        } else if (windowDimensions.isTV) {
+            // The focused button is about to disappear; without this the remote would go dead.
+            playerFocusRequester.requestFocus()
+        }
+    }
+
+    val panelFocusRequester = remember { FocusRequester() }
+    val errorFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val panelOpen = uiState.activeSidePanel != PlayerSidePanelType.NONE || uiState.isEpisodeSelectorOpen
+    var noButtonFocused by remember { mutableStateOf(false) }
+    var lastRemoteSeekAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(windowDimensions.isTV, uiState.activeSidePanel, uiState.isEpisodeSelectorOpen) {
+        if (windowDimensions.isTV && panelOpen) {
+            delay(300L)
+            runCatching { panelFocusRequester.requestFocus() }
         }
     }
 
@@ -361,6 +385,7 @@ fun PlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .focusRequester(playerFocusRequester)
+            .onFocusChanged { noButtonFocused = it.isFocused }
             .focusable()
             .onKeyEvent { event ->
                 val keyCode = event.nativeKeyEvent.keyCode
@@ -414,6 +439,49 @@ fun PlayerScreen(
                         return@onKeyEvent true
                     }
                     return@onKeyEvent false
+                }
+
+                if (windowDimensions.isTV) {
+                    val direction = when {
+                        isSeekLeft -> FocusDirection.Left
+                        isSeekRight -> FocusDirection.Right
+                        isUpKey -> FocusDirection.Up
+                        isDownKey -> FocusDirection.Down
+                        else -> null
+                    }
+                    val hasError = uiState.userError != null || uiState.errorMessage != null
+                    if (direction != null) {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        val action = tvArrowAction(
+                            horizontal = isSeekLeft || isSeekRight,
+                            panelOpen = panelOpen || hasError,
+                            controlsVisible = uiState.controlsVisible,
+                            isLive = uiState.isLiveStream,
+                            msSinceSeek = now - lastRemoteSeekAt
+                        )
+                        when (action) {
+                            TvArrowAction.MOVE_FOCUS -> {
+                                val moved = if (noButtonFocused) {
+                                    // Start on play/pause, or on the first button while it is a spinner.
+                                    if (!panelOpen && !hasError) runCatching { playPauseFocusRequester.requestFocus() }
+                                    !noButtonFocused || focusManager.moveFocus(FocusDirection.Next)
+                                } else {
+                                    focusManager.moveFocus(direction)
+                                }
+                                viewModel.resetAutoHideTimer()
+                                if (!moved && isDownKey && !panelOpen && !hasError) viewModel.hideControls()
+                                return@onKeyEvent true
+                            }
+                            TvArrowAction.SHOW_CONTROLS -> {
+                                viewModel.showControls()
+                                return@onKeyEvent true
+                            }
+                            TvArrowAction.SEEK -> lastRemoteSeekAt = now // Handled below.
+                        }
+                    } else if (panelOpen && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                        // Nothing in the panel took the press; do not pause the video behind it.
+                        return@onKeyEvent true
+                    }
                 }
 
                 val baseStepMs = (uiState.seekIntervalSeconds * 1000L).coerceAtLeast(5000L)
@@ -527,6 +595,9 @@ fun PlayerScreen(
                         .inflate(R.layout.euthopiar_player_view, FrameLayout(ctx), false) as PlayerView).apply {
                         this.player = exoPlayer
                         useController = false
+                        // The video would otherwise swallow a remote's focus before any button gets it.
+                        isFocusable = false
+                        descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                         subtitleView?.visibility = android.view.View.GONE
                         resizeMode = when (uiState.aspectRatioMode) {
                             AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -613,6 +684,12 @@ fun PlayerScreen(
             // Layer 4: Playback Error Screen (safe/primary = solid white pill, secondary = glass pill)
             val activeError = uiState.userError ?: uiState.errorMessage?.let { UserError.SourceUnavailable }
             if (activeError != null && !uiState.isLoading && !uiState.isBuffering && !uiState.isPlaying) {
+                LaunchedEffect(panelOpen) {
+                    if (windowDimensions.isTV && !panelOpen) {
+                        delay(300L)
+                        runCatching { errorFocusRequester.requestFocus() }
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -653,6 +730,7 @@ fun PlayerScreen(
                                     .height(Dimens.buttonHeight)
                                     .clip(PlayerTokens.RadiusPill)
                                     .background(Color.White)
+                                    .focusRequester(errorFocusRequester)
                                     .playerPressable(
                                         isWhiteElement = true,
                                         role = Role.Button,
@@ -895,7 +973,7 @@ fun PlayerScreen(
                     onEpisodeSelect = { ep -> viewModel.selectEpisode(ep) },
                     onDismiss = { viewModel.setEpisodeSelectorOpen(false) },
                     onInteraction = { viewModel.resetAutoHideTimer(8000L) },
-                    modifier = Modifier.fillMaxSize().zIndex(15f)
+                    modifier = Modifier.fillMaxSize().zIndex(15f).tvPanel(panelFocusRequester)
                 )
             }
 
@@ -963,7 +1041,7 @@ fun PlayerScreen(
                 isTvSeries = isMultiEpisode,
                 onDismiss = { viewModel.closeSidePanel() },
                 onInteraction = { viewModel.resetAutoHideTimer() },
-                modifier = Modifier.zIndex(20f)
+                modifier = Modifier.zIndex(20f).then(if (uiState.isEpisodeSelectorOpen) Modifier else Modifier.tvPanel(panelFocusRequester))
             )
 
             val controlsVisible = uiState.controlsVisible
@@ -1433,3 +1511,8 @@ fun UpNextCountdownCard(
         }
     }
 }
+
+/** Keeps the remote inside an open panel; Back closes it. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun Modifier.tvPanel(requester: FocusRequester): Modifier =
+    focusRequester(requester).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()

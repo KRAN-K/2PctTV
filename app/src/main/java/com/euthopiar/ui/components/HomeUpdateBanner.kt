@@ -120,12 +120,12 @@ fun HomeUpdateBanner(
                                 )
                             }
                         )
+                        .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                         .pressable(
                             scaleDown = 0.98f,
                             onClickLabel = "View update v${availableRelease.versionName}",
                             onClick = { onOpenUpdatePopup(availableRelease, currentVersion) }
                         )
-                        .tvFocusable(shape = ShapeFull, focusedScale = 1.02f)
                         .padding(start = Dimens.spacing16, end = Dimens.spacing4, top = Dimens.spacing4, bottom = Dimens.spacing4),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.spacing8)
@@ -148,12 +148,12 @@ fun HomeUpdateBanner(
                         modifier = Modifier
                             .size(Dimens.minTouchTarget)
                             .clip(ShapeFull)
+                            .tvFocusable(shape = ShapeFull)
                             .pressable(
                                 role = Role.Button,
                                 onClickLabel = "Dismiss update banner",
                                 onClick = onDismiss
                             )
-                            .tvFocusable(shape = ShapeFull)
                             .semantics { contentDescription = "Dismiss update banner" },
                         contentAlignment = Alignment.Center
                     ) {

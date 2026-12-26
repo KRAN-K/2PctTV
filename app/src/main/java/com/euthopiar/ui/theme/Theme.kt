@@ -1,5 +1,11 @@
 package com.euthopiar.ui.theme
 
+import com.euthopiar.ui.components.TvFocusIndication
+import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.foundation.LocalIndication
 import android.app.Activity
 import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
@@ -153,7 +159,20 @@ fun EuthopiarTheme(
             colorScheme = colorScheme,
             typography = AdaptiveTypography.getTypography(windowDimensions.isTV),
             shapes = AppShapes,
-            content = content
+            content = { if (windowDimensions.isTV) TvFocusFeedback(content) else content() }
         )
     }
+}
+
+/** Material's own focus tint is too faint to find from across a room. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TvFocusFeedback(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalIndication provides TvFocusIndication,
+        LocalRippleConfiguration provides RippleConfiguration(
+            rippleAlpha = RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = 0.4f, hoveredAlpha = 0.08f, pressedAlpha = 0.2f)
+        ),
+        content = content
+    )
 }

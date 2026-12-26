@@ -257,6 +257,7 @@ private fun KeypadButton(
     Box(
         modifier = Modifier
             .size(buttonSize)
+            .tvFocusable(shape = CircleShape)
             .pressable(
                 scaleDown = EuthopiarMotionTokens.PressScaleCompact,
                 interactionSource = interactionSource,
@@ -267,8 +268,7 @@ private fun KeypadButton(
             )
             .clip(CircleShape)
             .background(currentFill)
-            .border(ProfileGlassTokens.HairlineWidthDp, ProfileGlassTokens.HairlineBorder, CircleShape)
-            .tvFocusable(shape = CircleShape),
+            .border(ProfileGlassTokens.HairlineWidthDp, ProfileGlassTokens.HairlineBorder, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         content()

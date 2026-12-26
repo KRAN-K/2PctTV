@@ -1,5 +1,6 @@
 package com.euthopiar.ui.theme
 
+import com.euthopiar.ui.components.defaultFocusRing
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -166,6 +167,7 @@ fun Modifier.liquidGlassPressable(
             )
             this.alpha = alpha
         }
+        .defaultFocusRing(actualInteractionSource)
         .clickable(
             interactionSource = actualInteractionSource,
             indication = null,

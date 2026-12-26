@@ -727,6 +727,10 @@ private fun HeroStationaryActionRow(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = Dimens.buttonHeight)
+                .then(
+                    if (playFocusRequester != null) Modifier.focusRequester(playFocusRequester) else Modifier
+                )
+                .tvFocusable(shape = ShapeS)
                 .liquidGlassPressable(
                     pressState = playPressState,
                     enabled = true,
@@ -734,10 +738,6 @@ private fun HeroStationaryActionRow(
                     onClickLabel = "${actionState.label}, ${item.title}",
                     onClick = { onPlayClick(item, playbackHistory) }
                 )
-                .then(
-                    if (playFocusRequester != null) Modifier.focusRequester(playFocusRequester) else Modifier
-                )
-                .tvFocusable(shape = ShapeS)
                 .clip(ShapeS)
                 .background(Color.White)
                 .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing8),
@@ -797,6 +797,7 @@ private fun HeroStationaryActionRow(
         Box(
             modifier = Modifier
                 .heightIn(min = Dimens.buttonHeight)
+                .tvFocusable(shape = ShapeS)
                 .liquidGlassPressable(
                     pressState = detailsPressState,
                     enabled = true,
@@ -804,7 +805,6 @@ private fun HeroStationaryActionRow(
                     onClickLabel = "Details for ${item.title}",
                     onClick = { onDetailsClick(item) }
                 )
-                .tvFocusable(shape = ShapeS)
                 .clip(ShapeS)
                 .background(Color(0xFF2A2A2A))
                 .padding(horizontal = Dimens.spacing20, vertical = Dimens.spacing8),
@@ -851,6 +851,7 @@ private fun HeroStationaryActionRow(
         Box(
             modifier = Modifier
                 .size(Dimens.buttonHeight)
+                .tvFocusable(shape = ShapeS)
                 .liquidGlassPressable(
                     pressState = bookmarkPressState,
                     enabled = true,
@@ -858,7 +859,6 @@ private fun HeroStationaryActionRow(
                     onClickLabel = if (isBookmarked) "Watchlist options for ${item.title}" else "Add ${item.title} to watchlist",
                     onClick = { onBookmarkClick(item) }
                 )
-                .tvFocusable(shape = ShapeS)
                 .clip(ShapeS)
                 .background(Color(0xFF2A2A2A)),
             contentAlignment = Alignment.Center

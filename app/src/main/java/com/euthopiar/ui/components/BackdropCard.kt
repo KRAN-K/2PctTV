@@ -59,8 +59,8 @@ fun BackdropCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = a11yDescription
             }
-            .pressable(onClick = onClick)
             .tvFocusable(shape = ShapeM)
+            .pressable(onClick = onClick)
     ) {
         Box(
             modifier = Modifier
