@@ -78,7 +78,7 @@ jobs:
           if ! gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "v$VER" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "2%TV $VER" --generate-notes
           fi
-          # Remove old and mistakenly named assets only after the fresh APK passed signature verification.
+          # GitHub normalizes percent signs in uploaded asset names, so use the stable 2.TV filename.
           RELEASE_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VER" --jq '.id')
           for ASSET in "2%TV-$VER.apk" "2.TV-$VER.apk" "2pct-tv-$VER.apk.sha256" "2%TV-$VER.apk.sha256" "release.apk" "release.apk.sha256"; do
             gh release delete-asset "v$VER" "$ASSET" --yes --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || true
@@ -100,7 +100,7 @@ jobs:
             jq -e --arg expected "$NAME" '.name == $expected and .state == "uploaded" and .size > 0' upload-response.json >/dev/null
           }
 
-          upload_asset release.apk "2%TV-$VER.apk"
-          upload_asset release.apk.sha256 "2%TV-$VER.apk.sha256"
+          upload_asset release.apk "2.TV-$VER.apk"
+          upload_asset release.apk.sha256 "2pct-tv-$VER.apk.sha256"
           gh release view "v$VER" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name,.size] | @tsv'
           echo "Published verified 2%TV $VER APK; SHA-256: $APK_SHA256"
