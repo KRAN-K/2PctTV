@@ -254,6 +254,33 @@ fun SportsScreen(
             }
         }
         } }
+        items(visibleEvents, key = { "${it.sport}_${it.id}" }) { event ->
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(event.league.ifBlank { event.sport }, style = MaterialTheme.typography.labelLarge)
+                    Text(event.name, style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(event.homeTeam, style = MaterialTheme.typography.bodyLarge)
+                            Text(event.awayTeam, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(event.homeScore ?: "–", style = MaterialTheme.typography.titleMedium)
+                            Text(event.awayScore ?: "–", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    Text(
+                        listOfNotNull(event.date, event.time, event.status).joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    GameDetailsButton { watchViewModel.open(event) }
+                }
+            }
+        }
         item(key = "freecatv_channel_header") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -317,33 +344,6 @@ fun SportsScreen(
                             directStreamHeaders = channel.headers
                         ))
                     }) { Text("Play") }
-                }
-            }
-        }
-        items(visibleEvents, key = { "${it.sport}_${it.id}" }) { event ->
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(event.league.ifBlank { event.sport }, style = MaterialTheme.typography.labelLarge)
-                    Text(event.name, style = MaterialTheme.typography.titleMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(event.homeTeam, style = MaterialTheme.typography.bodyLarge)
-                            Text(event.awayTeam, style = MaterialTheme.typography.bodyLarge)
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(event.homeScore ?: "–", style = MaterialTheme.typography.titleMedium)
-                            Text(event.awayScore ?: "–", style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                    Text(
-                        listOfNotNull(event.date, event.time, event.status).joinToString(" • "),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    GameDetailsButton { watchViewModel.open(event) }
                 }
             }
         }
