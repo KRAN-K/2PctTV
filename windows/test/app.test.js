@@ -59,6 +59,8 @@ const server = http.createServer((req, res) => {
 
     await win.getByRole('button', { name: 'Home', exact: true }).click();
     await win.getByRole('button', { name: 'Test Movie' }).waitFor();
+    // The built-in catalog is a real online service, so check it only where the network is open.
+    if (process.env.CI) await win.getByRole('heading', { name: /· Shows$/ }).first().waitFor();
     await toggle.click();
     await win.waitForTimeout(3000);
     await shot('home');
