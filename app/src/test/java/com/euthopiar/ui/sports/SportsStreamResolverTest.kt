@@ -104,6 +104,17 @@ class SportsStreamResolverTest {
     }
 
     @Test
+    fun explicitlyWrongSportStreamIsNotCountedForTheGame() {
+        val result = find(listOf(live("a")), streams = {
+            listOf(
+                StreamItem(name = "Darts tournament live", title = "World Darts", url = "https://cdn.test/darts.m3u8", addonName = "a", addonId = "a"),
+                StreamItem(name = "Feed 2", url = "https://cdn.test/generic.m3u8", addonName = "a", addonId = "a")
+            )
+        }) { page(listing("a:1", "49ers vs Chiefs")) }.searched()
+        assertEquals(1, result.options.single().sourceCount)
+    }
+
+    @Test
     fun aListingWithNoStreamIsShownAsUnavailableAfterWorkingOnes() {
         val result = find(listOf(live("a"), live("b")), streams = { if (it == "a:1") emptyList() else listOf(stream("https://cdn.test/b.m3u8")) }) { url ->
             page(listing(if ("a.test" in url) "a:1" else "b:1", "49ers vs Chiefs"))
