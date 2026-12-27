@@ -9,6 +9,7 @@ import androidx.media3.datasource.TransferListener
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.IOException
 import java.util.TreeMap
 
 /**
@@ -90,6 +91,23 @@ class ResponseHeaderOverridingDataSource(
             }
         } else {
             upstream.open(effectiveDataSpec)
+        }
+
+        // A provider may return a branded warning/login/install page with HTTP 200.
+        // Do not rewrite text/html into a video MIME type: fail this source so the
+        // player's existing server-fallback logic can try the next provider.
+        val rawContentType = (upstream.responseHeaders.ifEmpty { cachedUpstreamHeaders })
+            .entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+            ?.value?.firstOrNull()?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        val explicitOverride = overriddenHeaders.entries.firstOrNull {
+            it.key.equals("Content-Type", ignoreCase = true)
+        }?.value?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        val overrideDeclaresMedia = explicitOverride.startsWith("video/") ||
+            explicitOverride.startsWith("audio/") ||
+            explicitOverride.contains("mpegurl") ||
+            explicitOverride.contains("dash+xml")
+        if (rawContentType == "text/html" && !overrideDeclaresMedia) {
+            throw IOException("Provider returned an HTML page instead of a playable media stream")
         }
 
         val resolvedUri = (upstream.uri ?: cachedUpstreamUri)?.toString()
