@@ -212,6 +212,15 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
 
     // Plugins & Scrapers
     SettingsSearchEntry(
+        id = "custom_links",
+        title = "Custom Stream & Account Links",
+        description = "Add personal M3U8 streams, save website URLs, comments and copy links",
+        category = SettingsCategory.Ecosystem,
+        page = SettingsPage.CustomLinks,
+        keywords = listOf("m3u8", "hls", "custom stream", "stream url", "account links", "copy url", "comments", "website"),
+        icon = Icons.Outlined.Link
+    ),
+    SettingsSearchEntry(
         id = "plugins",
         title = "Plugins & Repositories",
         description = "Manage scraping repositories, community sources, live tester and priority",
