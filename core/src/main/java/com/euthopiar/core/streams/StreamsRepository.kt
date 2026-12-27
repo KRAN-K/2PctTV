@@ -26,7 +26,27 @@ object StreamsRepository {
 
     @Volatile private var englishOnlyEnabled: Boolean = false
 
-    fun setEnglishOnlyEnabled(enabled: Boolean) { englishOnlyEnabled = enabled }
+    fun setEnglishOnlyEnabled(enabled: Boolean) {
+        englishOnlyEnabled = enabled
+        // Apply changes immediately to results already on screen, not only future provider replies.
+        _uiState.update { current ->
+            val groups = current.groups.map { group ->
+                group.copy(streams = EnglishStreamPolicy.filter(group.streams, enabled))
+            }
+            val allStreams = groups.flatMap { it.streams }
+            val nextAutoPlay = if (enabled) {
+                current.autoPlayStream?.takeIf(EnglishStreamPolicy::isEnglishCompatible)
+                    ?: allStreams.firstOrNull { it.playableDirectUrl != null }
+            } else current.autoPlayStream
+            current.copy(
+                groups = groups,
+                autoPlayStream = nextAutoPlay,
+                emptyStateReason = if (!current.isAnyLoading && allStreams.isEmpty()) {
+                    StreamsEmptyStateReason.NoStreamsFound
+                } else null
+            )
+        }
+    }
 
     fun isEnglishOnlyEnabled(): Boolean = englishOnlyEnabled
 
