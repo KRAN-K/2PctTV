@@ -92,6 +92,9 @@ class DohDns(
             return listOf(InetAddress.getByAddress(trimmed, byteArrayOf(8, 8, 4, 4)))
         }
 
+        // The system's own lookup below does not ask the gate, so ask it here.
+        if (!VpnGate.awaitOpen()) throw UnknownHostException("The VPN is off")
+
         // 3. In-memory TTL Cache
         val cached = cache[trimmed]
         val now = System.currentTimeMillis()

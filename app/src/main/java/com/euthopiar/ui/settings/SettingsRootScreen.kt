@@ -546,6 +546,18 @@ fun SettingsRootScreen(
                     }
                 }
 
+                if (SettingsPage.Vpn.isVisibleFor(activeProfile)) {
+                    item(key = "row_vpn") {
+                        SettingsHairlineRow(
+                            title = SettingsPage.Vpn.title,
+                            subtitle = SettingsPage.Vpn.subtitle,
+                            icon = SettingsPage.Vpn.icon,
+                            onClick = { onNavigateToPage(SettingsPage.Vpn.route) }
+                        )
+                        SettingsRowHairline()
+                    }
+                }
+
                 item(key = "row_storage") {
                     Box(
                         modifier = Modifier.gpuStaggeredEntrance(

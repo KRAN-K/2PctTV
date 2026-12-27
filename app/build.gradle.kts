@@ -20,8 +20,8 @@ android {
         applicationId = "com.euthopiar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 69
-        versionName = "1.7.52"
+        versionCode = 70
+        versionName = "1.7.53"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -87,6 +87,8 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
+            // Only for rooted devices; the app uses libwg-go.
+            excludes += setOf("**/libwg.so", "**/libwg-quick.so")
         }
     }
 }
@@ -115,6 +117,10 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.haze)
+
+    // Built-in VPN: WireGuard's own Android library (Apache 2.0), and WebView proxy control for its "no internet without the VPN" setting.
+    implementation("com.wireguard.android:tunnel:1.0.20260102")
+    implementation("androidx.webkit:webkit:1.12.1")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation("androidx.compose.ui:ui-test-manifest")

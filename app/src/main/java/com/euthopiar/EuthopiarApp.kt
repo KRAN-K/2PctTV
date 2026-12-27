@@ -34,6 +34,12 @@ import com.euthopiar.ui.sports.FavoriteSportsAlertsWorker
 class EuthopiarApp : Application(), SingletonImageLoader.Factory {
     private lateinit var performanceProfile: DevicePerformanceProfile
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // Before anything, even a library, makes a web client: clients keep the selector they start with.
+        com.euthopiar.core.network.VpnGate.install()
+    }
+
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences("euthopiar_session", Context.MODE_PRIVATE)
@@ -41,6 +47,9 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
         val nextIndex = lastIndex + 1
         prefs.edit().putInt("launch_session_index", nextIndex).apply()
         AppSessionManager.initialize(nextIndex)
+
+        // First, so that nothing connects before the VPN when it is set to start with the app.
+        com.euthopiar.data.vpn.VpnManager.getInstance(this).prepareForLaunch()
 
         // Detect the hardware before networking and image loading initialize. Keep concurrency
         // bounded on small ARM devices while allowing the Shield's TV-sized catalog workload.

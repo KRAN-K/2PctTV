@@ -176,6 +176,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        com.euthopiar.data.vpn.VpnManager.getInstance(applicationContext).onAppOpened()
+    }
+
     override fun onResume() {
         super.onResume()
         PipController.onRequestPip = { enterPipMode() }

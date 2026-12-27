@@ -79,6 +79,13 @@ enum class SettingsPage(
         category = SettingsCategory.Ecosystem,
         icon = androidx.compose.material.icons.Icons.Outlined.Tv
     ),
+    Vpn(
+        route = "settings/vpn",
+        title = "VPN",
+        subtitle = "Send 2%TV's traffic through your WireGuard VPN",
+        category = SettingsCategory.Advanced,
+        icon = androidx.compose.material.icons.Icons.Outlined.VpnKey
+    ),
     Storage(
         route = "settings/storage",
         title = "Storage & cache",
@@ -110,7 +117,8 @@ fun SettingsPage.isVisibleFor(profile: UserProfile): Boolean {
     if (profile.isKids) {
         return this != SettingsPage.Integrations &&
                this != SettingsPage.Plugins &&
-               this != SettingsPage.TvCompanion
+               this != SettingsPage.TvCompanion &&
+               this != SettingsPage.Vpn
     }
     return true
 }

@@ -664,6 +664,9 @@ object P2pStreamingEngine {
     }
 
     private suspend fun startStreamLocked(request: P2pStreamRequest): String {
+        if (!com.euthopiar.core.network.VpnGate.awaitOpen()) {
+            throw P2pStreamingException("The VPN is off, and 2%TV is set to connect only through it")
+        }
         P2pSettingsRepository.ensureLoaded()
         if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
             throw P2pStreamingException("P2P streams are disabled in settings")
