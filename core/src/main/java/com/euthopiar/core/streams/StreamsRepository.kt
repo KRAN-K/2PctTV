@@ -28,6 +28,8 @@ object StreamsRepository {
 
     fun setEnglishOnlyEnabled(enabled: Boolean) { englishOnlyEnabled = enabled }
 
+    fun isEnglishOnlyEnabled(): Boolean = englishOnlyEnabled
+
     private var activeJob: Job? = null
     private var activeRequestKey: String? = null
     private var lastLoadedKey: String? = null
