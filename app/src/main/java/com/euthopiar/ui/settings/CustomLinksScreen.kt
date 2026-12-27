@@ -17,6 +17,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.euthopiar.core.sync.supabase.CloudCustomStream
+import com.euthopiar.core.sync.supabase.CloudCustomAccountLink
+import com.euthopiar.data.sync.supabase.SupabaseSyncManager
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,6 +57,8 @@ private class CustomLinksStore(context: Context) {
 fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier = Modifier) {
     val context= LocalContext.current
     val store= remember(context) { CustomLinksStore(context) }
+    val cloud= remember(context) { SupabaseSyncManager.getInstance(context) }
+    var cloudUserId by remember { mutableStateOf<String?>(null) }
     val streams= remember { mutableStateListOf<StreamItem>().apply { addAll(store.streams()) } }
     val accounts= remember { mutableStateListOf<AccountItem>().apply { addAll(store.accounts()) } }
     val clipboard= LocalClipboardManager.current
@@ -61,6 +67,30 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
     var name by remember { mutableStateOf("") }; var url by remember { mutableStateOf("") }; var note by remember { mutableStateOf("") }
     var links by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(cloud) {
+        val session = cloud.sessionFlow.first()
+        cloudUserId = session?.userId
+        if (session != null) {
+            val remoteStreams = cloud.restClient.pullCustomStreams(session.userId).getOrNull().orEmpty()
+            val remoteAccounts = cloud.restClient.pullCustomAccountLinks(session.userId).getOrNull().orEmpty()
+            remoteStreams.forEach { remote ->
+                val local = streams.indexOfFirst { it.id == remote.id }
+                val item = StreamItem(remote.id, remote.name, remote.streamUrl, remote.notes)
+                if (local >= 0) streams[local] = item else streams.add(item)
+            }
+            remoteAccounts.forEach { remote ->
+                val local = accounts.indexOfFirst { it.id == remote.id }
+                val item = AccountItem(remote.id, remote.serviceName, remote.links, remote.comments)
+                if (local >= 0) accounts[local] = item else accounts.add(item)
+            }
+            store.saveStreams(streams)
+            store.saveAccounts(accounts)
+            message = "Private cloud links synced."
+        } else {
+            message = "Sign in to sync these links across your devices. Local saving still works."
+        }
+    }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("Custom Links", style=MaterialTheme.typography.headlineMedium)
         Text("Save your own streams, websites and account notes.", color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -76,7 +106,13 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
             Button(onClick={
                 val u=url.trim()
                 if (!validHttp(u) || !u.substringBefore('?').endsWith(".m3u8",true)) message="Enter a valid HTTP(S) .m3u8 URL."
-                else { streams.add(StreamItem(UUID.randomUUID().toString(),name.trim().ifBlank{"My stream"},u,note.trim())); store.saveStreams(streams); name="";url="";note="";message="Stream saved on this device." }
+                else { val added = StreamItem(UUID.randomUUID().toString(),name.trim().ifBlank{"My stream"},u,note.trim())
+                    streams.add(added); store.saveStreams(streams)
+                    cloudUserId?.let { userId -> scope.launch {
+                        val result = cloud.restClient.upsertCustomStreams(listOf(CloudCustomStream(added.id,userId,added.name,added.url,added.note)))
+                        message = if(result.isSuccess) "Stream saved and synced." else "Saved locally; cloud sync failed: ${result.exceptionOrNull()?.message}"
+                    } }
+                    name="";url="";note="";message="Stream saved locally." }
             },modifier=Modifier.fillMaxWidth()){Text("Add stream")}
             if(streams.isEmpty()) Text("No custom streams saved.")
             LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -104,7 +140,13 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
             Button(onClick={
                 val parsed=links.lines().map{it.trim()}.filter{it.isNotBlank()}
                 if(name.isBlank() || parsed.isEmpty() || parsed.any{!validHttp(it)}) message="Enter a name and valid HTTP(S) links."
-                else {accounts.add(AccountItem(UUID.randomUUID().toString(),name.trim(),parsed,note.trim()));store.saveAccounts(accounts);name="";links="";note="";message="Links saved on this device."}
+                else {val added = AccountItem(UUID.randomUUID().toString(),name.trim(),parsed,note.trim())
+                    accounts.add(added);store.saveAccounts(accounts)
+                    cloudUserId?.let { userId -> scope.launch {
+                        val result = cloud.restClient.upsertCustomAccountLinks(listOf(CloudCustomAccountLink(added.id,userId,added.name,added.links,added.note)))
+                        message = if(result.isSuccess) "Links saved and synced." else "Saved locally; cloud sync failed: ${result.exceptionOrNull()?.message}"
+                    } }
+                    name="";links="";note="";message="Links saved locally."}
             },modifier=Modifier.fillMaxWidth()){Text("Save account links")}
             if(accounts.isEmpty()) Text("No account links saved.")
             LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -123,7 +165,14 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
         }
     }
     deleteId?.let { id -> AlertDialog(onDismissRequest={deleteId=null},title={Text("Delete saved item?")},confirmButton={
-        TextButton(onClick={ if(tab==0){streams.removeAll{it.id==id};store.saveStreams(streams)}else{accounts.removeAll{it.id==id};store.saveAccounts(accounts)};deleteId=null;message="Deleted." }){Text("Delete")}
+        TextButton(onClick={
+            if(tab==0){streams.removeAll{it.id==id};store.saveStreams(streams)}else{accounts.removeAll{it.id==id};store.saveAccounts(accounts)}
+            cloudUserId?.let { userId -> scope.launch {
+                val result = if(tab==0) cloud.restClient.deleteCustomStream(userId,id) else cloud.restClient.deleteCustomAccountLink(userId,id)
+                message = if(result.isSuccess) "Deleted locally and from cloud." else "Deleted locally; cloud delete failed: ${result.exceptionOrNull()?.message}"
+            } }
+            deleteId=null;message="Deleted locally."
+        }){Text("Delete")}
     },dismissButton={TextButton(onClick={deleteId=null}){Text("Cancel")}}) }
 }
 private fun validHttp(value:String)=runCatching { val u=java.net.URI(value); (u.scheme=="http"||u.scheme=="https")&&!u.host.isNullOrBlank() }.getOrDefault(false)
