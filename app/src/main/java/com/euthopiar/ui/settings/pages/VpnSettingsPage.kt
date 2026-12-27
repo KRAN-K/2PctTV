@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.euthopiar.data.vpn.PhoneImport
+import com.euthopiar.data.vpn.LanternVpn
 import com.euthopiar.data.vpn.VpnException
 import com.euthopiar.data.vpn.VpnManager
 import com.euthopiar.data.vpn.VpnStatus
@@ -92,6 +93,26 @@ private fun rememberVpnTurnOn(manager: VpnManager, onProblem: (String?) -> Unit)
     }
 }
 
+/** What Android and Lantern's own app say. Checked again regularly, because the person goes to that app and back. */
+private data class OtherVpn(val on: Boolean, val lanternInstalled: Boolean) {
+    val name: String get() = if (lanternInstalled) "Lantern" else "another VPN app"
+}
+
+@Composable
+private fun rememberOtherVpn(ours: VpnUiState): OtherVpn {
+    val context = LocalContext.current
+    fun look() = OtherVpn(LanternVpn.isAnyVpnOn(context), LanternVpn.isInstalled(context))
+    var seen by remember { mutableStateOf(look()) }
+    LaunchedEffect(context) {
+        while (true) {
+            delay(1_500)
+            seen = withContext(Dispatchers.Default) { look() }
+        }
+    }
+    // Our own tunnel looks the same to Android.
+    return seen.copy(on = seen.on && !ours.isOn)
+}
+
 /** The switch at the top of Settings. Before a VPN is set up it opens the setup page instead. */
 @Composable
 fun VpnQuickSwitch(
@@ -102,21 +123,30 @@ fun VpnQuickSwitch(
     val state by manager.state.collectAsState()
     var problem by remember { mutableStateOf<String?>(null) }
     val turnOn = rememberVpnTurnOn(manager) { problem = it }
+    val context = LocalContext.current
+    val other = rememberOtherVpn(state)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         OpenSettingsToggleRow(
             title = "VPN",
-            subtitle = problem ?: if (state.hasConfig) statusText(state) else "Not set up yet. Turn on to start.",
-            checked = state.isOn,
+            subtitle = problem ?: when {
+                other.on -> "Connected with ${other.name}"
+                state.hasConfig -> statusText(state)
+                other.lanternInstalled -> "Off · opens Lantern to connect"
+                else -> "Not set up yet. Turn on to start."
+            },
+            checked = state.isOn || other.on,
             onCheckedChange = { on ->
                 when {
-                    !state.hasConfig -> onOpenVpnPage()
+                    // Only that app can switch its own VPN.
+                    other.lanternInstalled && (other.on || !state.hasConfig) -> if (!LanternVpn.open(context)) onOpenVpnPage()
+                    other.on || !state.hasConfig -> onOpenVpnPage()
                     on -> turnOn()
                     else -> { problem = null; manager.disconnect() }
                 }
             },
             modifier = Modifier.weight(1f)
         )
-        if (state.hasConfig) {
+        if (state.hasConfig || other.lanternInstalled) {
             Spacer(Modifier.width(12.dp))
             SettingsPillButton(text = "Options", onClick = onOpenVpnPage)
         }
@@ -142,6 +172,7 @@ fun VpnSettingsPage(
     // Holds a private key, so it is not kept when the page is recreated.
     var text by remember { mutableStateOf("") }
     val turnOn = rememberVpnTurnOn(manager) { error = it }
+    val other = rememberOtherVpn(state)
 
     fun imported() {
         text = ""
@@ -195,6 +226,23 @@ fun VpnSettingsPage(
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
+        if (other.on) {
+            Text("Connected with ${other.name}", style = AppTypography.bodyLarge, color = EuthopiarColors.TextWhite96, modifier = Modifier.padding(top = 4.dp))
+        }
+        if (!state.hasConfig || other.on) {
+            OpenSettingsSectionHeader(title = "Lantern · no VPN file needed")
+            Note(
+                "1. Open Lantern. In its VPN settings, set Routing Mode to Full Tunnel once. Otherwise most of 2%TV's traffic skips the VPN.\n" +
+                    "2. Turn Lantern on or off there. The switch here opens it and shows whether it is on.\n" +
+                    "Lantern's free plan has a daily data limit, which video can use up in about 10 minutes."
+            )
+            Spacer(Modifier.height(12.dp))
+            SettingsPillButton(
+                text = if (other.lanternInstalled) "Open Lantern" else "Get Lantern",
+                isSolidWhite = true,
+                onClick = { error = if (LanternVpn.open(context)) null else "Install Lantern from lantern.io/download, then come back here." }
+            )
+        }
         if (state.hasConfig) {
             OpenSettingsToggleRow(
                 title = "VPN",
@@ -206,6 +254,7 @@ fun VpnSettingsPage(
         }
 
         if (!state.hasConfig || changing) {
+            OpenSettingsSectionHeader(title = if (changing) "Change VPN file" else "Or use a VPN file, only for 2%TV")
             if (isTv) {
                 PhoneSetup(homeAddress) { sent, name ->
                     try {

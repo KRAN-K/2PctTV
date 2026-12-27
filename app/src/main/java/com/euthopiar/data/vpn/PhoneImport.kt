@@ -51,9 +51,9 @@ internal class PhoneImport(
         }
         val path = first.getOrElse(1) { "" }
         if (path.substringBefore('?') != "/$code") {
-            socket.reply("404 Not Found", "text/plain", "Scan the code on your TV again.")
-            // Someone guessing, not the person holding the phone.
+            // Someone guessing, not the person holding the phone. Closed before answering, so no further guess gets in.
             if (path != "/favicon.ico" && wrong.incrementAndGet() >= 50) close()
+            socket.reply("404 Not Found", "text/plain", "Scan the code on your TV again.")
             return
         }
         when (first[0]) {

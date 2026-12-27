@@ -305,6 +305,57 @@ class VpnTest {
         assertEquals(1, opened)
     }
 
+    private fun opened(): Intent? = org.robolectric.Shadows.shadowOf(context as android.app.Application).nextStartedActivity
+
+    private fun otherVpn(on: Boolean) {
+        val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val now = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance()
+        if (on) org.robolectric.Shadows.shadowOf(now).addTransportType(android.net.NetworkCapabilities.TRANSPORT_VPN)
+        org.robolectric.Shadows.shadowOf(manager).setNetworkCapabilities(manager.activeNetwork, now)
+    }
+
+    private fun installLantern() {
+        val screen = android.content.ComponentName(LanternVpn.PACKAGE, "MainActivity")
+        org.robolectric.Shadows.shadowOf(context.packageManager).apply {
+            addActivityIfNotPresent(screen)
+            addIntentFilterForActivity(screen, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER) })
+        }
+    }
+
+    @Test fun `the switch opens Lantern and follows its state`() {
+        installLantern()
+        otherVpn(false)
+        val vpn = manager()
+        var page = 0
+        show { VpnQuickSwitch(onOpenVpnPage = { page++ }, manager = vpn) }
+        compose.onNodeWithText("Off · opens Lantern", substring = true).performClick()
+        assertEquals(LanternVpn.PACKAGE, opened()?.component?.packageName)
+        otherVpn(true)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Connected with Lantern").fetchSemanticsNodes().isNotEmpty() }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(350))
+        compose.onNodeWithText("Connected with Lantern").performClick()
+        assertEquals(LanternVpn.PACKAGE, opened()?.component?.packageName)
+        assertEquals(0, page)
+        assertNull(driver.running)
+    }
+
+    @Test fun `our own tunnel is not taken for another app`() {
+        otherVpn(true)
+        val vpn = manager()
+        runBlocking { vpn.import(file, null) }
+        vpn.connect(); vpn.waitFor(VpnStatus.CONNECTED)
+        show { VpnQuickSwitch(onOpenVpnPage = {}, manager = vpn) }
+        compose.onNodeWithText("Connected ·", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun `without Lantern the page leads to its store page`() {
+        otherVpn(false)
+        show { VpnSettingsPage(onBack = {}, manager = manager(), isTv = true, homeAddress = { home }) }
+        compose.onNodeWithText("Get Lantern").performScrollTo().performClick()
+        assertTrue(opened()?.data.toString().endsWith("details?id=org.getlantern.lantern"))
+        shot("vpn-lantern")
+    }
+
     private val home = java.net.InetAddress.getByName("127.0.0.1")
 
     private fun call(url: String, body: String? = null): Pair<Int, String> {
@@ -330,10 +381,12 @@ class VpnTest {
         assertTrue(runCatching { call(server.url) }.isFailure)
     }
 
-    @Test fun `guessing the code closes the door`() {
+    @Test fun `guessing the code closes the door`() = repeat(20) {
         val server = PhoneImport(home) { _, _ -> null }.apply { start() }
         val base = server.url.substringBeforeLast('/')
-        repeat(50) { runCatching { call("$base/guess$it") } }
+        repeat(49) { assertEquals(404, call("$base/guess$it").first) }
+        assertEquals(200, call(server.url).first)
+        assertEquals(404, call("$base/last").first)
         assertTrue(runCatching { call(server.url) }.isFailure)
     }
 
