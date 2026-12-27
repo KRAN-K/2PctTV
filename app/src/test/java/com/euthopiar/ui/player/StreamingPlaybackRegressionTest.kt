@@ -225,6 +225,23 @@ class StreamingPlaybackRegressionTest {
         }
         assertTrue("An HTML response for an explicit HLS manifest must be rejected", rejected)
 
+        // A proxy may expose an extensionless endpoint while embedding the
+        // actual manifest URL in its query string.
+        val proxiedManifestUri = Uri.parse("https://provider.example/stream?url=https%3A%2F%2Fcdn.example%2Fmaster.m3u8")
+        val proxiedHtmlManifest = ResponseHeaderOverridingDataSource(
+            FakeUpstreamDataSource(
+                uri = proxiedManifestUri,
+                headers = mapOf("Content-Type" to listOf("text/html; charset=utf-8"))
+            )
+        )
+        var proxiedRejected = false
+        try {
+            proxiedHtmlManifest.open(DataSpec(proxiedManifestUri))
+        } catch (e: java.io.IOException) {
+            proxiedRejected = e.message?.contains("HTML page") == true
+        }
+        assertTrue("An HTML response from a proxy URL containing an HLS manifest must be rejected", proxiedRejected)
+
         val disguisedSegmentUri = Uri.parse("https://provider.example/hls/data-chunk.html")
         val disguisedSegment = ResponseHeaderOverridingDataSource(
             FakeUpstreamDataSource(
