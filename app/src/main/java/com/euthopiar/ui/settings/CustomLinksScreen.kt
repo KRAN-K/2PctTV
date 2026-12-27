@@ -172,7 +172,7 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
                 items(accounts,key={it.id}) { item ->
                     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text(item.name,style=MaterialTheme.typography.titleMedium)
-                        TextButton(onClick={editingId=item.id;name=item.name;links=item.links.joinToString("\\n");note=item.note}){Text("Edit")}
+                        TextButton(onClick={editingId=item.id;name=item.name;links=item.links.joinToString("\n");note=item.note}){Text("Edit")}
                         item.links.forEach { link -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                             Text(link,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
                             IconButton(onClick={clipboard.setText(AnnotatedString(link));message="Link copied."}){Icon(Icons.Outlined.ContentCopy,"Copy link")}
