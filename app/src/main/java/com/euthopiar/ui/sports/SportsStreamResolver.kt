@@ -71,7 +71,7 @@ class SportsStreamResolver(
             .take(MAX_LISTINGS)
             .map { (addon, match) ->
                 async {
-                    val streams = playable(match.first.id)
+                    val streams = playable(event, match.first.id)
                     SportsWatchOption(
                         listingId = match.first.id,
                         addonName = addon.displayTitle,
@@ -117,10 +117,34 @@ class SportsStreamResolver(
         return emptyList()
     }
 
-    private suspend fun playable(listingId: String): List<StreamItem> =
+    private suspend fun playable(event: TheSportsDbEvent, listingId: String): List<StreamItem> =
         attempt(STREAM_TIMEOUT_MS + 2_000L) { streamsFor(listingId) }.orEmpty().filter { stream ->
-            stream.isTorrentStream || stream.playableDirectUrl?.toHttpUrlOrNull() != null
+            (stream.isTorrentStream || stream.playableDirectUrl?.toHttpUrlOrNull() != null) &&
+                !clearlyWrongSport(event, stream)
         }
+
+    /**
+     * Some live add-ons return a valid stream URL whose own metadata describes a different sport
+     * than the matched catalog item. Keep generic feed labels, but never advertise an explicit
+     * cross-sport stream as a source for this event.
+     */
+    private fun clearlyWrongSport(event: TheSportsDbEvent, stream: StreamItem): Boolean {
+        val metadata = listOfNotNull(
+            stream.name, stream.title, stream.description, stream.filename, stream.sourceName,
+            stream.tags.joinToString(" ")
+        ).joinToString(" ").lowercase()
+        if (metadata.isBlank()) return false
+        val target = event.sport.lowercase()
+        val incompatible = when (target) {
+            "american football", "football" -> NON_FOOTBALL_SPORTS
+            "soccer" -> NON_SOCCER_SPORTS
+            "basketball" -> NON_BASKETBALL_SPORTS
+            "baseball" -> NON_BASEBALL_SPORTS
+            "ice hockey", "hockey" -> NON_HOCKEY_SPORTS
+            else -> emptySet()
+        }
+        return incompatible.any { marker -> Regex("""\\b${Regex.escape(marker)}\\b""").containsMatchIn(metadata) }
+    }
 
     /** Null when the add-on failed or took too long, so one bad add-on cannot hide the others. */
     private suspend fun <T : Any> attempt(limitMs: Long = timeoutMs, block: suspend () -> T): T? = try {
@@ -139,6 +163,15 @@ class SportsStreamResolver(
         private const val MAX_LISTINGS = 8
         private const val MAX_PAGES = 3
         private const val MAX_CATALOGS = 12
+        private val NON_FOOTBALL_SPORTS = setOf(
+            "darts", "snooker", "billiards", "pool", "tennis", "golf", "cricket", "rugby",
+            "boxing", "mma", "ufc", "wrestling", "volleyball", "badminton", "motorsport",
+            "formula 1", "f1", "nascar", "table tennis", "ping pong", "poker", "esports"
+        )
+        private val NON_SOCCER_SPORTS = NON_FOOTBALL_SPORTS + setOf("american football", "nfl", "basketball", "nba", "baseball", "mlb", "hockey", "nhl")
+        private val NON_BASKETBALL_SPORTS = NON_FOOTBALL_SPORTS + setOf("american football", "nfl", "soccer", "mls", "baseball", "mlb", "hockey", "nhl")
+        private val NON_BASEBALL_SPORTS = NON_FOOTBALL_SPORTS + setOf("american football", "nfl", "soccer", "mls", "basketball", "nba", "hockey", "nhl")
+        private val NON_HOCKEY_SPORTS = NON_FOOTBALL_SPORTS + setOf("american football", "nfl", "soccer", "mls", "basketball", "nba", "baseball", "mlb")
     }
 
     internal class CatalogQuery(
