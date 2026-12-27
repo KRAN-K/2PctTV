@@ -108,6 +108,7 @@ fun PlaybackSettingsPage(
     val hardwareAccel by viewModel.hardwareAcceleration.collectAsState()
     val smartFailover by viewModel.smartFailover.collectAsState()
     val audioPassthrough by viewModel.audioPassthrough.collectAsState()
+    val englishOnlyStreams by viewModel.englishOnlyStreams.collectAsState()
     val p2pStreamsEnabled by viewModel.p2pStreamsEnabled.collectAsState()
 
     var showResetDialog by remember { mutableStateOf(false) }
@@ -267,6 +268,14 @@ fun PlaybackSettingsPage(
             subtitle = "Send Dolby and DTS audio directly to receivers",
             checked = audioPassthrough,
             onCheckedChange = { viewModel.setAudioPassthrough(it) },
+            hazeState = hazeState
+        )
+
+        OpenSettingsToggleRow(
+            title = "English-only streams",
+            subtitle = "Hide streams identified as non-English; unknown audio is checked by the player",
+            checked = englishOnlyStreams,
+            onCheckedChange = { viewModel.setEnglishOnlyStreams(it) },
             hazeState = hazeState
         )
 
