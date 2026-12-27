@@ -24,6 +24,10 @@ object StreamsRepository {
     private val _uiState = MutableStateFlow(StreamsUiState())
     val uiState: StateFlow<StreamsUiState> = _uiState.asStateFlow()
 
+    @Volatile private var englishOnlyEnabled: Boolean = false
+
+    fun setEnglishOnlyEnabled(enabled: Boolean) { englishOnlyEnabled = enabled }
+
     private var activeJob: Job? = null
     private var activeRequestKey: String? = null
     private var lastLoadedKey: String? = null
@@ -109,10 +113,12 @@ object StreamsRepository {
                         if (group.addonId != completion.addonId) {
                             group
                         } else {
+                            val incoming = EnglishStreamPolicy.filter(completion.streams, englishOnlyEnabled)
+                            val merged = group.streams + incoming
                             val mergedStreams = if (prepared.isLiveTv || prepared.isCustomId) {
-                                (group.streams + completion.streams)
+                                merged
                             } else {
-                                (group.streams + completion.streams).sortedForGroupedDisplay()
+                                merged.sortedForGroupedDisplay()
                             }
                             group.copy(
                                 streams = mergedStreams,
