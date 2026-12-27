@@ -106,7 +106,13 @@ class ResponseHeaderOverridingDataSource(
             explicitOverride.startsWith("audio/") ||
             explicitOverride.contains("mpegurl") ||
             explicitOverride.contains("dash+xml")
-        if (rawContentType == "text/html" && !overrideDeclaresMedia) {
+        val requestedPath = effectiveDataSpec.uri.path?.lowercase().orEmpty()
+        val requestsKnownMedia = listOf(".m3u8", ".m3u", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".ts", ".m4s", ".aac", ".mp3")
+            .any { requestedPath.endsWith(it) } || uriStr.contains("format=m3u8") || uriStr.contains("format=mpd")
+        // HTML is sometimes used as a disguise for individual HLS segments; those
+        // are intentionally passed to Media3 for byte sniffing. Reject HTML only
+        // when the requested resource itself is an explicit media stream/manifest.
+        if (rawContentType == "text/html" && requestsKnownMedia && !overrideDeclaresMedia) {
             throw IOException("Provider returned an HTML page instead of a playable media stream")
         }
 
