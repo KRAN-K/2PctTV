@@ -132,6 +132,14 @@ class MainActivity : ComponentActivity() {
             registerReceiver(pipReceiver, filter)
         }
 
+        // Restore the persisted stream-language policy before navigation can start playback.
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                val enabled = PreferencesRepository.getInstance(applicationContext).englishOnlyStreamsEnabled.first()
+                com.euthopiar.core.streams.StreamsRepository.setEnglishOnlyEnabled(enabled)
+            }
+        }
+
         val isWarmStart = savedInstanceState != null || hasShownSplashInProcess
         if (!isWarmStart) {
             com.euthopiar.ui.splash.AppLaunchCoordinator.reset()
