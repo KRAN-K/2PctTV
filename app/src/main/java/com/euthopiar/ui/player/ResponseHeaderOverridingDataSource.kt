@@ -112,7 +112,9 @@ class ResponseHeaderOverridingDataSource(
         // HTML is sometimes used as a disguise for individual HLS segments; those
         // are intentionally passed to Media3 for byte sniffing. Reject HTML only
         // when the requested resource itself is an explicit media stream/manifest.
-        if (rawContentType == "text/html" && requestsKnownMedia && !overrideDeclaresMedia) {
+        val disguisedSegmentPath = listOf(".jpg", ".jpeg", ".png", ".webp", ".ico", ".html", ".js", ".css", ".txt")
+            .any { requestedPath.endsWith(it) }
+        if (rawContentType == "text/html" && requestsKnownMedia && !disguisedSegmentPath && !overrideDeclaresMedia) {
             throw IOException("Provider returned an HTML page instead of a playable media stream")
         }
 
