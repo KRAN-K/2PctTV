@@ -288,6 +288,15 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
 
     // About
     SettingsSearchEntry(
+        id = "vpn",
+        title = "VPN",
+        description = "Import a WireGuard file, start the VPN with the app, or block internet without it",
+        category = SettingsCategory.Advanced,
+        page = SettingsPage.Vpn,
+        keywords = listOf("vpn", "wireguard", "privacy", "tunnel", "kill switch", "conf"),
+        icon = androidx.compose.material.icons.Icons.Outlined.VpnKey
+    ),
+    SettingsSearchEntry(
         id = "app_updates",
         title = "Application Updates",
         description = "Check for new GitHub releases, view changelog and install APK updates",
