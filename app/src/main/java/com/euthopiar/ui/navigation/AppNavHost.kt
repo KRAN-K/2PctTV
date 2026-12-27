@@ -1426,6 +1426,29 @@ fun AppNavHost(
             }
 
             composable(
+                route = "settings/custom_links",
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+            ) {
+                com.euthopiar.ui.settings.CustomLinksScreen(
+                    onPlayStream = { title, url ->
+                        val playerRoute = buildPlayerRoute(
+                            mediaId = url,
+                            provider = "Custom M3U8",
+                            type = "LIVE_TV",
+                            episodeData = url,
+                            mediaTitle = title
+                        )
+                        navController.navigateSafely(
+                            playerRoute + "&directUrl=" + rfc3986Encode(url)
+                        )
+                    }
+                )
+            }
+
+            composable(
                 route = "settings/plugins",
                 enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
                 exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
