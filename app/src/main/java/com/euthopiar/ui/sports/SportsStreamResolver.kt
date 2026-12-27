@@ -143,7 +143,7 @@ class SportsStreamResolver(
             "ice hockey", "hockey" -> NON_HOCKEY_SPORTS
             else -> emptySet()
         }
-        return incompatible.any { marker -> Regex("""\\b${Regex.escape(marker)}\\b""").containsMatchIn(metadata) }
+        return incompatible.any { marker -> Regex("""\b${Regex.escape(marker)}\b""").containsMatchIn(metadata) }
     }
 
     /** Null when the add-on failed or took too long, so one bad add-on cannot hide the others. */
