@@ -1,8 +1,15 @@
 # Custom Streams and Account Links
 
-- Custom Links screen: add a named HTTP(S) M3U8 source, optional notes, test its HLS header, and hand playback to the existing Media3 player.
-- Accounts & Notes: save a site/account name, multiple URLs, and comments; each URL has a one-tap copy action.
-- Entries persist locally across app restarts and can be deleted.
-- Apply the Supabase migration to create per-user RLS-protected cloud tables.
+## User experience
+- Settings → Custom Links → M3U8 Streams: add a name, direct HTTP(S) `.m3u8` URL and optional note.
+- Test makes a lightweight playlist-header request; Play delegates to the app's existing Media3 direct-stream route.
+- Settings → Custom Links → Accounts & Notes: save a site/account name, one or more URLs and free-text comments.
+- Every saved URL has a one-tap copy action.
+- Entries persist locally, support deletion, and local preferences are scoped to the signed-in Supabase user.
+- When signed in, the screen pulls existing cloud entries and uploads local entries. Additions and deletions are sent to the same authenticated user's cloud rows.
 
-Important integration status: this screen is local-first. The Supabase tables are prepared for private cloud storage, but the existing cloud sync coordinator must be wired to these tables before cross-device sync is available. Do not enter passwords, API keys, cookies, or other secrets in comments. A successful playlist header test does not guarantee that provider authorization, DRM, or geo-restrictions will permit playback.
+## Database setup
+Apply `supabase/migrations/202612270001_custom_links.sql` to the configured Supabase project before cloud sync can work. The tables use authenticated-user row-level security and are keyed to `auth.uid()`. If the migration has not been applied, local saving remains available but cloud operations will fail and the screen reports a sync warning.
+
+## Safety
+Do not enter passwords, API keys, cookies, or other credentials in comments. A playlist test only checks reachability and the HLS header; it does not guarantee that DRM, geo-restrictions, or provider authorization will allow playback.
