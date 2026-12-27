@@ -29,7 +29,6 @@ data class VpnUiState(
     val coversEverything: Boolean = true,
     val status: VpnStatus = VpnStatus.OFF,
     val message: String? = null,
-    val autoStart: Boolean = true,
     val blockWithoutVpn: Boolean = false,
     val received: Long = 0L,
     val sent: Long = 0L
@@ -52,11 +51,10 @@ class VpnManager internal constructor(
     private val packageName = context.packageName
     private val busy = Mutex()
     private var job: Job? = null
-    @Volatile private var turnedOff = false
     private var silentChecks = 0
 
     private val _state = MutableStateFlow(
-        VpnUiState(hasConfig = store.hasConfig, name = store.name, autoStart = store.autoStart, blockWithoutVpn = store.blockWithoutVpn)
+        VpnUiState(hasConfig = store.hasConfig, name = store.name, blockWithoutVpn = store.blockWithoutVpn)
     )
     val state: StateFlow<VpnUiState> = _state.asStateFlow()
 
@@ -69,22 +67,24 @@ class VpnManager internal constructor(
         if (store.autoStart) hold() else release()
     }
 
-    /** Starts the VPN when the app opens, unless the person has switched it off since. */
+    /** Starts the VPN when the app opens if the person left it switched on. */
     fun onAppOpened() {
-        if (!store.hasConfig || !store.autoStart || turnedOff || _state.value.isOn) return
+        if (!store.hasConfig || !store.autoStart || _state.value.isOn) return
         if (driver.permission() != null) return fail("Android needs your permission again. Open Settings, then VPN, and turn it on.", quiet = false)
         start(quiet = false)
     }
 
     fun permission(): Intent? = driver.permission()
 
+    /** Switched on by the person: it also starts with the app from now on. */
     fun connect() {
-        turnedOff = false
+        store.autoStart = true
         start(quiet = true)
     }
 
+    /** Switched off by the person: it stays off, also the next time the app opens. */
     fun disconnect() {
-        turnedOff = true
+        store.autoStart = false
         val running = job
         job = scope.launch {
             running?.cancel()
@@ -183,7 +183,7 @@ class VpnManager internal constructor(
         _state.update {
             it.copy(
                 hasConfig = true, name = store.name, server = VpnConfig.server(config), coversEverything = everything,
-                autoStart = store.autoStart, blockWithoutVpn = store.blockWithoutVpn
+                blockWithoutVpn = store.blockWithoutVpn
             )
         }
     }
@@ -192,8 +192,7 @@ class VpnManager internal constructor(
         disconnect()
         job?.join()
         withContext(Dispatchers.IO) { store.clear() }
-        turnedOff = false
-        _state.value = VpnUiState(autoStart = store.autoStart)
+        _state.value = VpnUiState()
         release()
     }
 
@@ -206,11 +205,6 @@ class VpnManager internal constructor(
         } catch (e: VpnException) {
             _state.update { it.copy(status = VpnStatus.FAILED, message = e.message) }
         }
-    }
-
-    fun setAutoStart(on: Boolean) {
-        store.autoStart = on
-        _state.update { it.copy(autoStart = on) }
     }
 
     fun setBlockWithoutVpn(on: Boolean) {

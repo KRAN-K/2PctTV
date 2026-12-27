@@ -3,17 +3,24 @@ package com.euthopiar.ui.settings.pages
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,16 +31,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.euthopiar.data.vpn.PhoneImport
 import com.euthopiar.data.vpn.VpnException
 import com.euthopiar.data.vpn.VpnManager
 import com.euthopiar.data.vpn.VpnStatus
@@ -45,47 +59,101 @@ import com.euthopiar.ui.settings.components.SettingsScaffold
 import com.euthopiar.ui.theme.AppTypography
 import com.euthopiar.ui.theme.EuthopiarColors
 import com.euthopiar.ui.theme.TextSecondary
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import java.util.Locale
+import java.net.InetAddress
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+
+/** Switches the VPN on, asking for Android's permission the first time. */
+@Composable
+private fun rememberVpnTurnOn(manager: VpnManager, onProblem: (String?) -> Unit): () -> Unit {
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) manager.connect() else onProblem("To use the VPN, choose OK in Android's message.")
+    }
+    return {
+        onProblem(null)
+        val question = manager.permission()
+        if (question == null) {
+            manager.connect()
+        } else {
+            try {
+                askPermission.launch(question)
+            } catch (_: ActivityNotFoundException) {
+                onProblem("This device does not support VPN apps.")
+            }
+        }
+    }
+}
+
+/** The switch at the top of Settings. Before a VPN is set up it opens the setup page instead. */
+@Composable
+fun VpnQuickSwitch(
+    onOpenVpnPage: () -> Unit,
+    modifier: Modifier = Modifier,
+    manager: VpnManager = VpnManager.getInstance(LocalContext.current)
+) {
+    val state by manager.state.collectAsState()
+    var problem by remember { mutableStateOf<String?>(null) }
+    val turnOn = rememberVpnTurnOn(manager) { problem = it }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        OpenSettingsToggleRow(
+            title = "VPN",
+            subtitle = problem ?: if (state.hasConfig) statusText(state) else "Not set up yet. Turn on to start.",
+            checked = state.isOn,
+            onCheckedChange = { on ->
+                when {
+                    !state.hasConfig -> onOpenVpnPage()
+                    on -> turnOn()
+                    else -> { problem = null; manager.disconnect() }
+                }
+            },
+            modifier = Modifier.weight(1f)
+        )
+        if (state.hasConfig) {
+            Spacer(Modifier.width(12.dp))
+            SettingsPillButton(text = "Options", onClick = onOpenVpnPage)
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VpnSettingsPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    manager: VpnManager = VpnManager.getInstance(LocalContext.current)
+    manager: VpnManager = VpnManager.getInstance(LocalContext.current),
+    isTv: Boolean = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
+    homeAddress: () -> InetAddress? = { PhoneImport.homeAddress() }
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val state by manager.state.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
+    var changing by remember { mutableStateOf(false) }
     var typing by remember { mutableStateOf(false) }
     // Holds a private key, so it is not kept when the page is recreated.
     var text by remember { mutableStateOf("") }
+    val turnOn = rememberVpnTurnOn(manager) { error = it }
 
-    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) manager.connect() else error = "The VPN needs your permission in Android's message to work."
-    }
-    fun turnOn() {
-        error = null
-        val question = manager.permission() ?: return manager.connect()
-        try {
-            askPermission.launch(question)
-        } catch (_: ActivityNotFoundException) {
-            error = "This device does not support VPN apps."
-        }
+    fun imported() {
+        text = ""
+        typing = false
+        changing = false
+        turnOn()
     }
     fun import(name: String?, read: suspend () -> String) {
         scope.launch {
             try {
                 manager.import(read(), name)
-                text = ""
-                typing = false
-                turnOn()
+                imported()
             } catch (e: VpnException) {
                 error = e.message
             }
@@ -119,30 +187,66 @@ fun VpnSettingsPage(
     }
 
     SettingsScaffold(title = "VPN", onBack = onBack, modifier = modifier) {
-        Text(
-            text = statusText(state),
-            style = AppTypography.bodyLarge,
-            color = EuthopiarColors.TextWhite96,
-            modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }
-        )
         (error ?: state.message)?.let {
-            Text(text = it, style = AppTypography.bodyMedium, color = EuthopiarColors.TextWhite96, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                text = it,
+                style = AppTypography.bodyLarge,
+                color = EuthopiarColors.TextWhite96,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }
+            )
         }
-
         if (state.hasConfig) {
-            Spacer(Modifier.height(12.dp))
             OpenSettingsToggleRow(
                 title = "VPN",
-                subtitle = listOf(state.name, state.server).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                subtitle = statusText(state),
                 checked = state.isOn,
                 onCheckedChange = { if (it) turnOn() else { error = null; manager.disconnect() } }
             )
-            OpenSettingsToggleRow(
-                title = "Start with 2%TV",
-                subtitle = "Connects when you open the app",
-                checked = state.autoStart,
-                onCheckedChange = manager::setAutoStart
-            )
+            Note("Leave it on and it connects every time you open 2%TV. Only 2%TV uses it.")
+        }
+
+        if (!state.hasConfig || changing) {
+            if (isTv) {
+                PhoneSetup(homeAddress) { sent, name ->
+                    try {
+                        runBlocking { manager.import(sent, name) }
+                        scope.launch { imported() }
+                        null
+                    } catch (e: VpnException) {
+                        e.message
+                    }
+                }
+            } else {
+                Note("Do this once: choose the WireGuard file from your VPN service. It usually ends in .conf. 2%TV does not provide a VPN server.")
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(top = 14.dp)
+            ) {
+                SettingsPillButton(text = if (isTv) "Choose file on this TV" else "Choose file", isSolidWhite = !isTv, onClick = ::chooseFile)
+                SettingsPillButton(text = "Paste text", onClick = {
+                    error = null
+                    typing = true
+                    clipboard.getText()?.text?.takeIf { it.contains("[Interface]", ignoreCase = true) }?.let { text = it }
+                })
+                if (changing) SettingsPillButton(text = "Cancel", onClick = { changing = false; typing = false; text = "" })
+            }
+            if (typing) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("WireGuard file text") },
+                    minLines = 3,
+                    maxLines = 6,
+                    keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                SettingsPillButton(text = "Import", enabled = text.isNotBlank(), isSolidWhite = true, onClick = { error = null; import(null) { text } })
+            }
+        } else {
+            OpenSettingsSectionHeader(title = "Options")
             OpenSettingsToggleRow(
                 title = "No internet without the VPN",
                 subtitle = if (state.coversEverything) "2%TV stays offline whenever the VPN is off" else "Not available: this file sends only some traffic through the VPN",
@@ -150,51 +254,74 @@ fun VpnSettingsPage(
                 enabled = state.coversEverything,
                 onCheckedChange = manager::setBlockWithoutVpn
             )
-            Text(
-                text = "Only 2%TV uses this VPN. Casting and pairing with devices at home may not work while it is on. Videos you open in another app, such as VLC, do not use it.",
-                style = AppTypography.bodyMedium,
-                color = TextSecondary,
-                modifier = Modifier.padding(top = 16.dp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 14.dp)) {
+                SettingsPillButton(text = "Change VPN file", onClick = { error = null; changing = true })
+                SettingsPillButton(text = "Remove VPN", onClick = { error = null; scope.launch { manager.remove() } })
+            }
+            Note(
+                listOf(state.name, state.server).filter { it.isNotBlank() }.distinct().joinToString(" · ") +
+                    "\nCasting and pairing with devices at home may not work while the VPN is on. Videos you open in another app, such as VLC, do not use it."
             )
-        } else {
-            Text(
-                text = "Import a WireGuard file from your VPN service. It usually ends in .conf, and you can download it from the service's website. 2%TV does not provide a VPN server.",
-                style = AppTypography.bodyMedium,
-                color = TextSecondary,
-                modifier = Modifier.padding(top = 12.dp)
-            )
-        }
-
-        OpenSettingsSectionHeader(title = if (state.hasConfig) "Change VPN file" else "Import WireGuard file")
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(top = 10.dp)
-        ) {
-            SettingsPillButton(text = "Choose file", isSolidWhite = !state.hasConfig, onClick = ::chooseFile)
-            SettingsPillButton(text = "Paste text", onClick = {
-                error = null
-                typing = true
-                clipboard.getText()?.text?.takeIf { it.contains("[Interface]", ignoreCase = true) }?.let { text = it }
-            })
-            if (state.hasConfig) SettingsPillButton(text = "Remove", onClick = { error = null; scope.launch { manager.remove() } })
-        }
-        if (typing) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("WireGuard file text") },
-                supportingText = { Text("On a TV, you can paste from your phone with the keyboard in the Google TV or Google Home app.") },
-                minLines = 3,
-                maxLines = 6,
-                keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-            )
-            Spacer(Modifier.height(8.dp))
-            SettingsPillButton(text = "Import", enabled = text.isNotBlank(), isSolidWhite = true, onClick = { error = null; import(null) { text } })
         }
         Spacer(Modifier.height(32.dp))
     }
+}
+
+/** Shows a code to scan. The phone's web page then sends the VPN file here. */
+@Composable
+private fun PhoneSetup(homeAddress: () -> InetAddress?, receive: (text: String, name: String?) -> String?) {
+    val current by rememberUpdatedState(receive)
+    var url by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val server = withContext(Dispatchers.IO) {
+            runCatching {
+                PhoneImport(homeAddress() ?: return@runCatching null) { text, name -> current(text, name) }.apply { start() }
+            }.getOrNull()
+        }
+        try {
+            url = server?.url
+            awaitCancellation()
+        } finally {
+            server?.close()
+        }
+    }
+    val address = url
+    if (address == null) {
+        Note("Connect this TV to your home network to send the VPN file from your phone.")
+        return
+    }
+    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        QrCode(address, Modifier.size(190.dp))
+        Spacer(Modifier.width(28.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Set up once with your phone", style = AppTypography.titleLarge, color = EuthopiarColors.TextWhite96)
+            Text(
+                "1. On your phone, download a WireGuard file from your VPN service.\n" +
+                    "2. With the phone on your home Wi-Fi, point its camera at this code.\n" +
+                    "3. Choose the file. The VPN then turns on here.",
+                style = AppTypography.bodyLarge,
+                color = EuthopiarColors.TextWhite96
+            )
+            Text("Or type this in the phone's browser: ${address.removePrefix("http://")}", style = AppTypography.bodyMedium, color = TextSecondary)
+        }
+    }
+}
+
+@Composable
+private fun QrCode(content: String, modifier: Modifier) {
+    val grid = remember(content) { QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 4)) }
+    Canvas(modifier.background(Color.White).semantics { contentDescription = "Code to scan with your phone" }) {
+        val cell = size.width / grid.width
+        for (y in 0 until grid.height) for (x in 0 until grid.width) {
+            // A little larger than the cell, so that no light lines show between neighbours.
+            if (grid.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text = text, style = AppTypography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(top = 14.dp))
 }
 
 private fun statusText(state: VpnUiState): String = when (state.status) {

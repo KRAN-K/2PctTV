@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.test.core.app.ApplicationProvider
 import com.euthopiar.core.network.VpnGate
+import com.euthopiar.ui.settings.pages.VpnQuickSwitch
 import com.euthopiar.ui.settings.pages.VpnSettingsPage
 import com.euthopiar.ui.theme.EuthopiarTheme
 import com.euthopiar.ui.theme.LocalReduceMotion
@@ -146,18 +148,22 @@ class VpnTest {
     @Test fun `it starts with the app and requests wait for it`() {
         runBlocking { manager().import(file, "home.conf") }
         val vpn = manager()
-        assertTrue(vpn.state.value.autoStart)
         vpn.prepareForLaunch()
         assertEquals(VpnGate.State.WAITING, VpnGate.state)
         vpn.onAppOpened()
         assertTrue(VpnGate.awaitOpen0())
         assertEquals("the request must not go out before the tunnel", "192.0.2.10", driver.running?.let(VpnConfig::server))
         vpn.waitFor(VpnStatus.CONNECTED)
-        // Switched off by hand: returning to the app must not switch it on again.
+        // Switched off by hand: it stays off, also after the app is closed and opened.
         vpn.disconnect(); vpn.waitFor(VpnStatus.OFF)
         vpn.onAppOpened()
-        assertEquals(VpnStatus.OFF, vpn.state.value.status)
+        val later = manager().apply { prepareForLaunch(); onAppOpened() }
+        assertEquals(VpnStatus.OFF, later.state.value.status)
         assertNull(driver.running)
+        // Switched on by hand: it starts by itself again.
+        later.connect(); later.waitFor(VpnStatus.CONNECTED)
+        driver.running = null
+        manager().apply { prepareForLaunch(); onAppOpened(); waitFor(VpnStatus.CONNECTED) }
     }
 
     /** Requests are made off the main thread. */
@@ -167,12 +173,12 @@ class VpnTest {
         return result
     }
 
-    @Test fun `without a file or with auto start off nothing waits`() {
+    @Test fun `without a file or switched off nothing waits`() {
         val vpn = manager()
         vpn.prepareForLaunch(); vpn.onAppOpened()
         assertEquals(VpnGate.State.OPEN, VpnGate.state)
         runBlocking { vpn.import(file, null) }
-        vpn.setAutoStart(false)
+        vpn.disconnect(); vpn.waitFor(VpnStatus.OFF); Thread.sleep(100)
         manager().apply { prepareForLaunch(); onAppOpened() }
         assertEquals(VpnGate.State.OPEN, VpnGate.state)
         assertNull(driver.running)
@@ -257,24 +263,91 @@ class VpnTest {
         }
     }
 
-    @Test fun `the page imports pasted text, connects and shows the settings`() {
+    private fun show(content: @androidx.compose.runtime.Composable () -> Unit) = compose.setContent {
+        EuthopiarTheme { CompositionLocalProvider(LocalReduceMotion provides true) { content() } }
+    }
+
+    @Test fun `pasted text sets it up and one switch turns it off and on`() {
         val vpn = manager()
-        compose.setContent {
-            CompositionLocalProvider(LocalReduceMotion provides true) { EuthopiarTheme { VpnSettingsPage(onBack = {}, manager = vpn) } }
-        }
-        compose.onNodeWithText("No VPN set up").assertIsDisplayed()
-        shot("vpn-empty")
+        show { VpnSettingsPage(onBack = {}, manager = vpn, isTv = false) }
+        shot("vpn-phone")
         compose.onNodeWithText("Paste text").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput(file)
         compose.onNodeWithText("Import").performScrollTo().performClick()
         compose.waitUntil(5_000) { vpn.state.value.status == VpnStatus.CONNECTED }
-        compose.onNodeWithText("Connected", substring = true).assertExists()
-        compose.onNodeWithText("Start with 2%TV").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Connected", substring = true).performScrollTo()
+        compose.onNodeWithText("Connected", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Paste text").assertDoesNotExist()
         shot("vpn-on")
-        compose.onNodeWithText("Remove").performScrollTo().performClick()
+        compose.onNodeWithText("Connected", substring = true).performClick()
+        compose.waitUntil(5_000) { vpn.state.value.status == VpnStatus.OFF }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(350)) // Quick double presses are ignored.
+        compose.onNodeWithText("Off").performClick()
+        compose.waitUntil(5_000) { vpn.state.value.status == VpnStatus.CONNECTED }
+        compose.onNodeWithText("Remove VPN").performScrollTo().performClick()
         compose.waitUntil(5_000) { !vpn.state.value.hasConfig }
         assertNull(driver.running)
+    }
+
+    @Test fun `the switch in Settings opens setup first and then only switches`() {
+        val vpn = manager()
+        var opened = 0
+        show { VpnQuickSwitch(onOpenVpnPage = { opened++ }, manager = vpn) }
+        compose.onNodeWithText("Not set up yet", substring = true).performClick()
+        assertEquals(1, opened)
+        runBlocking { vpn.import(file, null) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Off").fetchSemanticsNodes().isNotEmpty() }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(350)) // Quick double presses are ignored.
+        compose.onNodeWithText("Off").performClick()
+        compose.waitUntil(5_000) { vpn.state.value.status == VpnStatus.CONNECTED }
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(350))
+        compose.onNodeWithText("Connected", substring = true).performClick()
+        compose.waitUntil(5_000) { vpn.state.value.status == VpnStatus.OFF }
+        assertEquals(1, opened)
+    }
+
+    private val home = java.net.InetAddress.getByName("127.0.0.1")
+
+    private fun call(url: String, body: String? = null): Pair<Int, String> {
+        val c = URL(url).openConnection(java.net.Proxy.NO_PROXY) as HttpURLConnection
+        if (body != null) { c.requestMethod = "POST"; c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
+        return c.responseCode to (if (c.responseCode < 400) c.inputStream else c.errorStream).bufferedReader().readText()
+    }
+
+    @Test fun `a phone can send the file only with the code from the screen`() {
+        val got = mutableListOf<Pair<String, String?>>()
+        val server = PhoneImport(home) { text, name -> got += text to name; if ("[Interface]" in text) null else "Not a VPN file" }
+        server.start()
+        server.use {
+            assertTrue(call(server.url).second.contains("Choose VPN file"))
+            val (code, _) = call(server.url.dropLast(1) + "0", file)
+            assertEquals(404, code)
+            assertTrue(got.isEmpty())
+            assertEquals(400 to "Not a VPN file", call(server.url, "hello"))
+            assertEquals(400, call(server.url, "x".repeat(70_000)).first)
+            assertEquals(200, call(server.url + "?name=My%20home.conf", file).first)
+            assertEquals(file to "My home.conf", got.last())
+        }
+        assertTrue(runCatching { call(server.url) }.isFailure)
+    }
+
+    @Test fun `guessing the code closes the door`() {
+        val server = PhoneImport(home) { _, _ -> null }.apply { start() }
+        val base = server.url.substringBeforeLast('/')
+        repeat(50) { runCatching { call("$base/guess$it") } }
+        assertTrue(runCatching { call(server.url) }.isFailure)
+    }
+
+    @Test fun `the TV shows a code that a phone can use`() {
+        val vpn = manager()
+        show { VpnSettingsPage(onBack = {}, manager = vpn, isTv = true, homeAddress = { home }) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Or type this", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("vpn-tv")
+        val shown = compose.onNodeWithText("Or type this", substring = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
+        var answer: Pair<Int, String>? = null
+        Thread { answer = runCatching { call("http://" + shown.substringAfter(": "), file) }.getOrElse { 0 to "$it" } }.start()
+        compose.waitUntil(8_000) { answer != null && vpn.state.value.status == VpnStatus.CONNECTED }
+        assertEquals(200, answer!!.first)
+        compose.onNodeWithText("Set up once with your phone").assertDoesNotExist()
     }
 
     private fun shot(name: String) {

@@ -20,8 +20,8 @@ android {
         applicationId = "com.euthopiar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 71
-        versionName = "1.7.54"
+        versionCode = 72
+        versionName = "1.7.55"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -121,6 +121,8 @@ dependencies {
     // Built-in VPN: WireGuard's own Android library (Apache 2.0), and WebView proxy control for its "no internet without the VPN" setting.
     implementation("com.wireguard.android:tunnel:1.0.20260102")
     implementation("androidx.webkit:webkit:1.12.1")
+    // The code on the TV that a phone scans to send its VPN file (Apache 2.0).
+    implementation("com.google.zxing:core:3.5.3")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation("androidx.compose.ui:ui-test-manifest")

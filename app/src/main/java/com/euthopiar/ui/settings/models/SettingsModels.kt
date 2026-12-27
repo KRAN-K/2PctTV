@@ -89,8 +89,8 @@ enum class SettingsPage(
     Vpn(
         route = "settings/vpn",
         title = "VPN",
-        subtitle = "Send 2%TV's traffic through your WireGuard VPN",
-        category = SettingsCategory.Advanced,
+        subtitle = "Turn your VPN on or off",
+        category = SettingsCategory.General,
         icon = androidx.compose.material.icons.Icons.Outlined.VpnKey
     ),
     Storage(
