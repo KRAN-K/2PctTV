@@ -3209,7 +3209,7 @@ class PlayerViewModel(
         rebuildUnifiedQualityOptions()
 
         val englishOnlyEnabled = runCatching {
-            PreferencesRepository.getInstance(getApplication()).englishOnlyStreamsEnabled.first()
+            com.euthopiar.core.streams.StreamsRepository.isEnglishOnlyEnabled()
         }.getOrDefault(false)
         val trackParamsBuilder = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
