@@ -9,6 +9,7 @@ import androidx.media3.datasource.TransferListener
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.IOException
 import java.util.TreeMap
 
 /**
@@ -90,6 +91,36 @@ class ResponseHeaderOverridingDataSource(
             }
         } else {
             upstream.open(effectiveDataSpec)
+        }
+
+        // A provider may return a branded warning/login/install page with HTTP 200.
+        // Do not rewrite text/html into a video MIME type: fail this source so the
+        // player's existing server-fallback logic can try the next provider.
+        val rawContentType = (upstream.responseHeaders.ifEmpty { cachedUpstreamHeaders })
+            .entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+            ?.value?.firstOrNull()?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        val explicitOverride = overriddenHeaders.entries.firstOrNull {
+            it.key.equals("Content-Type", ignoreCase = true)
+        }?.value?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        val overrideDeclaresMedia = explicitOverride.startsWith("video/") ||
+            explicitOverride.startsWith("audio/") ||
+            explicitOverride.contains("mpegurl") ||
+            explicitOverride.contains("dash+xml")
+        val requestedPath = effectiveDataSpec.uri.path?.lowercase().orEmpty()
+        // Proxies often hide the real manifest suffix in a query parameter
+        // (for example ?url=https://cdn/.../master.m3u8 or ?ext=manifest.mpd).
+        // Check the full URL as well as the final path so those HTML interstitials
+        // are rejected instead of being mislabeled as playable media.
+        val requestsKnownMedia = listOf(".m3u8", ".m3u", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".ts", ".m4s", ".aac", ".mp3")
+            .any { requestedPath.endsWith(it) || uriStr.contains(it) } ||
+            uriStr.contains("format=m3u8") || uriStr.contains("format=mpd")
+        // HTML is sometimes used as a disguise for individual HLS segments; those
+        // are intentionally passed to Media3 for byte sniffing. Reject HTML only
+        // when the requested resource itself is an explicit media stream/manifest.
+        val disguisedSegmentPath = listOf(".jpg", ".jpeg", ".png", ".webp", ".ico", ".html", ".js", ".css", ".txt")
+            .any { requestedPath.endsWith(it) }
+        if (rawContentType == "text/html" && requestsKnownMedia && !disguisedSegmentPath && !overrideDeclaresMedia) {
+            throw IOException("Provider returned an HTML page instead of a playable media stream")
         }
 
         val resolvedUri = (upstream.uri ?: cachedUpstreamUri)?.toString()
