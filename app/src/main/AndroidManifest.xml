@@ -19,6 +19,8 @@
 
     <queries>
         <package android:name="org.videolan.vlc" />
+        <!-- Opened from the VPN switch. -->
+        <package android:name="org.getlantern.lantern" />
         <!-- Official broadcasters opened from a game's "Where to watch". -->
         <package android:name="com.netflix.mediaclient" />
         <package android:name="com.netflix.ninja" />
