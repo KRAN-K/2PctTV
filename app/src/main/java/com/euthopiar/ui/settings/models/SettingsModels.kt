@@ -65,6 +65,13 @@ enum class SettingsPage(
         category = SettingsCategory.Ecosystem,
         icon = androidx.compose.material.icons.Icons.Outlined.Cable
     ),
+    CustomLinks(
+        route = "settings/custom_links",
+        title = "Custom Links",
+        subtitle = "Personal M3U8 streams, account URLs and notes",
+        category = SettingsCategory.Ecosystem,
+        icon = androidx.compose.material.icons.Icons.Outlined.Link
+    ),
     Plugins(
         route = "settings/plugins",
         title = "Plugins & Scrapers",
@@ -117,6 +124,7 @@ fun SettingsPage.isVisibleFor(profile: UserProfile): Boolean {
     if (profile.isKids) {
         return this != SettingsPage.Integrations &&
                this != SettingsPage.Plugins &&
+               this != SettingsPage.CustomLinks &&
                this != SettingsPage.TvCompanion &&
                this != SettingsPage.Vpn
     }

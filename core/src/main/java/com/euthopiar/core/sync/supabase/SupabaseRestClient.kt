@@ -575,6 +575,86 @@ class SupabaseRestClient(
         }
     }
 
+
+    suspend fun upsertCustomStreams(items: List<CloudCustomStream>): Result<Unit> = withContext(Dispatchers.IO) {
+        if (items.isEmpty()) return@withContext Result.success(Unit)
+        try {
+            val body = json.encodeToString(items)
+            val request = buildAuthorizedRequest(
+                Request.Builder()
+                    .url("$supabaseUrl/rest/v1/custom_stream_sources?on_conflict=id")
+                    .header("Content-Type", "application/json")
+                    .header("Prefer", "resolution=merge-duplicates")
+                    .post(body.toRequestBody(jsonMediaType))
+            ).build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(IOException("Upsert custom streams failed [${response.code}]: ${response.body?.string().orEmpty()}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) { Result.failure(e) }
+    }
+
+    suspend fun pullCustomStreams(userId: String): Result<List<CloudCustomStream>> = withContext(Dispatchers.IO) {
+        try {
+            val encoded = URLEncoder.encode(userId, Charsets.UTF_8.name())
+            val request = buildAuthorizedRequest(Request.Builder()
+                .url("$supabaseUrl/rest/v1/custom_stream_sources?user_id=eq.$encoded&select=id,user_id,name,stream_url,notes,client_updated_at_ms,updated_at")
+                .get()).build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(IOException("Pull custom streams failed [${response.code}]: ${response.body?.string().orEmpty()}"))
+                Result.success(json.decodeFromString<List<CloudCustomStream>>(response.body?.string() ?: "[]"))
+            }
+        } catch (e: Exception) { Result.failure(e) }
+    }
+
+    suspend fun upsertCustomAccountLinks(items: List<CloudCustomAccountLink>): Result<Unit> = withContext(Dispatchers.IO) {
+        if (items.isEmpty()) return@withContext Result.success(Unit)
+        try {
+            val body = json.encodeToString(items)
+            val request = buildAuthorizedRequest(
+                Request.Builder()
+                    .url("$supabaseUrl/rest/v1/custom_account_links?on_conflict=id")
+                    .header("Content-Type", "application/json")
+                    .header("Prefer", "resolution=merge-duplicates")
+                    .post(body.toRequestBody(jsonMediaType))
+            ).build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(IOException("Upsert account links failed [${response.code}]: ${response.body?.string().orEmpty()}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) { Result.failure(e) }
+    }
+
+    suspend fun pullCustomAccountLinks(userId: String): Result<List<CloudCustomAccountLink>> = withContext(Dispatchers.IO) {
+        try {
+            val encoded = URLEncoder.encode(userId, Charsets.UTF_8.name())
+            val request = buildAuthorizedRequest(Request.Builder()
+                .url("$supabaseUrl/rest/v1/custom_account_links?user_id=eq.$encoded&select=id,user_id,service_name,links_json,comments,client_updated_at_ms,updated_at")
+                .get()).build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(IOException("Pull account links failed [${response.code}]: ${response.body?.string().orEmpty()}"))
+                Result.success(json.decodeFromString<List<CloudCustomAccountLink>>(response.body?.string() ?: "[]"))
+            }
+        } catch (e: Exception) { Result.failure(e) }
+    }
+
+    suspend fun deleteCustomStream(userId: String, id: String): Result<Unit> = deleteCustomRow("custom_stream_sources", userId, id)
+    suspend fun deleteCustomAccountLink(userId: String, id: String): Result<Unit> = deleteCustomRow("custom_account_links", userId, id)
+
+    private suspend fun deleteCustomRow(table: String, userId: String, id: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val u = URLEncoder.encode(userId, Charsets.UTF_8.name())
+            val i = URLEncoder.encode(id, Charsets.UTF_8.name())
+            val request = buildAuthorizedRequest(Request.Builder()
+                .url("$supabaseUrl/rest/v1/$table?user_id=eq.$u&id=eq.$i")
+                .delete()).build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(IOException("Delete custom link failed [${response.code}]: ${response.body?.string().orEmpty()}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) { Result.failure(e) }
+    }
+
     /**
      * Fetches profiles, settings, addons, playback, watchlist, and playlists in one RPC round-trip
      * when `pull_sync_bundle` is deployed. Returns `Result.success(null)` if the RPC is not yet
