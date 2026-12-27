@@ -24,6 +24,32 @@ object StreamsRepository {
     private val _uiState = MutableStateFlow(StreamsUiState())
     val uiState: StateFlow<StreamsUiState> = _uiState.asStateFlow()
 
+    @Volatile private var englishOnlyEnabled: Boolean = false
+
+    fun setEnglishOnlyEnabled(enabled: Boolean) {
+        englishOnlyEnabled = enabled
+        // Apply changes immediately to results already on screen, not only future provider replies.
+        _uiState.update { current ->
+            val groups = current.groups.map { group ->
+                group.copy(streams = EnglishStreamPolicy.filter(group.streams, enabled))
+            }
+            val allStreams = groups.flatMap { it.streams }
+            val nextAutoPlay = if (enabled) {
+                current.autoPlayStream?.takeIf(EnglishStreamPolicy::isEnglishCompatible)
+                    ?: allStreams.firstOrNull { it.playableDirectUrl != null }
+            } else current.autoPlayStream
+            current.copy(
+                groups = groups,
+                autoPlayStream = nextAutoPlay,
+                emptyStateReason = if (!current.isAnyLoading && allStreams.isEmpty()) {
+                    StreamsEmptyStateReason.NoStreamsFound
+                } else null
+            )
+        }
+    }
+
+    fun isEnglishOnlyEnabled(): Boolean = englishOnlyEnabled
+
     private var activeJob: Job? = null
     private var activeRequestKey: String? = null
     private var lastLoadedKey: String? = null
@@ -109,10 +135,12 @@ object StreamsRepository {
                         if (group.addonId != completion.addonId) {
                             group
                         } else {
+                            val incoming = EnglishStreamPolicy.filter(completion.streams, englishOnlyEnabled)
+                            val merged = group.streams + incoming
                             val mergedStreams = if (prepared.isLiveTv || prepared.isCustomId) {
-                                (group.streams + completion.streams)
+                                merged
                             } else {
-                                (group.streams + completion.streams).sortedForGroupedDisplay()
+                                merged.sortedForGroupedDisplay()
                             }
                             group.copy(
                                 streams = mergedStreams,

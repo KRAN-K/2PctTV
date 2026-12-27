@@ -83,7 +83,10 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
                                 output.write(buffer, 0, count)
                             }
                         }
-                        M3uSportsPlaylistParser.parse(output.toString(Charsets.UTF_8.name()))
+                        M3uSportsPlaylistParser.filterEnglishOnly(
+                            M3uSportsPlaylistParser.parse(output.toString(Charsets.UTF_8.name())),
+                            preferences.englishOnlyStreamsEnabled.first()
+                        )
                     }
                 }
                 _state.update { it.copy(playlistChannels = channels, playlistLoading = false, playlistError = null) }
@@ -128,7 +131,10 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
         // Reuse that cache here; don't make Watch wait on a second external request (or make
         // offline/unit-test sessions depend on GitHub being reachable).
         if (configuredUrl.isBlank()) {
-            val cachedChannels = _state.value.playlistChannels
+            val cachedChannels = M3uSportsPlaylistParser.filterEnglishOnly(
+                _state.value.playlistChannels,
+                preferences.englishOnlyStreamsEnabled.first()
+            )
             if (cachedChannels.isEmpty()) return emptyList()
             return M3uSportsBroadcastMatcher.match(event.broadcasts.map { it.name }, cachedChannels).map { channel ->
                 SportsWatchOption(
@@ -170,7 +176,10 @@ class SportsWatchViewModel(application: Application) : AndroidViewModel(applicat
                     output.toString(Charsets.UTF_8.name())
                 }
             }
-            val channels = M3uSportsPlaylistParser.parse(contents)
+            val channels = M3uSportsPlaylistParser.filterEnglishOnly(
+                M3uSportsPlaylistParser.parse(contents),
+                preferences.englishOnlyStreamsEnabled.first()
+            )
             M3uSportsBroadcastMatcher.match(event.broadcasts.map { it.name }, channels).map { channel ->
                 SportsWatchOption(
                     listingId = channel.streamUrl,

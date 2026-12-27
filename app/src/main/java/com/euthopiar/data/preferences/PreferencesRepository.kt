@@ -183,6 +183,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val GLASS_STYLE = stringPreferencesKey("glass_style")
         val SMART_FAILOVER_ENABLED = booleanPreferencesKey("smart_failover_enabled")
         val AUDIO_PASSTHROUGH_ENABLED = booleanPreferencesKey("audio_passthrough_enabled")
+        val ENGLISH_ONLY_STREAMS_ENABLED = booleanPreferencesKey("english_only_streams_enabled")
 
         // 1.4 Application Update Preferences
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
@@ -1378,6 +1379,14 @@ class PreferencesRepository private constructor(private val context: Context) {
         context.preferencesDataStore.edit { preferences ->
             preferences[PreferencesKeys.SMART_FAILOVER_ENABLED] = enabled
         }
+    }
+
+    val englishOnlyStreamsEnabled: Flow<Boolean> = context.preferencesDataStore.data
+        .map { it[PreferencesKeys.ENGLISH_ONLY_STREAMS_ENABLED] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setEnglishOnlyStreamsEnabled(enabled: Boolean) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.ENGLISH_ONLY_STREAMS_ENABLED] = enabled }
     }
 
     val audioPassthroughEnabled: Flow<Boolean> = context.preferencesDataStore.data

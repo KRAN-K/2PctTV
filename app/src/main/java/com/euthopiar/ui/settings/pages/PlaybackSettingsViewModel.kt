@@ -61,6 +61,8 @@ class PlaybackSettingsViewModel(application: Application) : AndroidViewModel(app
     val smartFailover: StateFlow<Boolean> = _smartFailover.asStateFlow()
 
     private val _audioPassthrough = MutableStateFlow(false)
+    private val _englishOnlyStreams = MutableStateFlow(false)
+    val englishOnlyStreams: StateFlow<Boolean> = _englishOnlyStreams.asStateFlow()
     val audioPassthrough: StateFlow<Boolean> = _audioPassthrough.asStateFlow()
 
     private val _p2pStreamsEnabled = MutableStateFlow(com.euthopiar.core.p2p.P2pSettingsRepository.isP2pEnabled())
@@ -83,6 +85,10 @@ class PlaybackSettingsViewModel(application: Application) : AndroidViewModel(app
         viewModelScope.launch { prefs.hardwareAccelerationEnabled.collect { _hardwareAcceleration.value = it } }
         viewModelScope.launch { prefs.smartFailoverEnabled.collect { _smartFailover.value = it } }
         viewModelScope.launch { prefs.audioPassthroughEnabled.collect { _audioPassthrough.value = it } }
+        viewModelScope.launch { prefs.englishOnlyStreamsEnabled.collect { enabled ->
+            _englishOnlyStreams.value = enabled
+            com.euthopiar.core.streams.StreamsRepository.setEnglishOnlyEnabled(enabled)
+        } }
         viewModelScope.launch { prefs.p2pStreamsEnabled.collect { _p2pStreamsEnabled.value = it } }
     }
 
@@ -161,6 +167,12 @@ class PlaybackSettingsViewModel(application: Application) : AndroidViewModel(app
         viewModelScope.launch { prefs.setSmartFailoverEnabled(enabled) }
     }
 
+    fun setEnglishOnlyStreams(enabled: Boolean) {
+        _englishOnlyStreams.value = enabled
+        com.euthopiar.core.streams.StreamsRepository.setEnglishOnlyEnabled(enabled)
+        viewModelScope.launch { prefs.setEnglishOnlyStreamsEnabled(enabled) }
+    }
+
     fun setAudioPassthrough(enabled: Boolean) {
         _audioPassthrough.value = enabled
         viewModelScope.launch { prefs.setAudioPassthroughEnabled(enabled) }
@@ -184,6 +196,7 @@ class PlaybackSettingsViewModel(application: Application) : AndroidViewModel(app
         setHardwareAcceleration(true)
         setSmartFailover(false)
         setAudioPassthrough(false)
+        setEnglishOnlyStreams(false)
         setP2pStreamsEnabled(true)
         setSeekInterval(10)
         setAutoPlayNext(true)

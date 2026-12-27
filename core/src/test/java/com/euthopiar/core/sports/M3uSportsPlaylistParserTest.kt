@@ -70,4 +70,27 @@ class M3uSportsPlaylistParserTest {
         assertEquals("Sports", channels.single().group)
         assertTrue(channels.single().name.contains("Football"))
     }
+    @Test
+    fun readsExplicitLanguageAndFiltersOnlyKnownNonEnglishChannels() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-language="English",English News
+            https://example.org/en.m3u8
+            #EXTINF:-1 tvg-language="Spanish",Spanish News
+            https://example.org/es.m3u8
+            #EXTINF:-1 tvg-language="Multi",Dual Audio
+            https://example.org/multi.m3u8
+            #EXTINF:-1,Unlabelled Channel
+            https://example.org/unknown.m3u8
+        """.trimIndent()
+
+        val channels = M3uSportsPlaylistParser.parse(playlist)
+        assertEquals(listOf("English", "Spanish", "Multi", null), channels.map { it.audioLanguage })
+        assertEquals(
+            listOf("English News", "Dual Audio", "Unlabelled Channel"),
+            M3uSportsPlaylistParser.filterEnglishOnly(channels, enabled = true).map { it.name }
+        )
+        assertEquals(4, M3uSportsPlaylistParser.filterEnglishOnly(channels, enabled = false).size)
+    }
+
 }

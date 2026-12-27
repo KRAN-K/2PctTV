@@ -14,12 +14,22 @@ data class M3uSportsChannel(
     val streamUrl: String,
     val group: String? = null,
     val tvgId: String? = null,
+    /** Explicit language label supplied by the playlist (for example tvg-language="English"). */
+    val audioLanguage: String? = null,
     val logoUrl: String? = null,
     val headers: Map<String, String> = emptyMap()
 )
 
 object M3uSportsPlaylistParser {
     private const val EXTINF = "#EXTINF:"
+    private val nonEnglishLanguageCodes = setOf("AR", "ARA", "ARABIC", "ES", "SPA", "SPANISH", "FR", "FRA", "FRENCH", "DE", "DEU", "GERMAN", "IT", "ITA", "ITALIAN", "PT", "POR", "PORTUGUESE", "RU", "RUS", "RUSSIAN", "ZH", "CHI", "CHINESE", "JA", "JPN", "JAPANESE", "KO", "KOR", "KOREAN", "HI", "HIN", "HINDI")
+
+    /** Keep unknown and multi-audio channels; only remove channels explicitly labelled non-English. */
+    fun filterEnglishOnly(channels: List<M3uSportsChannel>, enabled: Boolean): List<M3uSportsChannel> =
+        if (!enabled) channels else channels.filter { channel ->
+            val language = channel.audioLanguage?.trim()?.uppercase().orEmpty()
+            language.isBlank() || language in setOf("EN", "ENG", "ENGLISH", "MULTI", "DUAL") || language !in nonEnglishLanguageCodes
+        }
 
     /** Returns valid channels in playlist order; malformed entries are skipped. */
     fun parse(contents: String): List<M3uSportsChannel> {
@@ -46,6 +56,7 @@ object M3uSportsPlaylistParser {
                             streamUrl = line,
                             group = entry?.group,
                             tvgId = entry?.tvgId,
+                            audioLanguage = entry?.audioLanguage,
                             logoUrl = entry?.logoUrl?.takeIf(::isHttpUrl),
                             headers = entry?.headers.orEmpty()
                         )
@@ -60,6 +71,7 @@ object M3uSportsPlaylistParser {
         val name: String,
         val group: String?,
         val tvgId: String?,
+        val audioLanguage: String?,
         val logoUrl: String?,
         val headers: Map<String, String> = emptyMap()
     ) {
@@ -84,6 +96,7 @@ object M3uSportsPlaylistParser {
             name = title,
             group = attribute(metadata, "group-title"),
             tvgId = attribute(metadata, "tvg-id"),
+            audioLanguage = attribute(metadata, "tvg-language") ?: attribute(metadata, "language"),
             logoUrl = attribute(metadata, "tvg-logo")
         )
     }
