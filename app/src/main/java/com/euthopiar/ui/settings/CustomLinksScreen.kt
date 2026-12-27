@@ -33,7 +33,7 @@ private data class StreamItem(val id: String, val name: String, val url: String,
 private data class AccountItem(val id: String, val name: String, val links: List<String>, val note: String)
 
 private class CustomLinksStore(context: Context, userScope: String) {
-    private val prefs = context.getSharedPreferences("custom_links_v1_${userScope.hashCode()}", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("custom_links_v1_${userScope}", Context.MODE_PRIVATE)
     fun streams() = runCatching {
         val a = JSONArray(prefs.getString("streams", "[]"))
         (0 until a.length()).map { val o=a.getJSONObject(it); StreamItem(o.getString("id"),o.getString("name"),o.getString("url"),o.optString("note")) }
