@@ -3208,9 +3208,16 @@ class PlayerViewModel(
         }
         rebuildUnifiedQualityOptions()
 
+        val englishOnlyEnabled = runCatching {
+            PreferencesRepository.getInstance(getApplication()).englishOnlyStreamsEnabled.first()
+        }.getOrDefault(false)
         val trackParamsBuilder = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .setPreferredVideoMimeType(null)
+        if (englishOnlyEnabled) {
+            trackParamsBuilder.setPreferredAudioLanguage("en")
+            trackParamsBuilder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+        }
         if (!userDefaultQuality.equals("Auto", ignoreCase = true) && sortPrefHeight > 0) {
             trackParamsBuilder.setMaxVideoSize(Int.MAX_VALUE, sortPrefHeight)
         } else {
