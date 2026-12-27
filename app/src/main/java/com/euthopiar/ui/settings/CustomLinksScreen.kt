@@ -105,8 +105,8 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
         Text("Custom Links", style=MaterialTheme.typography.headlineMedium)
         Text("Save your own streams, websites and account notes.", color=MaterialTheme.colorScheme.onSurfaceVariant)
         TabRow(selectedTabIndex=tab) {
-            Tab(tab==0,{tab=0},text={Text("M3U8 Streams")})
-            Tab(tab==1,{tab=1},text={Text("Accounts & Notes")})
+            Tab(tab==0,{tab=0;editingId=null;name="";url="";links="";note=""},text={Text("M3U8 Streams")})
+            Tab(tab==1,{tab=1;editingId=null;name="";url="";links="";note=""},text={Text("Accounts & Notes")})
         }
         if (message.isNotBlank()) Text(message, color=MaterialTheme.colorScheme.primary)
         if (tab==0) {
