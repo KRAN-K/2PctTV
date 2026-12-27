@@ -891,7 +891,7 @@ fun PluginsSettingsPage(
                                                     PluginsGlassTokens.HairlineBorder,
                                                     ShapeL
                                                 )
-                                                .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://stremio-addons.net/addons/nuvio-live-sports"))) }
+                                                .clickable { showCommunityBrowser = true }
                                                 .padding(14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -910,7 +910,7 @@ fun PluginsSettingsPage(
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
-                                                    text = "Open Nuvio Live Sports on its own addon page",
+                                                    text = "Open the community listing to view details and its install link",
                                                     color = PluginsGlassTokens.TextSecondary,
                                                     fontSize = 11.sp
                                                 )
@@ -933,7 +933,7 @@ fun PluginsSettingsPage(
                                                     PluginsGlassTokens.HairlineBorder,
                                                     ShapeL
                                                 )
-                                                .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://stremio-addons.net/addons"))) }
+                                                .clickable { showCommunityBrowser = true }
                                                 .padding(14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -952,7 +952,7 @@ fun PluginsSettingsPage(
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
-                                                    text = "Open the full community catalog in your browser",
+                                                    text = "Explore categories, popularity and recently updated addons",
                                                     color = PluginsGlassTokens.TextSecondary,
                                                     fontSize = 11.sp
                                                 )
