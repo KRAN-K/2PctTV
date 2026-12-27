@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.euthopiar.core.sync.supabase.CloudCustomStream
 import com.euthopiar.core.sync.supabase.CloudCustomAccountLink
 import com.euthopiar.data.sync.supabase.SupabaseSyncManager
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,8 +32,8 @@ import java.util.UUID
 private data class StreamItem(val id: String, val name: String, val url: String, val note: String)
 private data class AccountItem(val id: String, val name: String, val links: List<String>, val note: String)
 
-private class CustomLinksStore(context: Context) {
-    private val prefs = context.getSharedPreferences("custom_links_v1", Context.MODE_PRIVATE)
+private class CustomLinksStore(context: Context, userScope: String) {
+    private val prefs = context.getSharedPreferences("custom_links_v1_${userScope.hashCode()}", Context.MODE_PRIVATE)
     fun streams() = runCatching {
         val a = JSONArray(prefs.getString("streams", "[]"))
         (0 until a.length()).map { val o=a.getJSONObject(it); StreamItem(o.getString("id"),o.getString("name"),o.getString("url"),o.optString("note")) }
@@ -56,11 +55,12 @@ private class CustomLinksStore(context: Context) {
 @Composable
 fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier = Modifier) {
     val context= LocalContext.current
-    val store= remember(context) { CustomLinksStore(context) }
     val cloud= remember(context) { SupabaseSyncManager.getInstance(context) }
-    var cloudUserId by remember { mutableStateOf<String?>(null) }
-    val streams= remember { mutableStateListOf<StreamItem>().apply { addAll(store.streams()) } }
-    val accounts= remember { mutableStateListOf<AccountItem>().apply { addAll(store.accounts()) } }
+    val session by cloud.sessionFlow.collectAsState()
+    val cloudUserId = session?.userId
+    val store= remember(context, cloudUserId) { CustomLinksStore(context, cloudUserId ?: "local") }
+    val streams= remember(store) { mutableStateListOf<StreamItem>().apply { addAll(store.streams()) } }
+    val accounts= remember(store) { mutableStateListOf<AccountItem>().apply { addAll(store.accounts()) } }
     val clipboard= LocalClipboardManager.current
     val scope= rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
@@ -68,25 +68,34 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
     var links by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     var deleteId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(cloud) {
-        val session = cloud.sessionFlow.first()
-        cloudUserId = session?.userId
-        if (session != null) {
-            val remoteStreams = cloud.restClient.pullCustomStreams(session.userId).getOrNull().orEmpty()
-            val remoteAccounts = cloud.restClient.pullCustomAccountLinks(session.userId).getOrNull().orEmpty()
-            remoteStreams.forEach { remote ->
+    LaunchedEffect(cloudUserId, store) {
+        if (cloudUserId != null) {
+            val remoteStreamsResult = cloud.restClient.pullCustomStreams(cloudUserId)
+            val remoteAccountsResult = cloud.restClient.pullCustomAccountLinks(cloudUserId)
+            remoteStreamsResult.getOrNull().orEmpty().forEach { remote ->
                 val local = streams.indexOfFirst { it.id == remote.id }
                 val item = StreamItem(remote.id, remote.name, remote.streamUrl, remote.notes)
                 if (local >= 0) streams[local] = item else streams.add(item)
             }
-            remoteAccounts.forEach { remote ->
+            remoteAccountsResult.getOrNull().orEmpty().forEach { remote ->
                 val local = accounts.indexOfFirst { it.id == remote.id }
                 val item = AccountItem(remote.id, remote.serviceName, remote.links, remote.comments)
                 if (local >= 0) accounts[local] = item else accounts.add(item)
             }
             store.saveStreams(streams)
             store.saveAccounts(accounts)
-            message = "Private cloud links synced."
+            val streamPush = cloud.restClient.upsertCustomStreams(streams.map {
+                CloudCustomStream(it.id, cloudUserId, it.name, it.url, it.note)
+            })
+            val accountPush = cloud.restClient.upsertCustomAccountLinks(accounts.map {
+                CloudCustomAccountLink(it.id, cloudUserId, it.name, it.links, it.note)
+            })
+            message = if (streamPush.isSuccess && accountPush.isSuccess &&
+                remoteStreamsResult.isSuccess && remoteAccountsResult.isSuccess) {
+                "Private cloud links synced."
+            } else {
+                "Cloud sync needs attention. Your local links are safe."
+            }
         } else {
             message = "Sign in to sync these links across your devices. Local saving still works."
         }
