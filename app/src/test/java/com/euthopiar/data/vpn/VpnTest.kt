@@ -381,10 +381,12 @@ class VpnTest {
         assertTrue(runCatching { call(server.url) }.isFailure)
     }
 
-    @Test fun `guessing the code closes the door`() {
+    @Test fun `guessing the code closes the door`() = repeat(20) {
         val server = PhoneImport(home) { _, _ -> null }.apply { start() }
         val base = server.url.substringBeforeLast('/')
-        repeat(50) { runCatching { call("$base/guess$it") } }
+        repeat(49) { assertEquals(404, call("$base/guess$it").first) }
+        assertEquals(200, call(server.url).first)
+        assertEquals(404, call("$base/last").first)
         assertTrue(runCatching { call(server.url) }.isFailure)
     }
 
