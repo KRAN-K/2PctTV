@@ -209,6 +209,37 @@ class StreamingPlaybackRegressionTest {
     }
 
     @Test
+    fun testHtmlErrorPageRejectedForExplicitHlsManifestButDisguisedHtmlSegmentAllowed() {
+        val manifestUri = Uri.parse("https://provider.example/live/playlist.m3u8")
+        val htmlManifest = ResponseHeaderOverridingDataSource(
+            FakeUpstreamDataSource(
+                uri = manifestUri,
+                headers = mapOf("Content-Type" to listOf("text/html; charset=utf-8"))
+            )
+        )
+        var rejected = false
+        try {
+            htmlManifest.open(DataSpec(manifestUri))
+        } catch (e: java.io.IOException) {
+            rejected = e.message?.contains("HTML page") == true
+        }
+        assertTrue("An HTML response for an explicit HLS manifest must be rejected", rejected)
+
+        val disguisedSegmentUri = Uri.parse("https://provider.example/hls/data-chunk.html")
+        val disguisedSegment = ResponseHeaderOverridingDataSource(
+            FakeUpstreamDataSource(
+                uri = disguisedSegmentUri,
+                headers = mapOf("Content-Type" to listOf("text/html; charset=utf-8"))
+            )
+        )
+        assertEquals(0L, disguisedSegment.open(DataSpec(disguisedSegmentUri)))
+        assertFalse(
+            "Disguised HLS segment MIME should be stripped for Media3 byte sniffing",
+            disguisedSegment.responseHeaders.containsKey("Content-Type")
+        )
+    }
+
+    @Test
     fun testResponseHeaderOverridingDataSourceDisguisedSegmentsAndStripping() {
         // Disguised .jpg segment with image/jpeg Content-Type must have Content-Type stripped
         val disguisedJpgUri = Uri.parse("https://stream-cdn.example.com/hls/segment_001.jpg")
