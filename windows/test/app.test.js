@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { chromium } = require('playwright');
+const { fakeAccounts } = require('./fake-accounts.js');
 
 const shots = process.env.SCREENSHOT_DIR;
 const media = path.join(__dirname, 'media');
@@ -33,6 +34,7 @@ const server = http.createServer((req, res) => {
 (async () => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const manifest = `http://127.0.0.1:${server.address().port}/manifest.json`;
+  const accounts = await fakeAccounts();
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'twopct-'));
   /** Starts the app as an ordinary program. Only its window is driven, so nothing holds up its exit. */
   const launch = async () => {
@@ -42,7 +44,7 @@ const server = http.createServer((req, res) => {
     const args = [`--remote-debugging-port=${port}`];
     if (process.platform === 'linux') args.push('--no-sandbox');
     if (!process.env.APP_EXE) args.push(path.join(__dirname, '..'));
-    const child = spawn(process.env.APP_EXE || require('electron'), args, { env: { ...process.env, TWOPCT_USER_DATA: userData }, stdio: 'ignore' });
+    const child = spawn(process.env.APP_EXE || require('electron'), args, { env: { ...process.env, TWOPCT_USER_DATA: userData, TWOPCT_TEST_ACCOUNTS: JSON.stringify(testAccounts) }, stdio: 'ignore' });
     const exited = new Promise((done) => child.once('exit', done));
     for (let tries = 0; ; tries += 1) {
       try {
@@ -55,6 +57,12 @@ const server = http.createServer((req, res) => {
         await new Promise((done) => setTimeout(done, 250));
       }
     }
+  };
+  let testAccounts = {};
+  const closeApp = async () => {
+    // The app must exit by itself when its window closes, and keep what was saved.
+    await app.window.evaluate(() => { setTimeout(() => window.close(), 100); });
+    await Promise.race([app.exited, new Promise((_, fail) => { setTimeout(() => fail(new Error('The app kept running after its window closed.')), 10_000).unref(); })]);
   };
   let app = await launch();
   try {
@@ -118,15 +126,61 @@ const server = http.createServer((req, res) => {
       await shot('game');
       await win.getByRole('button', { name: /^Unfollow/ }).waitFor();
     }
+    // Sign-in, with a stand-in for Google and Trakt.
+    await win.getByRole('button', { name: 'Account', exact: true }).click();
+    const google = win.getByRole('region', { name: 'Google' });
+    await google.waitFor();
+    await shot('account-setup');
     assert.deepEqual(errors, []);
 
-    // The app must exit by itself when its window closes, and keep what was saved.
-    await win.evaluate(() => { setTimeout(() => window.close(), 100); });
-    await Promise.race([app.exited, new Promise((_, fail) => { setTimeout(() => fail(new Error('The app kept running after its window closed.')), 10_000).unref(); })]);
+    await closeApp();
     app = await launch();
     win = app.window;
     await win.getByRole('button', { name: 'My List' }).click();
     await win.getByRole('button', { name: 'Test Movie' }).waitFor();
+
+    testAccounts = accounts.config;
+    await closeApp();
+    app = await launch();
+    win = app.window;
+    win.on('pageerror', (e) => errors.push(e.message));
+    await win.getByRole('button', { name: 'Account', exact: true }).click();
+    const googleBox = win.getByRole('region', { name: 'Google' });
+    const traktBox = win.getByRole('region', { name: 'Trakt' });
+    await traktBox.getByRole('button', { name: 'Sign in with Trakt' }).click();
+    await traktBox.getByText('AB12CD34').waitFor();
+    if (shots) await win.screenshot({ path: path.join(shots, 'win-trakt.png') });
+    accounts.db.approve = true;
+    await traktBox.getByText('Signed in as traktfan').waitFor();
+    await googleBox.getByRole('button', { name: 'Sign in with Google' }).click();
+    // Where a browser is installed it finishes the sign-in by itself; otherwise do its part here.
+    await googleBox.getByText('Your browser has opened').or(googleBox.getByText('Signed in as')).waitFor();
+    if (process.platform === 'linux') {
+      const challenge = await win.evaluate(() => desktop.startSignIn('google').then((a) => a.value.url));
+      const finished = win.evaluate(() => desktop.waitForSignIn());
+      await fetch(challenge);
+      assert.equal((await finished).error, undefined);
+      await win.getByRole('button', { name: 'Home', exact: true }).click();
+      await win.getByRole('button', { name: 'Account', exact: true }).click();
+    }
+    await googleBox.getByText('Signed in as Test Fan (fan@example.com)').waitFor();
+    await googleBox.getByRole('button', { name: 'Sync now' }).click();
+    await win.getByText('Everything is up to date.').waitFor();
+    assert.deepEqual(accounts.db.watchlist.map((r) => r.media_id), ['tt1'], 'My List reaches the cloud');
+    assert.equal(accounts.db.trakt[0].movie.ids.imdb, 'tt1', 'My List reaches Trakt');
+    if (shots) await win.screenshot({ path: path.join(shots, 'win-account.png') });
+    if (process.platform === 'win32') {
+      await closeApp();
+      const files = fs.readdirSync(userData).filter((f) => ['accounts', 'sign-in-setup'].includes(f)).map((f) => fs.readFileSync(path.join(userData, f), 'latin1')).join('');
+      assert.ok(files.length > 0 && !files.includes('g-refresh') && !files.includes('t-refresh'), 'sign-ins are stored encrypted');
+      app = await launch();
+      win = app.window;
+      await win.getByRole('button', { name: 'Account', exact: true }).click();
+      await win.getByText('Signed in as Test Fan').waitFor();
+      await win.getByRole('region', { name: 'Google' }).getByRole('button', { name: 'Sign out' }).click();
+      await win.getByRole('button', { name: 'Sign in with Google' }).waitFor();
+    }
+    assert.deepEqual(errors, []);
     console.log('App test passed.');
   } finally { app.child.kill(); }
   process.exit(0);

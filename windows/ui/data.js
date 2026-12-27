@@ -175,5 +175,23 @@
     return `WEBVTT\n\n${clean.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')}`;
   }
 
-  return { ESPN, LEAGUES, parseGames, orderGames, isFavorite, gameTime, services, manifestUrl, parseManifest, resourceUrl, supports, parseMetas, parseMeta, parseStreams, parseSubtitles, toVtt };
+  // ---- Saved titles. account.js explains the format. ----
+  /** Reads what version 1.0.0 saved. */
+  function oldLibrary(list, watching, now = Date.now()) {
+    const library = { list: {}, watch: {} };
+    list.forEach((item, i) => { library.list[item.id] = { item, at: now - i }; });
+    watching.forEach((w, i) => { library.watch[w.item.id] = { item: w.item, video: w.video, label: w.label, time: w.time, duration: 0, at: now - i }; });
+    return library;
+  }
+  function mergeLibrary(a, b) {
+    const merge = (x, y) => {
+      const out = { ...x };
+      for (const [id, record] of Object.entries(y)) if (!out[id] || record.at > out[id].at) out[id] = record;
+      return out;
+    };
+    return { list: merge(a.list, b.list), watch: merge(a.watch, b.watch) };
+  }
+  const shown = (records) => Object.values(records).filter((r) => !r.gone).sort((a, b) => b.at - a.at);
+
+  return { oldLibrary, mergeLibrary, shown, ESPN, LEAGUES, parseGames, orderGames, isFavorite, gameTime, services, manifestUrl, parseManifest, resourceUrl, supports, parseMetas, parseMeta, parseStreams, parseSubtitles, toVtt };
 });
