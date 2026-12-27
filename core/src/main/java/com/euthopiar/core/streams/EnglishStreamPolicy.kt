@@ -13,7 +13,7 @@ object EnglishStreamPolicy {
 
     fun isEnglishCompatible(stream: StreamItem): Boolean {
         val languages = (stream.audioLanguages + AudioLanguageDiscovery.parseAudioLanguagesFromMetadata(
-            listOfNotNull(stream.name, stream.title, stream.description, stream.filename).joinToString(" ")
+            (listOfNotNull(stream.name, stream.title, stream.description, stream.filename) + stream.audioLanguages).joinToString(" ")
         )).map { normalize(it) }.filter { it.isNotBlank() }.toSet()
 
         if (languages.isEmpty()) return true
