@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -54,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import android.content.Intent
 import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import com.euthopiar.core.addons.ManagedAddon
 import com.euthopiar.core.addons.addonTransportBaseUrl
 import com.euthopiar.core.model.PluginManifest
@@ -119,6 +122,7 @@ fun PluginsSettingsPage(
 
     var repoUrlInput by rememberSaveable { mutableStateOf("") }
     var addonUrlInput by rememberSaveable { mutableStateOf("") }
+    var showCommunityBrowser by rememberSaveable { mutableStateOf(false) }
     var scraperSearchQuery by rememberSaveable { mutableStateOf("") }
 
     var statusDialogState by remember { mutableStateOf<StatusDialogState?>(null) }
@@ -887,13 +891,7 @@ fun PluginsSettingsPage(
                                                     PluginsGlassTokens.HairlineBorder,
                                                     ShapeL
                                                 )
-                                                .clickable {
-                                                    runCatching {
-                                                        context.startActivity(
-                                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://stremio-addons.net/addons/nuvio-live-sports"))
-                                                        )
-                                                    }
-                                                }
+                                                .clickable { showCommunityBrowser = true }
                                                 .padding(14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -935,13 +933,7 @@ fun PluginsSettingsPage(
                                                     PluginsGlassTokens.HairlineBorder,
                                                     ShapeL
                                                 )
-                                                .clickable {
-                                                    runCatching {
-                                                        context.startActivity(
-                                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://stremio-addons.net/addons"))
-                                                        )
-                                                    }
-                                                }
+                                                .clickable { showCommunityBrowser = true }
                                                 .padding(14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1853,6 +1845,67 @@ fun PluginsSettingsPage(
                 }
             }
         )
+    }
+
+    if (showCommunityBrowser) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showCommunityBrowser = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(12.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = pageBg
+            ) {
+                Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Community addon catalog", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { showCommunityBrowser = false }) { Text("Close", color = Color.White) }
+                    }
+                    Text(
+                        "Search addons on stremio-addons.net. Copy an addon's manifest URL there, then tap Use copied link below.",
+                        color = PluginsGlassTokens.TextSecondary,
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AndroidView(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.loadsImagesAutomatically = true
+                                webViewClient = WebViewClient()
+                                loadUrl("https://stremio-addons.net/addons")
+                            }
+                        },
+                        update = { }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = {
+                            val copied = clipboardManager.getText()?.text?.trim().orEmpty()
+                            if (copied.startsWith("https://") || copied.startsWith("http://")) {
+                                addonUrlInput = copied
+                                showCommunityBrowser = false
+                                toastMessage = "Manifest link added — tap Install addon"
+                            } else {
+                                toastMessage = "Copy the addon's manifest URL first"
+                            }
+                        }) { Text("Use copied link", color = Color.White) }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { showCommunityBrowser = false }) { Text("Cancel", color = PluginsGlassTokens.TextSecondary) }
+                    }
+                }
+            }
+        }
     }
 }
 
