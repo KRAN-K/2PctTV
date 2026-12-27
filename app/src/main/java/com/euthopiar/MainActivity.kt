@@ -132,14 +132,6 @@ class MainActivity : ComponentActivity() {
             registerReceiver(pipReceiver, filter)
         }
 
-        // Restore the persisted stream-language policy before navigation can start playback.
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                val enabled = PreferencesRepository.getInstance(applicationContext).englishOnlyStreamsEnabled.first()
-                com.euthopiar.core.streams.StreamsRepository.setEnglishOnlyEnabled(enabled)
-            }
-        }
-
         val isWarmStart = savedInstanceState != null || hasShownSplashInProcess
         if (!isWarmStart) {
             com.euthopiar.ui.splash.AppLaunchCoordinator.reset()
@@ -163,15 +155,27 @@ class MainActivity : ComponentActivity() {
         setContent {
             EuthopiarTheme {
                 var showSplash by rememberSaveable { mutableStateOf(!isWarmStart) }
+                var englishPolicyReady by remember { mutableStateOf(false) }
+
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    val enabled = runCatching {
+                        PreferencesRepository.getInstance(applicationContext).englishOnlyStreamsEnabled.first()
+                    }.getOrDefault(false)
+                    com.euthopiar.core.streams.StreamsRepository.setEnglishOnlyEnabled(enabled)
+                    englishPolicyReady = true
+                }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
                 ) {
-                    AppNavHost(registry = PluginRegistry.Default)
+                    // Do not create navigation/playback destinations until the persisted filter is restored.
+                    if (englishPolicyReady) {
+                        AppNavHost(registry = PluginRegistry.Default)
+                    }
 
-                    if (showSplash) {
+                    if (showSplash || !englishPolicyReady) {
                         AppIgnitionSequence(
                             onIgnitionFinished = {
                                 hasShownSplashInProcess = true
