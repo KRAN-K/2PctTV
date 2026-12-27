@@ -119,6 +119,7 @@ class TvRemoteTest {
             preferences.setFirstRunCompleted(true)
             preferences.setLastAppVersion("9")
             preferences.setWalkthroughCompletedVersion("9")
+            preferences.setAutoCheckUpdates(false) // Or a newer real release puts its update window over the app.
         }
         while (!saved.isCompleted) { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); Thread.sleep(10) }
         ProfileGate.chosen = true
