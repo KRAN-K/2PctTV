@@ -392,6 +392,15 @@ fun SettingsRootScreen(
                     SettingsSectionHeader(title = SettingsCategory.General.title)
                 }
 
+                if (SettingsPage.Vpn.isVisibleFor(activeProfile)) {
+                    item(key = "row_vpn") {
+                        com.euthopiar.ui.settings.pages.VpnQuickSwitch(
+                            onOpenVpnPage = { onNavigateToPage(SettingsPage.Vpn.route) },
+                            modifier = Modifier.padding(horizontal = Dimens.spacing20)
+                        )
+                    }
+                }
+
                 item(key = "row_playback") {
                     Box(
                         modifier = Modifier.gpuStaggeredEntrance(
@@ -541,18 +550,6 @@ fun SettingsRootScreen(
                                     showProfileSheet = true
                                 }
                             }
-                        )
-                        SettingsRowHairline()
-                    }
-                }
-
-                if (SettingsPage.Vpn.isVisibleFor(activeProfile)) {
-                    item(key = "row_vpn") {
-                        SettingsHairlineRow(
-                            title = SettingsPage.Vpn.title,
-                            subtitle = SettingsPage.Vpn.subtitle,
-                            icon = SettingsPage.Vpn.icon,
-                            onClick = { onNavigateToPage(SettingsPage.Vpn.route) }
                         )
                         SettingsRowHairline()
                     }

@@ -299,8 +299,8 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(
         id = "vpn",
         title = "VPN",
-        description = "Import a WireGuard file, start the VPN with the app, or block internet without it",
-        category = SettingsCategory.Advanced,
+        description = "Turn your VPN on or off, or set it up with a WireGuard file",
+        category = SettingsCategory.General,
         page = SettingsPage.Vpn,
         keywords = listOf("vpn", "wireguard", "privacy", "tunnel", "kill switch", "conf"),
         icon = androidx.compose.material.icons.Icons.Outlined.VpnKey
