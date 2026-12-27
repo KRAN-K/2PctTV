@@ -107,8 +107,13 @@ class ResponseHeaderOverridingDataSource(
             explicitOverride.contains("mpegurl") ||
             explicitOverride.contains("dash+xml")
         val requestedPath = effectiveDataSpec.uri.path?.lowercase().orEmpty()
+        // Proxies often hide the real manifest suffix in a query parameter
+        // (for example ?url=https://cdn/.../master.m3u8 or ?ext=manifest.mpd).
+        // Check the full URL as well as the final path so those HTML interstitials
+        // are rejected instead of being mislabeled as playable media.
         val requestsKnownMedia = listOf(".m3u8", ".m3u", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".ts", ".m4s", ".aac", ".mp3")
-            .any { requestedPath.endsWith(it) } || uriStr.contains("format=m3u8") || uriStr.contains("format=mpd")
+            .any { requestedPath.endsWith(it) || uriStr.contains(it) } ||
+            uriStr.contains("format=m3u8") || uriStr.contains("format=mpd")
         // HTML is sometimes used as a disguise for individual HLS segments; those
         // are intentionally passed to Media3 for byte sniffing. Reject HTML only
         // when the requested resource itself is an explicit media stream/manifest.
