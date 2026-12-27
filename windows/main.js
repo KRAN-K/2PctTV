@@ -1,9 +1,10 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, net, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, net, safeStorage, session, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { createAccounts } = require('./account.js');
 
 if (process.env.TWOPCT_USER_DATA) app.setPath('userData', process.env.TWOPCT_USER_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -77,6 +78,62 @@ const handle = (name, run) => ipcMain.handle(name, (event, ...args) => {
   return run(...args);
 });
 
+/** A small file that only this Windows user can read. If encryption is missing, nothing is written. */
+const secretFile = (name) => ({
+  read() {
+    try { return JSON.parse(safeStorage.decryptString(fs.readFileSync(path.join(app.getPath('userData'), name)))); } catch { return {}; }
+  },
+  write(value) {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    const file = path.join(app.getPath('userData'), name);
+    fs.writeFileSync(`${file}.new`, safeStorage.encryptString(JSON.stringify(value)));
+    fs.renameSync(`${file}.new`, file);
+  }
+});
+
+function setUpAccounts() {
+  let built = {};
+  try { built = JSON.parse(fs.readFileSync(path.join(__dirname, 'build-config.json'), 'utf8')); } catch { /* Built without sign-in settings. */ }
+  const setupFile = secretFile('sign-in-setup');
+  let own = setupFile.read();
+  const test = process.env.TWOPCT_TEST_ACCOUNTS ? JSON.parse(process.env.TWOPCT_TEST_ACCOUNTS) : {};
+  // Settings the person entered come first, as a complete pair.
+  const config = () => ({
+    ...(own.supabaseUrl ? { supabaseUrl: own.supabaseUrl, supabaseKey: own.supabaseKey } : { supabaseUrl: built.supabaseUrl, supabaseKey: built.supabaseKey }),
+    ...(own.traktId ? { traktId: own.traktId, traktSecret: own.traktSecret } : { traktId: built.traktId, traktSecret: built.traktSecret }), ...test
+  });
+  const stateFile = secretFile('accounts');
+  const accounts = createAccounts({
+    request: (url, options) => net.fetch(url, { ...options, credentials: 'omit' }), load: stateFile.read, save: stateFile.write, config,
+    fetchJson: async (url) => JSON.parse(await fetchText(url))
+  });
+  /** Errors reach the page as plain text, without Electron's own wording around them. */
+  const answer = (run) => async (...args) => { try { return { value: await run(...args) }; } catch (error) { return { error: error.message }; } };
+  const opened = async (start) => {
+    const begun = await start();
+    shell.openExternal(begun.url).catch(() => {});
+    return begun;
+  };
+  handle('account-status', accounts.status);
+  handle('account-start', answer((service) => opened(service === 'google' ? accounts.googleStart : accounts.traktStart)));
+  handle('account-wait', answer(async () => { await accounts.wait(); return accounts.status(); }));
+  handle('account-cancel', () => accounts.cancel());
+  handle('account-sign-out', answer(async (service) => { await accounts.signOut(service === 'google' ? 'google' : 'trakt'); return accounts.status(); }));
+  handle('account-sync', answer(accounts.sync));
+  handle('scrobble', accounts.scrobble);
+  handle('account-setup', answer(async (service, first, second) => {
+    const [a, b] = [String(first).trim(), String(second).trim()];
+    if (!a || !b) throw new Error('Fill in both boxes.');
+    if (service === 'google') {
+      if (!/^https:\/\/[a-z0-9.-]+\/?$/i.test(a)) throw new Error('The project URL looks like https://something.supabase.co');
+      if (/^sb_secret_/.test(b) || Buffer.from(b.split('.')[1] || '', 'base64url').toString().includes('service_role')) throw new Error('That is the project’s private key. Use the publishable or anon key instead.');
+    }
+    own = { ...own, ...(service === 'google' ? { supabaseUrl: a, supabaseKey: b } : { traktId: a, traktSecret: b }) };
+    setupFile.write(own);
+    return accounts.status();
+  }));
+}
+
 handle('fetch-text', async (url) => {
   try { return { text: await fetchText(String(url)) }; } catch (error) {
     return { error: error.name === 'TimeoutError' ? 'The server took too long to answer.' : error.message };
@@ -108,4 +165,4 @@ handle('pick-video', async () => {
 
 app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.whenReady().then(() => { setUpMediaRequests(); createWindow(); });
+app.whenReady().then(() => { setUpMediaRequests(); setUpAccounts(); createWindow(); });

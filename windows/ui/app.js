@@ -26,8 +26,7 @@ const store = {
 const DEFAULT_ADDONS = ['https://v3-cinemeta.strem.io/manifest.json', 'https://opensubtitles-v3.strem.io/manifest.json'];
 let addons = store.get('addons', DEFAULT_ADDONS.map((url) => ({ url, manifest: null })));
 let favorites = store.get('favorites', []);
-let myList = store.get('list', []);
-let watching = store.get('watching', []);
+let library = store.get('library', null) || Data.oldLibrary(store.get('list', []), store.get('watching', []));
 
 async function getText(url) {
   const answer = await desktop.fetchText(url);
@@ -37,6 +36,29 @@ async function getText(url) {
 async function getJson(url) {
   const body = await getText(url);
   try { return JSON.parse(body); } catch { throw new Error('The server sent something unexpected.'); }
+}
+
+// ---- Saved titles and syncing ----
+let account = {};
+let syncProblem = '';
+let syncTimer = null;
+function saveLibrary(syncSoon = true) {
+  store.set('library', library);
+  if (!syncSoon || !(account.google || account.trakt)) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, 3000);
+}
+async function syncNow() {
+  clearTimeout(syncTimer);
+  if (!account.google && !account.trakt) return;
+  const answer = await desktop.sync(library);
+  account = await desktop.accountStatus();
+  syncProblem = answer.error || answer.value.errors.join(' ');
+  if (answer.value) {
+    // Anything changed here while syncing is newer, so it wins.
+    library = answer.value.replace ? answer.value.library : Data.mergeLibrary(answer.value.library, library);
+    saveLibrary(false);
+  }
 }
 
 // ---- Moving between pages ----
@@ -205,6 +227,7 @@ function catalogRows(active, target, extra = '') {
 
 async function homePage(active) {
   page.append(sportsStrip(active));
+  const watching = Data.shown(library.watch).slice(0, 20);
   if (watching.length) {
     page.append(el('h2', {}, 'Continue watching'), el('div', { className: 'row' }, watching.map((w) =>
       poster({ ...w.item, label: w.label }, () => show((a) => (w.video ? streamsPage(a, w.item, w.video, w.label) : titlePage(a, w.item)))))));
@@ -229,6 +252,7 @@ async function searchPage(active, query) {
 }
 
 function listPage() {
+  const myList = Data.shown(library.list).map((r) => r.item);
   page.append(el('h1', {}, 'My List'), myList.length ? el('div', { className: 'grid' }, myList.map((i) => poster(i)))
     : el('p', { className: 'soft' }, 'Nothing saved yet. Open a movie or show and choose Add to My List.'));
 }
@@ -243,11 +267,11 @@ async function titlePage(active, item) {
   }
   if (!active()) return;
   const save = button('', () => {
-    myList = saved() ? myList.filter((i) => i.id !== item.id) : [small(meta), ...myList];
-    store.set('list', myList);
+    library.list[item.id] = { item: small(meta), at: Date.now(), gone: saved() };
+    saveLibrary();
     label();
   });
-  const saved = () => myList.some((i) => i.id === item.id);
+  const saved = () => Boolean(library.list[item.id] && !library.list[item.id].gone);
   const label = () => { save.textContent = saved() ? 'Remove from My List' : 'Add to My List'; };
   label();
   const isShow = meta.type === 'series' && meta.episodes.length;
@@ -344,6 +368,76 @@ function openPage() {
     } }, input, el('button', { type: 'submit' }, 'Play link')), status);
 }
 
+// ---- Account ----
+const SERVICES = {
+  google: {
+    name: 'Google', about: 'Keeps My List and Continue watching the same on every PC and Android device where you sign in to 2%TV.',
+    fields: ['Supabase project URL', 'Supabase publishable or anon key'],
+    help: 'Google sign-in needs the Supabase project that 2%TV uses for cloud sync. Both values are in Supabase under Project Settings, API. Also add http://127.0.0.1:47825/signed-in under Authentication, URL Configuration, Redirect URLs.'
+  },
+  trakt: {
+    name: 'Trakt', about: 'Shares My List with your Trakt watchlist, and records what you watch.',
+    fields: ['Trakt Client ID', 'Trakt Client secret'],
+    help: 'Create a free app at trakt.tv/oauth/applications. For the redirect address, enter urn:ietf:wg:oauth:2.0:oob. Then copy its Client ID and Client secret here.'
+  }
+};
+async function accountPage(active) {
+  const boxes = { google: el('section', { className: 'service', 'aria-label': 'Google' }), trakt: el('section', { className: 'service', 'aria-label': 'Trakt' }) };
+  const note = el('p', { role: 'status', className: 'soft' });
+  page.append(el('h1', {}, 'Account'), boxes.google, boxes.trakt, note);
+  leave.push(() => desktop.cancelSignIn());
+  const showNote = () => { note.className = syncProblem ? 'error' : 'soft'; note.textContent = syncProblem || (account.google || account.trakt ? 'Everything is up to date.' : ''); };
+  const syncHere = async () => { note.className = 'soft'; note.textContent = 'Syncing…'; await syncNow(); if (active()) { drawAll(); showNote(); } };
+
+  function draw(service, error = '') {
+    const { name, about, fields, help } = SERVICES[service];
+    const signedIn = account[service];
+    const parts = [el('h2', {}, name)];
+    if (signedIn) {
+      parts.push(el('p', {}, `Signed in as ${signedIn.name}${signedIn.email && signedIn.email !== signedIn.name ? ` (${signedIn.email})` : ''}`), el('div', { className: 'actions' }, button('Sync now', syncHere), button('Sign out', async () => {
+        const answer = await desktop.signOut(service);
+        if (answer.value) account = answer.value;
+        syncProblem = '';
+        if (active()) { drawAll(); showNote(); }
+      })), el('p', { className: 'soft' }, 'Signing out leaves your saved titles on this PC.'));
+    } else {
+      const isReady = account[`${service}Ready`];
+      const inputs = fields.map((label, i) => el('input', { type: i ? 'password' : 'text', spellcheck: false, autocomplete: 'off', 'aria-label': label }));
+      const setup = el('form', { className: 'setup', onsubmit: async (event) => {
+        event.preventDefault();
+        const answer = await desktop.setUpSignIn(service, inputs[0].value, inputs[1].value);
+        if (answer.value) account = answer.value;
+        if (active()) draw(service, answer.error);
+      } }, el('p', { className: 'soft' }, help), inputs.map((input, i) => el('label', {}, fields[i], input)), el('button', { type: 'submit' }, 'Save'));
+      parts.push(el('p', { className: 'soft' }, about));
+      if (isReady) parts.push(el('div', { className: 'actions' }, button(`Sign in with ${name}`, () => signIn(service), 'main')));
+      parts.push(el('details', { open: !isReady }, el('summary', {}, isReady ? 'Use different settings' : `Set up ${name} sign-in first`), setup));
+    }
+    if (error) parts.push(el('p', { className: 'error', role: 'alert' }, error));
+    boxes[service].replaceChildren(...parts);
+  }
+  const drawAll = () => { draw('google'); draw('trakt'); };
+
+  async function signIn(service) {
+    drawAll(); // Only one sign-in runs at a time.
+    boxes[service].replaceChildren(el('h2', {}, SERVICES[service].name), el('p', { className: 'soft' }, 'Starting…'));
+    const begun = await desktop.startSignIn(service);
+    if (!active()) return;
+    if (begun.error) return draw(service, begun.error);
+    boxes[service].replaceChildren(...[el('h2', {}, SERVICES[service].name),
+      service === 'google' ? el('p', {}, 'Your browser has opened. Sign in there, then come back here.') : el('p', {}, `Your browser has opened ${begun.value.url}. Enter this code there:`),
+      service === 'trakt' && el('div', { className: 'code' }, begun.value.code),
+      el('div', { className: 'actions' }, button('Open the page again', () => desktop.openLink(begun.value.url)), button('Cancel', () => desktop.cancelSignIn()))].filter(Boolean));
+    const done = await desktop.waitForSignIn();
+    if (done.value) account = done.value;
+    if (!active()) { if (done.value) syncNow(); return; }
+    draw(service, done.error === 'Sign-in cancelled.' ? '' : done.error);
+    if (done.value) syncHere();
+  }
+  account = await desktop.accountStatus();
+  if (active()) { drawAll(); showNote(); }
+}
+
 // ---- Player ----
 /** Shows or hides the player, and keeps the keyboard out of the page behind it. */
 function showPlayer(visible) {
@@ -363,8 +457,11 @@ async function play(source) {
   $('#closePlayer').focus();
   await desktop.setPlaybackHeaders(source.headers || null);
   if (playing !== mine) return;
-  const resume = source.item && watching.find((w) => w.video === source.video)?.time;
-  video.addEventListener('loadedmetadata', () => { if (resume && Number.isFinite(video.duration)) video.currentTime = resume; }, { once: true });
+  const last = source.item && library.watch[source.item.id];
+  video.addEventListener('loadedmetadata', () => {
+    if (playing !== mine || !last || last.gone || last.video !== source.video || !Number.isFinite(video.duration)) return;
+    video.currentTime = last.time || (video.duration * (last.percent || 0)) / 100; // Trakt knows only the percentage.
+  }, { once: true });
   if (/\.m3u8?($|[?#])/i.test(source.url)) startHls(); else video.src = source.url;
   loadSubtitles(mine);
 }
@@ -428,15 +525,21 @@ async function loadSubtitles(source) {
 
 function saveProgress() {
   if (!playing?.item || !Number.isFinite(video.duration) || video.currentTime < 30) return;
-  watching = watching.filter((w) => w.item.id !== playing.item.id);
-  if (video.currentTime < video.duration * 0.93) {
-    watching.unshift({ item: playing.item, video: playing.video, label: playing.title, time: video.currentTime });
-  }
-  watching = watching.slice(0, 20);
-  store.set('watching', watching);
+  const last = library.watch[playing.item.id];
+  if (last && last.video === playing.video && Math.abs(last.time - video.currentTime) < 1) return; // Paused.
+  library.watch[playing.item.id] = {
+    item: playing.item, video: playing.video, label: playing.title, time: video.currentTime, duration: video.duration, at: Date.now(), gone: video.currentTime >= video.duration * 0.93
+  };
+  saveLibrary(false);
 }
+const scrobble = (action) => {
+  if (account.trakt && playing?.item && video.duration > 0 && Number.isFinite(video.duration)) desktop.scrobble(action, playing.video, (video.currentTime / video.duration) * 100);
+};
+video.addEventListener('playing', () => scrobble('start'));
+video.addEventListener('pause', () => { if (!video.ended) scrobble('pause'); });
 function stopVideo() {
   saveProgress();
+  scrobble('stop');
   playing = null;
   hls?.destroy();
   hls = null;
@@ -452,6 +555,7 @@ function closePlayer() {
   stopVideo();
   desktop.setPlaybackHeaders(null);
   showPlayer(false);
+  saveLibrary();
   if (current.name === 'home') refresh(); else page.focus({ preventScroll: true });
 }
 setInterval(saveProgress, 10_000);
@@ -459,7 +563,7 @@ addEventListener('beforeunload', saveProgress);
 
 // ---- Controls ----
 $('#closePlayer').onclick = closePlayer;
-const pages = { home: homePage, sports: sportsPage, list: listPage, addons: addonsPage, open: openPage };
+const pages = { home: homePage, sports: sportsPage, list: listPage, addons: addonsPage, open: openPage, account: accountPage };
 for (const tab of document.querySelectorAll('[data-page]')) tab.onclick = () => show(pages[tab.dataset.page], tab.dataset.page);
 $('#search').onsubmit = (event) => {
   event.preventDefault();
@@ -477,3 +581,12 @@ addEventListener('keydown', (event) => {
   if (event.key === 'ArrowRight') video.currentTime += 10;
 });
 show(homePage, 'home');
+(async () => {
+  store.set('library', library);
+  account = await desktop.accountStatus();
+  if (!account.google && !account.trakt) return;
+  const before = JSON.stringify(Data.shown(library.watch));
+  await syncNow();
+  if (current.name === 'home' && $('#player').hidden && JSON.stringify(Data.shown(library.watch)) !== before) refresh();
+})();
+setInterval(syncNow, 15 * 60_000);

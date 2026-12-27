@@ -1,7 +1,7 @@
 {
   "name": "2pct-tv-windows",
   "productName": "2%TV",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "2%TV for Windows",
   "author": "KRAN-K",
   "license": "UNLICENSED",
@@ -9,7 +9,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/unit.test.js",
+    "test": "node --test test/unit.test.js test/account.test.js",
     "test:app": "node test/app.test.js",
     "build": "electron-builder --win --publish never"
   },
@@ -27,6 +27,8 @@
     "executableName": "2PctTV",
     "artifactName": "2PctTV-Windows-Setup-${version}.exe",
     "files": [
+      "account.js",
+      "build-config.json",
       "main.js",
       "preload.js",
       "ui/**",
