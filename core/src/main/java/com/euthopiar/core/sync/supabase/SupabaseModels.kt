@@ -190,3 +190,26 @@ data class CloudSyncBundle(
     val watchlist: List<CloudWatchlistItem> = emptyList(),
     val playlists: List<CloudPlaylist> = emptyList()
 )
+
+
+@Serializable
+data class CloudCustomStream(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val name: String,
+    @SerialName("stream_url") val streamUrl: String,
+    val notes: String = "",
+    @SerialName("client_updated_at_ms") val clientUpdatedAtMs: Long = System.currentTimeMillis(),
+    @SerialName("updated_at") val updatedAt: String? = null
+)
+
+@Serializable
+data class CloudCustomAccountLink(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("service_name") val serviceName: String,
+    @SerialName("links_json") val links: List<String> = emptyList(),
+    val comments: String = "",
+    @SerialName("client_updated_at_ms") val clientUpdatedAtMs: Long = System.currentTimeMillis(),
+    @SerialName("updated_at") val updatedAt: String? = null
+)
