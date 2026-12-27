@@ -1879,7 +1879,39 @@ fun PluginsSettingsPage(
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
                                 settings.loadsImagesAutomatically = true
-                                webViewClient = WebViewClient()
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: android.webkit.WebResourceRequest?
+                                    ): Boolean {
+                                        val uri = request?.url ?: return false
+                                        val rawUrl = uri.toString()
+                                        val manifestUrl = when {
+                                            uri.scheme.equals("stremio", ignoreCase = true) ->
+                                                rawUrl.replaceFirst(Regex("^stremio:"), "https:")
+                                            (uri.scheme == "https" || uri.scheme == "http") &&
+                                                (uri.path?.endsWith("/manifest.json", ignoreCase = true) == true) -> rawUrl
+                                            else -> null
+                                        }
+                                        if (manifestUrl != null) {
+                                            if (addonsUiState.addons.any { it.manifestUrl.trim().equals(manifestUrl, ignoreCase = true) }) {
+                                                alreadyInstalledAlert = "Addon Already Installed" to "This addon is already installed."
+                                            } else {
+                                                showCommunityBrowser = false
+                                                statusDialogState = StatusDialogState.Installing
+                                                viewModel.installAddon(manifestUrl) { success, message ->
+                                                    statusDialogState = if (success) {
+                                                        StatusDialogState.Success(message ?: manifestUrl)
+                                                    } else {
+                                                        StatusDialogState.Error(message ?: "Failed to install addon")
+                                                    }
+                                                }
+                                            }
+                                            return true
+                                        }
+                                        return false
+                                    }
+                                }
                                 loadUrl("https://stremio-addons.net/addons")
                             }
                         },
