@@ -49,6 +49,8 @@ private class CustomLinksStore(context: Context, userScope: String) {
     fun saveAccounts(items: List<AccountItem>) { prefs.edit().putString("accounts", JSONArray().apply {
         items.forEach { put(JSONObject().put("id",it.id).put("name",it.name).put("links",JSONArray(it.links)).put("note",it.note)) }
     }.toString()).apply() }
+    fun clearStreams() { saveStreams(emptyList()) }
+    fun clearAccounts() { saveAccounts(emptyList()) }
 }
 
 /** Local-first custom URL manager. Playback is handed to the app's existing Media3 player. */
@@ -71,6 +73,19 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
 
     LaunchedEffect(cloudUserId, store) {
         if (cloudUserId != null) {
+            // Import anything saved before sign-in into this cloud account. Keep each local
+            // collection until its corresponding cloud upsert succeeds, so an offline login
+            // never strands or discards the anonymous-device entries.
+            val anonymousStore = CustomLinksStore(context, "local")
+            val anonymousStreams = anonymousStore.streams()
+            val anonymousAccounts = anonymousStore.accounts()
+            anonymousStreams.forEach { item ->
+                if (streams.none { it.id == item.id }) streams.add(item)
+            }
+            anonymousAccounts.forEach { item ->
+                if (accounts.none { it.id == item.id }) accounts.add(item)
+            }
+
             val remoteStreamsResult = cloud.restClient.pullCustomStreams(cloudUserId)
             val remoteAccountsResult = cloud.restClient.pullCustomAccountLinks(cloudUserId)
             remoteStreamsResult.getOrNull().orEmpty().forEach { remote ->
@@ -91,11 +106,13 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
             val accountPush = cloud.restClient.upsertCustomAccountLinks(accounts.map {
                 CloudCustomAccountLink(it.id, cloudUserId, it.name, it.links, it.note)
             })
+            if (streamPush.isSuccess) anonymousStore.clearStreams()
+            if (accountPush.isSuccess) anonymousStore.clearAccounts()
             message = if (streamPush.isSuccess && accountPush.isSuccess &&
                 remoteStreamsResult.isSuccess && remoteAccountsResult.isSuccess) {
-                "Private cloud links synced."
+                "Private cloud links synced, including links saved before sign-in."
             } else {
-                "Cloud sync needs attention. Your local links are safe."
+                "Cloud sync needs attention. Unsent local links are being kept on this device."
             }
         } else {
             message = "Sign in to sync these links across your devices. Local saving still works."
