@@ -1,5 +1,6 @@
 package com.euthopiar.ui.settings.pages
 
+import com.euthopiar.ui.theme.rememberWindowDimensions
 import com.euthopiar.ui.components.tvPopup
 import com.euthopiar.ui.components.touchOnly
 import android.content.ClipData
@@ -251,6 +252,7 @@ fun SupportEuthopiarSheet(
         }
     }
 
+    val isTV = rememberWindowDimensions().isTV
     // Seamless NestedScrollConnection to allow pulling down the sheet from the scrollable body
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
@@ -384,7 +386,8 @@ fun SupportEuthopiarSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .nestedScroll(nestedScrollConnection)
+                        // Pulling is for fingers. On TV selecting something near the top would drag the sheet away.
+                        .then(if (isTV) Modifier else Modifier.nestedScroll(nestedScrollConnection))
                         .verticalScroll(scrollState)
                         .padding(horizontal = 24.dp)
                         .navigationBarsPadding()

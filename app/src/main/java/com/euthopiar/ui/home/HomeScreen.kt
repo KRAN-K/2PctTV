@@ -521,7 +521,8 @@ fun HomeScreen(
                             lazyListState.isScrollInProgress || heroStretchState.stretchPx > 0f
                         }
                     }
-                    val heroStretchModifier = if (state.heroItems.isNotEmpty()) {
+                    // Pulling is for fingers. On TV it would swallow the scroll that brings a selected item into view, forever.
+                    val heroStretchModifier = if (state.heroItems.isNotEmpty() && !windowDimensions.isTV) {
                         Modifier.nestedScroll(heroStretchState.nestedScrollConnection)
                     } else {
                         Modifier
