@@ -1,5 +1,6 @@
 package com.euthopiar.ui.settings
 
+import com.euthopiar.ui.components.touchOnly
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -347,6 +348,7 @@ fun SettingsRootScreen(
                             ProfileGlassPill(
                                 text = "Switch",
                                 onClick = { showProfileSheet = true },
+                                modifier = Modifier.touchOnly(), // The row does the same.
                                 visualHeight = 32.dp,
                                 horizontalPadding = Dimens.spacing16,
                                 fontSize = 13

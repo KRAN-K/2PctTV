@@ -1,5 +1,6 @@
 package com.euthopiar.ui.longpress
 
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -378,7 +379,7 @@ private fun GlassMenuRow(
             .then(pressedBg)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = TvFocusIndication,
                 onClick = onClick
             )
             .padding(horizontal = Dimens.spacing20),

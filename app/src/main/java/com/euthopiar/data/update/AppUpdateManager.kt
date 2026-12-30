@@ -290,6 +290,10 @@ class AppUpdateManager private constructor(private val context: Context) {
                 } else {
                     _updateState.value = UpdateCheckState.UpToDate(currentVersion, release)
                 }
+            } catch (left: kotlin.coroutines.cancellation.CancellationException) {
+                // The page that asked was closed. That is not an error to show.
+                _updateState.value = UpdateCheckState.Idle
+                throw left
             } catch (e: Exception) {
                 val detail = e.message ?: "Unknown network or GitHub error"
                 val prefix = if (forceManual) "Update check failed" else "Automatic update check failed"

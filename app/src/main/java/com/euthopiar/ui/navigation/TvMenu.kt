@@ -1,5 +1,9 @@
 package com.euthopiar.ui.navigation
 
+import androidx.compose.ui.platform.LocalView
+import com.euthopiar.ui.components.moveRemote
+import com.euthopiar.ui.components.RemoteFocus
+import com.euthopiar.ui.components.OK_KEYS
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -38,8 +42,6 @@ internal class TvMenuState {
     }
 }
 
-private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
-
 /**
  * Lets a remote open and use [menu] from the page this wraps. The page keeps its focus while the
  * menu is open, so closing it puts the viewer back exactly where they were.
@@ -56,12 +58,15 @@ internal fun Modifier.tvRemoteNavigation(
     onSelect: (NavTab) -> Unit
 ): Modifier = composed {
     val focusManager = LocalFocusManager.current
+    val view = LocalView.current
     val page = remember { FocusRequester() }
     var pageFocused by remember { mutableStateOf(false) }
     var itemFocused by remember { mutableStateOf(false) }
 
-    LaunchedEffect(route) {
-        menu.close()
+    LaunchedEffect(route) { menu.close() }
+    // Runs again when the focused item goes away, such as a deleted download.
+    LaunchedEffect(route, itemFocused, RemoteFocus.popupOpen) {
+        if (itemFocused || RemoteFocus.popupOpen) return@LaunchedEffect
         // Pages load at their own pace, and some pick their own starting point.
         repeat(40) {
             delay(150)
@@ -91,11 +96,11 @@ internal fun Modifier.tvRemoteNavigation(
             when (event.key) {
                 Key.DirectionLeft -> {
                     // Holding Left runs along a row; only a fresh press at its end opens the menu.
-                    val moved = focusManager.moveFocus(FocusDirection.Left)
-                    if (!moved && event.nativeKeyEvent.repeatCount == 0) menu.open(currentTab(route))
+                    val moved = moveRemote(view, focusManager, FocusDirection.Left)
+                    if (!moved && !RemoteFocus.popupOpen && event.nativeKeyEvent.repeatCount == 0) menu.open(currentTab(route))
                     true
                 }
-                Key.Menu -> { menu.open(currentTab(route)); true }
+                Key.Menu -> { if (!RemoteFocus.popupOpen) menu.open(currentTab(route)); true }
                 else -> false
             }
         }

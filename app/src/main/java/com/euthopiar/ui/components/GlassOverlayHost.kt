@@ -135,6 +135,8 @@ fun AnchoredInWindowGlassPopup(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    .tvPopup()
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -160,6 +162,7 @@ fun AnchoredInWindowGlassPopup(
                     modifier = Modifier
                         .offset { IntOffset(clampedX, clampedY) }
                         .onSizeChanged { menuSize = it }
+                        .touchOnly()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

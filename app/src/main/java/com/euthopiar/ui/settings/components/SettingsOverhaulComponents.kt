@@ -1,5 +1,7 @@
 package com.euthopiar.ui.settings.components
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
 import android.content.Context
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -406,7 +408,7 @@ fun SettingsScaffold(
                 .align(Alignment.TopCenter)
                 .then(
                     if (isScrolledPastHeadline) {
-                        Modifier.clickable(
+                        Modifier.touchOnly().clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { /* Absorb header touches when visible */ }
@@ -423,7 +425,8 @@ fun SettingsScaffold(
             maxContentWidth = Dimens.maxContentWidth
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                // It floats over the page, so pressing Up would get stuck here. Remotes have a Back button.
+                modifier = Modifier.fillMaxWidth().touchOnly(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 HeaderGlassActionButton(
@@ -685,6 +688,7 @@ fun OpenSettingsToggleRow(
 
             // Right Toggle Column
             CustomGlassToggle(
+                modifier = Modifier.touchOnly(), // The row does the same.
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
@@ -1021,7 +1025,9 @@ fun <T> FrostedGlassDropdown(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvPopup()
                 .background(Color.Black.copy(alpha = scrimAlpha))
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1040,6 +1046,7 @@ fun <T> FrostedGlassDropdown(
                         pivotFractionX = 1f,
                         pivotFractionY = 0f
                     )
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

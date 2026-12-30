@@ -1,5 +1,8 @@
 package com.euthopiar.ui.theme
 
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import com.euthopiar.ui.components.tvHighlight
 import com.euthopiar.ui.components.TvFocusIndication
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.LocalRippleConfiguration
@@ -173,6 +176,5 @@ private fun TvFocusFeedback(content: @Composable () -> Unit) {
         LocalRippleConfiguration provides RippleConfiguration(
             rippleAlpha = RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = 0.4f, hoveredAlpha = 0.08f, pressedAlpha = 0.2f)
         ),
-        content = content
-    )
+    ) { Box(Modifier.tvHighlight(), propagateMinConstraints = true) { content() } }
 }

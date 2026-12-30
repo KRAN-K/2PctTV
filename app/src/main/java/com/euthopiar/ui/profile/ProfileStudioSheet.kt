@@ -1,5 +1,8 @@
 package com.euthopiar.ui.profile
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.TvFocusIndication
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -311,9 +314,11 @@ fun ProfileStudioSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .tvPopup()
                     .drawBehind {
                         drawRect(Color.Black.copy(alpha = scrimAnimAlpha.value))
                     }
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -337,6 +342,7 @@ fun ProfileStudioSheet(
                             blurRadius = EuthopiarGlassTokens.BlurRadius,
                             useSpecularBrush = true
                         )
+                        .touchOnly()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -903,7 +909,7 @@ fun ProfileStudioSheet(
                                                             }
                                                             .clickable(
                                                                 interactionSource = itemInteractionSource,
-                                                                indication = null,
+                                                                indication = TvFocusIndication,
                                                                 role = Role.Button,
                                                                 onClick = {
                                                                     selectedRole = roleOption

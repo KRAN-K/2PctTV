@@ -1,5 +1,6 @@
 package com.euthopiar.ui.longpress
 
+import com.euthopiar.ui.components.TvFocusIndication
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -265,7 +266,7 @@ fun CircleAction(
         modifier = modifier
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TvFocusIndication,
                 onClick = onClick
             ),
         horizontalAlignment = Alignment.CenterHorizontally,

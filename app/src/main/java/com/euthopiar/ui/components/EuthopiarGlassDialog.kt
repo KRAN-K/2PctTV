@@ -166,7 +166,9 @@ fun EuthopiarGlassDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvPopup()
                 .background(Color.Black.copy(alpha = scrimAlpha))
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -186,6 +188,7 @@ fun EuthopiarGlassDialog(
                         scaleY = cardScale
                         alpha = cardAlpha
                     }
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

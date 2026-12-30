@@ -1,5 +1,7 @@
 package com.euthopiar.ui.details
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -105,7 +107,9 @@ fun NoStreamingEngineDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
             .zIndex(200f)
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -134,6 +138,7 @@ fun NoStreamingEngineDialog(
                     translationY = cardTranslationY
                     alpha = cardAlpha
                 }
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

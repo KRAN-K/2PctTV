@@ -1,5 +1,8 @@
 package com.euthopiar.ui.details
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.TvFocusIndication
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -153,6 +156,8 @@ fun SeasonSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -181,6 +186,7 @@ fun SeasonSheet(
                     val slideDistance = if (sheetHeightPx > 0f) sheetHeightPx else maxSheetHeight.toPx()
                     translationY = (1f - animValue) * slideDistance + dragOffsetY
                 }
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -378,7 +384,7 @@ private fun SeasonRow(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = TvFocusIndication,
                 role = Role.Button,
                 onClick = onSelect
             )

@@ -1,5 +1,8 @@
 package com.euthopiar.ui.details
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.TvFocusIndication
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -935,7 +938,7 @@ fun MediaDetailsScreen(
                                                 .height(heroHeight)
                                                 .then(
                                                     if (!detail.trailerUrl.isNullOrBlank() && !hasTrailerFailed) {
-                                                        Modifier.clickable(
+                                                        Modifier.touchOnly().clickable(
                                                             interactionSource = remember { MutableInteractionSource() },
                                                             indication = null
                                                         ) {
@@ -1625,6 +1628,7 @@ fun MediaDetailsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .tvPopup()
                         .then(
                             if (canBlurTrailer) {
                                 Modifier.hazeEffect(state = detailsHazeState) {
@@ -1681,6 +1685,7 @@ fun MediaDetailsScreen(
                                 }
                             }
                         )
+                        .touchOnly()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -1714,6 +1719,7 @@ fun MediaDetailsScreen(
                                     .clip(RoundedCornerShape(16.dp))
                                     .border(0.5.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
                             }
+                            .touchOnly()
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -2083,7 +2089,7 @@ private fun DetailsBackdropHero(
             .background(Color.Black)
             .then(
                 if (onHeroClick != null) {
-                    Modifier.clickable(
+                    Modifier.touchOnly().clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) { onHeroClick() }
@@ -3331,7 +3337,7 @@ private fun EpisodesTabContent(
                         }
                         .clickable(
                             interactionSource = dropdownInteractionSource,
-                            indication = null,
+                            indication = TvFocusIndication,
                             role = Role.Button,
                             onClickLabel = "Select season, currently Season $selectedSeason",
                             onClick = {
@@ -3434,7 +3440,7 @@ private fun EpisodesTabContent(
                         }
                         .clickable(
                             interactionSource = batchInteractionSource,
-                            indication = null,
+                            indication = TvFocusIndication,
                             role = Role.Button,
                             onClickLabel = "Download multiple episodes",
                             onClick = {
@@ -3801,7 +3807,7 @@ private fun EpisodeRowItem(
             .background(if (isRowPressed) Color.White.copy(alpha = 0.06f) else Color.Transparent)
             .clickable(
                 interactionSource = rowInteractionSource,
-                indication = null,
+                indication = TvFocusIndication,
                 onClick = onRowClick
             )
             .padding(vertical = 12.dp)
@@ -3830,7 +3836,7 @@ private fun EpisodeRowItem(
                         .background(Color(0xFF0F101A))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            indication = TvFocusIndication,
                             role = Role.Button,
                             onClickLabel = "Play episode ${episode.episodeNumber}",
                             onClick = onPlayClick
@@ -3945,7 +3951,7 @@ private fun EpisodeRowItem(
                             .size(width = 40.dp, height = 48.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = TvFocusIndication,
                                 role = Role.Button,
                                 onClickLabel = "Play episode on ${connectedTvName ?: "Euthopiar TV"}",
                                 onClick = onPlayOnTvEpisode
@@ -3991,7 +3997,7 @@ private fun EpisodeRowItem(
                         .size(width = downloadTapWidth, height = 48.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            indication = TvFocusIndication,
                             role = Role.Button,
                             onClickLabel = when {
                                 isEpDownloaded -> "Episode downloaded"
@@ -4092,7 +4098,7 @@ private fun EpisodeRowItem(
                         .onGloballyPositioned { overflowBounds = it.boundsInRoot() }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            indication = TvFocusIndication,
                             role = Role.Button,
                             onClickLabel = "Episode options",
                             onClick = { showOptions = true }

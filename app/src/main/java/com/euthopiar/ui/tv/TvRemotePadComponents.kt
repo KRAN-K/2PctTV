@@ -1,5 +1,7 @@
 package com.euthopiar.ui.tv
 
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -496,7 +498,7 @@ fun TvRemoteModeToggle(
                     .background(bg, CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
+                        indication = TvFocusIndication,
                         role = Role.Tab,
                         onClick = { onModeSelected(itemMode) }
                     )
@@ -676,6 +678,7 @@ fun TvPinOtpInput(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

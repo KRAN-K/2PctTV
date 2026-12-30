@@ -144,7 +144,7 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
                     } }
                     editingId=null;name="";url="";note="";message="Stream saved locally."
                 }
-            },modifier=Modifier.fillMaxWidth()){Text(if(editingId != null) "Save stream changes" else "Add stream")}
+            },modifier=Modifier.fillMaxWidth()){Text(if(editingId != null) "Save stream changes" else "Add stream",color=LocalContentColor.current)}
             if(streams.isEmpty()) Text("No custom streams saved.")
             LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(streams,key={it.id}) { item ->
@@ -156,8 +156,8 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
                             Button(enabled=!busy,onClick={busy=true;message="Checking playlist…";scope.launch {
                                 val result=withContext(Dispatchers.IO){checkPlaylist(item.url)}
                                 busy=false;message=result
-                            }}){Text(if(busy)"Checking…" else "Test")}
-                            Button(onClick={onPlayStream(item.name,item.url)}){Icon(Icons.Outlined.PlayArrow,null);Text("Play")}
+                            }}){Text(if(busy)"Checking…" else "Test",color=LocalContentColor.current)}
+                            Button(onClick={onPlayStream(item.name,item.url)}){Icon(Icons.Outlined.PlayArrow,null);Text("Play",color=LocalContentColor.current)}
                             IconButton(onClick={clipboard.setText(AnnotatedString(item.url));message="URL copied."}){Icon(Icons.Outlined.ContentCopy,"Copy URL")}
                             IconButton(onClick={deleteId=item.id}){Icon(Icons.Outlined.Delete,"Delete")}
                         }
@@ -183,7 +183,7 @@ fun CustomLinksScreen(onPlayStream: (String, String) -> Unit, modifier: Modifier
                     } }
                     editingId=null;name="";links="";note="";message="Links saved locally."
                 }
-            },modifier=Modifier.fillMaxWidth()){Text(if(editingId != null) "Save account changes" else "Save account links")}
+            },modifier=Modifier.fillMaxWidth()){Text(if(editingId != null) "Save account changes" else "Save account links",color=LocalContentColor.current)}
             if(accounts.isEmpty()) Text("No account links saved.")
             LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(accounts,key={it.id}) { item ->

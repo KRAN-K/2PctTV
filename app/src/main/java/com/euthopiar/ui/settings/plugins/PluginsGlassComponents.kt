@@ -1,5 +1,7 @@
 package com.euthopiar.ui.settings.plugins
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
 import android.content.Context
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
@@ -773,7 +775,9 @@ fun PluginsInstallStatusDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvPopup()
                 .background(Color.Black.copy(alpha = scrimAlpha))
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -793,6 +797,7 @@ fun PluginsInstallStatusDialog(
                         scaleY = cardScale
                         alpha = cardAlpha
                     }
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

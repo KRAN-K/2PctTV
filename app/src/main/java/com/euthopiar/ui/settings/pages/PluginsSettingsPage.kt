@@ -1,5 +1,7 @@
 package com.euthopiar.ui.settings.pages
 
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.tvPopup
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -10,7 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
+import com.euthopiar.ui.components.TabPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -436,7 +438,7 @@ fun PluginsSettingsPage(
             )
 
             // 4. Horizontal Pager (Virtualized per-page LazyColumns)
-            HorizontalPager(
+            TabPager(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1853,7 +1855,7 @@ fun PluginsSettingsPage(
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
         ) {
             androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(12.dp),
+                modifier = Modifier.tvPopup().fillMaxWidth().fillMaxHeight(0.92f).padding(12.dp),
                 shape = RoundedCornerShape(20.dp),
                 color = pageBg
             ) {
@@ -1971,8 +1973,9 @@ private fun HubTabRow(
             modifier = Modifier
                 .widthIn(max = Dimens.maxWideContentWidth)
                 .fillMaxWidth()
-                .adaptiveHorizontalSafePadding(baseStart = Dimens.spacing20, baseEnd = Dimens.spacing20, includeRailClearance = false),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.spacing24),
+                .adaptiveHorizontalSafePadding(baseStart = Dimens.spacing20, baseEnd = Dimens.spacing20, includeRailClearance = false)
+                .offset(x = -Dimens.spacing12),
+            horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
             PluginsTab.entries.forEachIndexed { index, tab ->
@@ -1986,7 +1989,7 @@ private fun HubTabRow(
                         .heightIn(min = Dimens.minTouchTarget)
                         .onGloballyPositioned { coords ->
                             val xPx = coords.positionInParent().x
-                            val wPx = coords.size.width.toFloat()
+                            val wPx = coords.size.width - with(density) { (Dimens.spacing12 * 2).toPx() }
                             if (wPx > 0f) {
                                 tabPositionsPx[index] = xPx to wPx
                             }
@@ -1994,7 +1997,8 @@ private fun HubTabRow(
                         .pluginsPressable(scaleDown = 0.98f) {
                             try { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } catch (_: Exception) {}
                             onSelectTab(tab)
-                        },
+                        }
+                        .padding(horizontal = Dimens.spacing12), // Room for the remote's highlight.
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -2109,6 +2113,7 @@ private fun P2pStreamPreferenceCard(
         }
 
         PluginsGlassToggle(
+            modifier = Modifier.touchOnly(), // The card does the same.
             checked = p2pEnabled,
             onCheckedChange = onToggle
         )

@@ -1,5 +1,6 @@
 package com.euthopiar.ui.theme
 
+import com.euthopiar.ui.components.remoteLongPress
 import com.euthopiar.ui.components.defaultFocusRing
 import android.os.SystemClock
 import androidx.compose.animation.EnterTransition
@@ -740,7 +741,7 @@ fun Modifier.pressable(
     }
 
     val clickModifier = if (onLongClick != null) {
-        Modifier.combinedClickable(
+        Modifier.remoteLongPress(enabled, debouncedOnClick, onLongClick).combinedClickable(
             interactionSource = actualInteractionSource,
             indication = null,
             enabled = enabled,

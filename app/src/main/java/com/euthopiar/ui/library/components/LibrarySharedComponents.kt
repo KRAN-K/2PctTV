@@ -1,5 +1,6 @@
 package com.euthopiar.ui.library.components
 
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -266,7 +267,7 @@ fun LibraryGlassToggle(
             .size(Dimens.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TvFocusIndication,
                 role = Role.Switch,
                 enabled = enabled,
                 onClickLabel = "Offline only, switch, ${if (checked) "on" else "off"}"

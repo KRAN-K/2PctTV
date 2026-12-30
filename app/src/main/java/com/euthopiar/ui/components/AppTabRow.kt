@@ -90,9 +90,9 @@ fun AppTabRow(
                 .horizontalScroll(tabScrollState)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = Dimens.spacing16),
+                modifier = Modifier.padding(horizontal = Dimens.spacing4),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.spacing20)
+                horizontalArrangement = Arrangement.Start
             ) {
                 tabs.forEachIndexed { index, title ->
                     val isSelected = selectedTabIndex == index
@@ -108,8 +108,8 @@ fun AppTabRow(
                             .sizeIn(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
                             .onGloballyPositioned { coordinates ->
                                 val pos = coordinates.positionInParent()
-                                tabOffsetsPx[index] = pos.x
-                                tabWidthsPx[index] = coordinates.size.width.toFloat()
+                                tabOffsetsPx[index] = pos.x + with(density) { Dimens.spacing12.toPx() }
+                                tabWidthsPx[index] = coordinates.size.width - with(density) { (Dimens.spacing12 * 2).toPx() }
                             }
                             .tvFocusable(shape = ShapeS, focusedScale = 1.02f)
                             .clickable(
@@ -127,7 +127,7 @@ fun AppTabRow(
                                 this.role = Role.Tab
                                 this.selected = isSelected
                             }
-                            .padding(vertical = Dimens.spacing12),
+                            .padding(Dimens.spacing12),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Text(
@@ -146,7 +146,7 @@ fun AppTabRow(
 
             // GPU-rendered active indicator line resting directly on top of the hairline divider
             val indicatorHeightPx = with(density) { Dimens.StrokeWidthEmphasized.toPx() }
-            val startPadPx = with(density) { Dimens.spacing16.toPx() }
+            val startPadPx = with(density) { Dimens.spacing4.toPx() }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()

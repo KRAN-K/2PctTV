@@ -355,7 +355,7 @@ fun TrailerPlayerSurface(
                 .fillMaxSize()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
+                    indication = TvFocusIndication,
                     onClick = {
                         if (showBuiltInTopChrome) {
                             exoPlayer?.let { player ->

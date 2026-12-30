@@ -1,5 +1,6 @@
 package com.euthopiar.ui.longpress
 
+import com.euthopiar.ui.components.tvPopup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
@@ -25,13 +26,15 @@ fun LongPressHost(
         }
     }
 
+    // Without this the remote stays on the page behind the sheet.
+    val sheet = modifier.tvPopup()
     when (style) {
         LongPressSheetStyle.HERO_PEEK -> {
             HeroPeekSheet(
                 item = item,
                 actions = actions,
                 onDismiss = onDismiss,
-                modifier = modifier
+                modifier = sheet
             )
         }
         LongPressSheetStyle.GLASS_MENU -> {
@@ -39,7 +42,7 @@ fun LongPressHost(
                 item = item,
                 actions = actions,
                 onDismiss = onDismiss,
-                modifier = modifier
+                modifier = sheet
             )
         }
         LongPressSheetStyle.TINTED_RESUME -> {
@@ -47,7 +50,7 @@ fun LongPressHost(
                 item = item,
                 actions = actions,
                 onDismiss = onDismiss,
-                modifier = modifier
+                modifier = sheet
             )
         }
         LongPressSheetStyle.TRAILER_CARD -> {
@@ -55,7 +58,7 @@ fun LongPressHost(
                 item = item,
                 actions = actions,
                 onDismiss = onDismiss,
-                modifier = modifier
+                modifier = sheet
             )
         }
         LongPressSheetStyle.PILL_ACTIONS -> {
@@ -63,7 +66,7 @@ fun LongPressHost(
                 item = item,
                 actions = actions,
                 onDismiss = onDismiss,
-                modifier = modifier
+                modifier = sheet
             )
         }
         LongPressSheetStyle.REACTION_LIST -> {
@@ -71,7 +74,7 @@ fun LongPressHost(
                 item = item,
                 actions = actions,
                 onDismiss = onDismiss,
-                modifier = modifier
+                modifier = sheet
             )
         }
     }

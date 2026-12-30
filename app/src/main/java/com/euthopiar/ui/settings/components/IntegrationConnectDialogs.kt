@@ -1,5 +1,7 @@
 package com.euthopiar.ui.settings.components
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -403,7 +405,9 @@ private fun OAuthTrackerConnectDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvPopup()
                 .background(Color.Black.copy(alpha = EuthopiarGlassTokens.ScrimAlpha))
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -429,6 +433,7 @@ private fun OAuthTrackerConnectDialog(
                         alpha = cardAlpha
                         translationX = shakeOffset.value
                     }
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

@@ -1,5 +1,7 @@
 package com.euthopiar.ui.search
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -145,11 +147,13 @@ fun InPluginSearchOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
             .graphicsLayer {
                 alpha = overlayAnim.value
                 translationY = (1f - overlayAnim.value) * slidePx
             }
             .background(bgColor)
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null

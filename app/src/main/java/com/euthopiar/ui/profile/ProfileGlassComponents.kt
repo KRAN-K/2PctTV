@@ -1,5 +1,8 @@
 package com.euthopiar.ui.profile
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -353,7 +356,7 @@ fun ProfileGlassToggle(
             .toggleable(
                 value = checked,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TvFocusIndication,
                 role = Role.Switch,
                 enabled = enabled,
                 onValueChange = onCheckedChange
@@ -684,7 +687,9 @@ fun GlassConfirmDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvPopup()
                 .background(Color.Black.copy(alpha = scrimAlpha))
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -707,6 +712,7 @@ fun GlassConfirmDialog(
                         shape = ShapeDialog,
                         hazeState = hazeState
                     )
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

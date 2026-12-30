@@ -1,7 +1,7 @@
 package com.euthopiar.ui.navigation
 
+import com.euthopiar.ui.components.touchOnly
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -1593,7 +1593,7 @@ fun AppNavHost(
                     // The remote drives the menu through tvMenu; its tabs must not catch stray focus.
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .then(if (isTV) Modifier.focusProperties { canFocus = false } else Modifier)
+                        .then(if (isTV) Modifier.touchOnly() else Modifier)
                 )
             }
 

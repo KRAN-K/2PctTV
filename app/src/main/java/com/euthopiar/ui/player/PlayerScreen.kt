@@ -1,5 +1,7 @@
 package com.euthopiar.ui.player
 
+import androidx.compose.ui.semantics.semantics
+import com.euthopiar.ui.components.TvPopupScope
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -1515,4 +1517,4 @@ fun UpNextCountdownCard(
 /** Keeps the remote inside an open panel; Back closes it. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 private fun Modifier.tvPanel(requester: FocusRequester): Modifier =
-    focusRequester(requester).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
+    semantics { this[TvPopupScope] = Unit }.focusRequester(requester).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()

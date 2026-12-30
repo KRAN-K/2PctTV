@@ -1,5 +1,6 @@
 package com.euthopiar.ui.library.tabs
 
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -180,7 +181,7 @@ fun SavedWallTab(
                             .defaultMinSize(minHeight = Dimens.minTouchTarget)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = TvFocusIndication,
                                 role = Role.Switch,
                                 onClick = onToggleOfflineOnly
                             ),

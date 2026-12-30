@@ -1,5 +1,6 @@
 package com.euthopiar.ui.longpress
 
+import com.euthopiar.ui.components.TvFocusIndication
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.PowerManager
@@ -487,7 +488,7 @@ private fun TrailerTextAction(
             .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TvFocusIndication,
                 onClick = onClick
             )
             .padding(Dimens.spacing8),

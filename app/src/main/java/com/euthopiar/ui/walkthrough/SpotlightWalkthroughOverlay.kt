@@ -1,5 +1,6 @@
 package com.euthopiar.ui.walkthrough
 
+import com.euthopiar.ui.components.TvFocusIndication
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -336,7 +337,7 @@ fun SpotlightWalkthroughOverlay(
                         )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            indication = TvFocusIndication,
                             onClick = {
                                 coordinator.onTargetTapped(step)
                             }

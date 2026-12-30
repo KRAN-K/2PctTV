@@ -1,5 +1,6 @@
 package com.euthopiar.ui.longpress
 
+import com.euthopiar.ui.components.TvFocusIndication
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -330,7 +331,7 @@ fun PillActionsSheet(
                                 .heightIn(min = Dimens.minTouchTarget)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
+                                    indication = TvFocusIndication,
                                     onClick = {
                                         dismissWithAnim()
                                         actions.onAddToPlaylist.invoke()
@@ -363,7 +364,7 @@ fun PillActionsSheet(
                             .heightIn(min = Dimens.minTouchTarget)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = TvFocusIndication,
                                 onClick = {
                                     dismissWithAnim()
                                     actions.onOpenDetails()

@@ -1,5 +1,6 @@
 package com.euthopiar.ui.player
 
+import com.euthopiar.ui.components.remoteLongPress
 import com.euthopiar.ui.components.defaultFocusRing
 import android.app.Activity
 import android.content.Context
@@ -567,7 +568,7 @@ fun Modifier.playerPressable(
     }
 
     val clickModifier = if (onLongClick != null) {
-        Modifier.combinedClickable(
+        Modifier.remoteLongPress(enabled, guardedOnClick, onLongClick).combinedClickable(
             interactionSource = actualSource,
             indication = null,
             enabled = enabled,
