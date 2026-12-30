@@ -1,0 +1,289 @@
+#!/usr/bin/env bash
+# Turns a Raspberry Pi into a small VPN server for friends and family who use 2%TV.
+# Run "2pct-vpn help" for the commands. See README.md next to this file.
+set -euo pipefail
+
+NAME=tvvpn
+SUBNET=10.66.77
+HOME_DIR=/etc/2pct-vpn
+PEOPLE=$HOME_DIR/people
+SETTINGS=$HOME_DIR/settings
+WG_CONF=/etc/wireguard/$NAME.conf
+INSTALLED=/usr/local/sbin/2pct-vpn
+
+HOST='' PORT=51820 ALLOW=web DUCKDNS=''
+say() { printf '%s\n' "$@"; }
+fail() { printf 'Problem: %s\n' "$*" >&2; exit 1; }
+load() { [ -f "$SETTINGS" ] || fail "The VPN is not set up yet. Run: sudo 2pct-vpn setup"; . "$SETTINGS"; }
+save() { (umask 077; printf 'HOST=%q\nPORT=%q\nALLOW=%q\nDUCKDNS=%q\n' "$HOST" "$PORT" "$ALLOW" "$DUCKDNS" > "$SETTINGS.new"); mv "$SETTINGS.new" "$SETTINGS"; }
+public_ip() { curl -4 -fsS --max-time 10 https://api.ipify.org || curl -4 -fsS --max-time 10 https://checkip.amazonaws.com || true; }
+lan_ip() { ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1; }
+valid_host() { [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; }
+valid_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$ ]] || fail "Use a short name with letters, numbers and dashes, such as mom-tv."; }
+
+setup() {
+  local host='' duck='' token=''
+  if [ -f "$SETTINGS" ]; then . "$SETTINGS"; fi
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || fail "$1 needs a value."
+    case $1 in
+      --host) host=$2 ;;
+      --duckdns) duck=${2%.duckdns.org} ;;
+      --port)
+        if ! [[ $2 =~ ^[0-9]{4,5}$ ]] || [ "$2" -lt 1024 ] || [ "$2" -gt 65535 ]; then fail "The port must be from 1024 to 65535."; fi
+        PORT=$2 ;;
+      *) fail "Unknown option: $1" ;;
+    esac
+    shift 2
+  done
+  if [ -n "$duck" ]; then
+    [[ $duck =~ ^[A-Za-z0-9-]+$ ]] || fail "That is not a DuckDNS name."
+    read -rsp "Paste your DuckDNS token (it stays hidden), then press Enter: " token; echo
+    [[ $token =~ ^[A-Za-z0-9-]+$ ]] || fail "That is not a DuckDNS token."
+    host=$duck.duckdns.org
+  fi
+
+  say "Installing WireGuard..."
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq wireguard-tools iptables iproute2 curl qrencode miniupnpc >/dev/null
+
+  install -d -m 700 "$HOME_DIR" "$PEOPLE" /etc/wireguard
+  if [ -n "$duck" ]; then
+    (umask 077; printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip="\n' "$duck" "$token" > "$HOME_DIR/duckdns")
+    if [ "$(curl -fsS --max-time 15 -K "$HOME_DIR/duckdns" || true)" != OK ]; then
+      rm -f /etc/2pct-vpn/duckdns
+      fail "DuckDNS did not accept that name and token."
+    fi
+    DUCKDNS=$duck
+  elif [ -n "$host" ]; then
+    DUCKDNS=''
+    rm -f /etc/2pct-vpn/duckdns
+  fi
+  HOST=${host:-${HOST:-$(public_ip)}}
+  valid_host "$HOST" || fail "Could not find this home's internet address. Run setup again with --host and the address."
+  save
+
+  [ -f "$HOME_DIR/server.key" ] || (umask 077; wg genkey > "$HOME_DIR/server.key")
+  [ "$(readlink -f "$0")" = "$INSTALLED" ] || install -m 755 "$0" "$INSTALLED"
+  echo 'net.ipv4.ip_forward = 1' > /etc/sysctl.d/90-2pct-vpn.conf
+  sysctl -q -p /etc/sysctl.d/90-2pct-vpn.conf
+  write_conf
+  cat > /etc/systemd/system/2pct-vpn-refresh.service <<UNIT
+[Unit]
+Description=Keep the 2%%TV VPN reachable
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=$INSTALLED refresh
+UNIT
+  cat > /etc/systemd/system/2pct-vpn-refresh.timer <<UNIT
+[Unit]
+Description=Keep the 2%%TV VPN reachable
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable -q "wg-quick@$NAME" 2pct-vpn-refresh.timer
+  systemctl restart "wg-quick@$NAME" 2pct-vpn-refresh.timer
+  check
+}
+
+# The WireGuard file is always rebuilt from the people folder.
+write_conf() {
+  (
+    umask 077
+    {
+      printf '[Interface]\nAddress = %s.1/24\nListenPort = %s\nPrivateKey = %s\nMTU = 1420\n' "$SUBNET" "$PORT" "$(cat "$HOME_DIR/server.key")"
+      # Guarded before anything can pass, and forwarding stops being ours once it is down.
+      printf 'PreUp = %s rules-on\nPostDown = %s rules-off\n' "$INSTALLED" "$INSTALLED"
+      local peer
+      for peer in "$PEOPLE"/*.peer; do if [ -e "$peer" ]; then cat "$peer"; fi; done
+    } > "$WG_CONF.new"
+  )
+  mv "$WG_CONF.new" "$WG_CONF"
+}
+
+running() { ip link show "$NAME" >/dev/null 2>&1; }
+apply() { write_conf; if running; then wg syncconf "$NAME" <(wg-quick strip "$NAME"); fi; }
+
+add() {
+  load
+  local who=${1:-} n free='' private shared
+  valid_name "$who"
+  [ ! -e "$PEOPLE/$who.peer" ] || fail "$who already exists. Use another name, or: sudo 2pct-vpn remove $who"
+  for n in $(seq 2 254); do
+    if ! grep -qsF "AllowedIPs = $SUBNET.$n/32" "$PEOPLE"/*.peer; then free=$n; break; fi
+  done
+  [ -n "$free" ] || fail "There is no room for more devices."
+  private=$(wg genkey); shared=$(wg genpsk)
+  (
+    umask 077
+    printf '[Interface]\nPrivateKey = %s\nAddress = %s.%s/32\nDNS = 1.1.1.1, 9.9.9.9\nMTU = 1380\n\n[Peer]\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = %s:%s\nPersistentKeepalive = 25\n' \
+      "$private" "$SUBNET" "$free" "$(wg pubkey < "$HOME_DIR/server.key")" "$shared" "$HOST" "$PORT" > "$PEOPLE/$who.conf"
+    printf '\n[Peer]\n# %s\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = %s.%s/32\n' "$who" "$(wg pubkey <<< "$private")" "$shared" "$SUBNET" "$free" > "$PEOPLE/$who.peer"
+  )
+  apply
+  show "$who"
+}
+
+show() {
+  load
+  local who=${1:-} user home
+  valid_name "$who"
+  [ -e "$PEOPLE/$who.conf" ] || fail "There is nobody called $who."
+  user=${SUDO_USER:-root}; home=$(getent passwd "$user" | cut -d: -f6)
+  install -m 600 -o "$user" -g "$(id -gn "$user")" "$PEOPLE/$who.conf" "$home/$who.conf"
+  say "" "Invite for $who, for ONE device:"
+  qrencode -t ansiutf8 < "$PEOPLE/$who.conf"
+  say "Scan it with your phone's camera and copy the text, or use the file $home/$who.conf" \
+      "Send it only to $who. Whoever has it can use your home internet." \
+      "In 2%TV they open Settings > VPN and send it to the TV. Once is enough."
+}
+
+remove() {
+  load
+  local who=${1:-}
+  valid_name "$who"
+  [ -e "$PEOPLE/$who.peer" ] || fail "There is nobody called $who."
+  rm -f "/etc/2pct-vpn/people/${who:?}.peer" "/etc/2pct-vpn/people/${who:?}.conf"
+  apply
+  say "$who can no longer use the VPN. Delete any copies of $who.conf too."
+}
+
+list() {
+  load
+  local peer who key seen down now; now=$(date +%s)
+  for peer in "$PEOPLE"/*.peer; do
+    if [ ! -e "$peer" ]; then say "Nobody yet. Add someone with: sudo 2pct-vpn add mom-tv"; return; fi
+    who=$(basename "$peer" .peer); key=$(sed -n 's/^PublicKey = //p' "$peer"); seen=0; down=0
+    read -r seen down < <(wg show "$NAME" dump 2>/dev/null | awk -F'\t' -v k="$key" '$1==k{print $5,$7}') || true
+    if [ "${seen:-0}" = 0 ]; then say "$who: has not connected since the VPN started"
+    elif [ $((now - seen)) -lt 180 ]; then say "$who: connected now, $((down / 1000000)) MB watched"
+    else say "$who: last seen $(((now - seen) / 60)) minutes ago, $((down / 1000000)) MB watched"; fi
+  done
+}
+
+ports() {
+  load
+  case ${1:-} in web|all) ALLOW=$1 ;; *) fail "Use: 2pct-vpn ports web   or: 2pct-vpn ports all" ;; esac
+  save
+  if running; then rules_on; fi
+  if [ "$ALLOW" = all ]; then say "Everything is allowed now, torrents included. Those would show up as you."; else say "Only web and common streaming ports are allowed now."; fi
+}
+
+rules_off() {
+  while iptables -w -t raw -D PREROUTING -i "$NAME" -j TVVPN-IN 2>/dev/null; do :; done
+  while iptables -w -D FORWARD -j TVVPN-FWD 2>/dev/null; do :; done
+  while iptables -w -t nat -D POSTROUTING -s "$SUBNET.0/24" ! -o "$NAME" -j MASQUERADE 2>/dev/null; do :; done
+  while iptables -w -D INPUT -p udp --dport "$PORT" -m comment --comment 2pct-vpn -j ACCEPT 2>/dev/null; do :; done
+  iptables -w -t raw -F TVVPN-IN 2>/dev/null || true
+  iptables -w -t raw -X TVVPN-IN 2>/dev/null || true
+  iptables -w -F TVVPN-FWD 2>/dev/null || true
+  iptables -w -X TVVPN-FWD 2>/dev/null || true
+}
+
+rules_on() {
+  rules_off
+  local net
+  # Guests reach the internet only: not this Pi, not anything else at home, not each other.
+  iptables -w -t raw -N TVVPN-IN
+  iptables -w -t raw -A TVVPN-IN ! -s "$SUBNET.0/24" -j DROP
+  iptables -w -t raw -A TVVPN-IN -m addrtype --dst-type LOCAL -j DROP
+  for net in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/3; do
+    iptables -w -t raw -A TVVPN-IN -d "$net" -j DROP
+  done
+  iptables -w -t raw -I PREROUTING -i "$NAME" -j TVVPN-IN
+
+  iptables -w -N TVVPN-FWD
+  iptables -w -A TVVPN-FWD ! -i "$NAME" ! -o "$NAME" -j RETURN
+  iptables -w -A TVVPN-FWD -o "$NAME" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  iptables -w -A TVVPN-FWD -o "$NAME" -j DROP
+  iptables -w -A TVVPN-FWD -p tcp --dport 25 -j REJECT --reject-with tcp-reset
+  if [ "$ALLOW" = all ]; then
+    iptables -w -A TVVPN-FWD -j ACCEPT
+  else
+    iptables -w -A TVVPN-FWD -p tcp -m multiport --dports 53,80,443,1935,2052:2096,8000:8999,25461 -j ACCEPT
+    iptables -w -A TVVPN-FWD -p udp -m multiport --dports 53,123,443 -j ACCEPT
+    iptables -w -A TVVPN-FWD -p icmp --icmp-type echo-request -j ACCEPT
+    iptables -w -A TVVPN-FWD -j REJECT
+  fi
+  iptables -w -I FORWARD -j TVVPN-FWD
+  iptables -w -t nat -A POSTROUTING -s "$SUBNET.0/24" ! -o "$NAME" -j MASQUERADE
+  iptables -w -I INPUT -p udp --dport "$PORT" -m comment --comment 2pct-vpn -j ACCEPT
+}
+
+# Runs every five minutes: the home's address can change, and routers forget ports when they restart.
+refresh() {
+  load
+  if [ -f "$HOME_DIR/duckdns" ] && [ "$(curl -fsS --max-time 15 -K "$HOME_DIR/duckdns" || true)" != OK ]; then say "DuckDNS did not answer."; fi
+  open_port >/dev/null 2>&1 || true
+}
+
+open_port() { local ip; ip=$(lan_ip); [ -n "$ip" ] && timeout 30 upnpc -e 2pct-vpn -a "$ip" "$PORT" "$PORT" UDP; }
+
+check() {
+  load
+  local real router lan; real=$(public_ip); lan=$(lan_ip)
+  say ""
+  if running; then say "VPN on this Pi: running"; else say "VPN on this Pi: NOT running. Try: sudo systemctl restart wg-quick@$NAME"; fi
+  say "Address in new invites: $HOST, port $PORT"
+  if [ -z "$real" ]; then say "This Pi could not reach the internet to check its address."; return; fi
+  router=$(timeout 30 upnpc -s 2>/dev/null | sed -n 's/^ExternalIPAddress = \([0-9.]*\).*/\1/p' | head -1 || true)
+  if [ -n "$router" ] && [ "$router" != "$real" ]; then
+    say "BLOCKED: this router does not have an internet address of its own ($router, not $real)." \
+        "Either your provider shares one address between homes, or there is a second router in front." \
+        "Ask your provider for a public IPv4 address. Nothing on the Pi can fix this."
+  elif open_port >/dev/null 2>&1; then
+    say "Router: opened port $PORT by itself."
+  else
+    say "Router: could not be opened from here. In its settings, forward UDP port $PORT to $lan." \
+        "If the router shows an internet address other than $real, your provider shares addresses. Ask it for a public IPv4 address."
+  fi
+  if [[ $HOST =~ ^[0-9.]+$ ]]; then
+    if [ "$HOST" != "$real" ]; then say "WARNING: your internet address is now $real, so invites with $HOST no longer work."; fi
+    say "Most homes' addresses change now and then, which breaks every invite. A free DuckDNS name avoids that:" \
+        "  sudo 2pct-vpn setup --duckdns YOURNAME      (do this before you invite people)"
+  elif ! getent ahostsv4 "$HOST" | grep -q "^$real "; then
+    say "WARNING: $HOST does not lead to this home ($real) yet. Wait a few minutes, then run: sudo 2pct-vpn check"
+  fi
+}
+
+uninstall() {
+  load
+  systemctl disable -q --now "wg-quick@$NAME" 2pct-vpn-refresh.timer || true
+  rules_off
+  timeout 30 upnpc -d "$PORT" UDP >/dev/null 2>&1 || true
+  rm -f /etc/2pct-vpn/people/*.conf /etc/2pct-vpn/people/*.peer /etc/2pct-vpn/settings /etc/2pct-vpn/duckdns /etc/2pct-vpn/server.key
+  rmdir /etc/2pct-vpn/people /etc/2pct-vpn
+  rm -f /etc/wireguard/tvvpn.conf /etc/sysctl.d/90-2pct-vpn.conf /etc/systemd/system/2pct-vpn-refresh.service /etc/systemd/system/2pct-vpn-refresh.timer /usr/local/sbin/2pct-vpn
+  systemctl daemon-reload
+  say "The VPN is gone, and every invite stopped working. If you forwarded port $PORT on your router yourself, remove that too."
+}
+
+usage() {
+  cat <<TEXT
+sudo 2pct-vpn setup [--duckdns NAME | --host ADDRESS] [--port NUMBER]
+sudo 2pct-vpn add NAME        make an invite for one device, such as mom-tv
+sudo 2pct-vpn show NAME       show that invite again
+sudo 2pct-vpn remove NAME     stop that device from using the VPN
+sudo 2pct-vpn list            who is connected
+sudo 2pct-vpn check           find out what is wrong
+sudo 2pct-vpn ports web|all   web and streaming only (normal), or everything
+sudo 2pct-vpn uninstall       remove the VPN and every invite
+TEXT
+}
+
+command=${1:-help}; shift || true
+case $command in help|-h|--help) usage; exit ;; esac
+[ "$(id -u)" = 0 ] || fail "Put sudo in front of the command."
+case $command in
+  setup|add|show|remove|list|check|ports|refresh|uninstall) "$command" "$@" ;;
+  rules-on) load; rules_on ;;
+  rules-off) load; rules_off ;;
+  *) usage; exit 1 ;;
+esac

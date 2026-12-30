@@ -126,6 +126,18 @@ class VpnTest {
         assertEquals("192.0.2.10", VpnConfig.server(VpnConfig.parse(flat, "com.euthopiar")))
     }
 
+    @Test fun `an invite made by the Pi script works`() {
+        val script = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "vpn-pi/2pct-vpn") }.first { it.exists() }.readText()
+        val format = Regex("printf '(\\[Interface]\\\\nPrivateKey[^']*)'").find(script)!!.groupValues[1].replace("\\n", "\n")
+        val public = KeyPair().publicKey.toBase64()
+        val invite = String.format(format, key, "10.66.77", "2", public, key, "my-home.duckdns.org", "51820")
+        for (text in listOf(invite, invite.replace(Regex("\\s*\n+"), " "))) {
+            val config = VpnConfig.parse(text, "com.euthopiar")
+            assertEquals("my-home.duckdns.org", VpnConfig.server(config))
+            assertTrue(VpnConfig.coversEverything(config))
+        }
+    }
+
     @Test fun `unusable files are explained without repeating the key`() {
         fun problem(text: String) = assertThrows(VpnException::class.java) { VpnConfig.parse(text, "com.euthopiar") }.message!!
         assertTrue(problem("<html>").contains("not a WireGuard file"))
