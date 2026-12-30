@@ -354,6 +354,17 @@ class TvRemoteTest {
         assertTrue("The remote can't reach: ${missed.entries.joinToString("\n")}", missed.isEmpty())
     }
 
+    /** A selected item near the top makes the page try to scroll past its top, which must not go on forever. */
+    @Test
+    fun theTopOfHomeSettles() {
+        showApp()
+        repeat(3) {
+            val up = (1..4).map { press(KeyEvent.KEYCODE_DPAD_UP); here() }
+            assertTrue("something is selected: $up", up.none { it == "page" || it == "nothing" })
+            repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        }
+    }
+
     @Test fun remoteReachesSettings() = reachesEverythingOn("settings")
     @Test fun remoteReachesPlayback() = reachesEverythingOn("settings/playback")
     @Test fun remoteReachesAppearance() = reachesEverythingOn("settings/appearance")
