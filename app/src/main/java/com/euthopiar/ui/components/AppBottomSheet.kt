@@ -1,5 +1,6 @@
 package com.euthopiar.ui.components
 
+import androidx.compose.foundation.layout.Column
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.BottomSheetDefaults
@@ -68,7 +69,7 @@ fun AppBottomSheet(
         },
         content = {
             ApplyWindowBlurEffect(enabled = effectiveBlur)
-            content()
+            Column(Modifier.tvPopup()) { content() }
         }
     )
 }

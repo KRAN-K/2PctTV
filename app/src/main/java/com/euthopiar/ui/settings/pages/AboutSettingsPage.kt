@@ -1,5 +1,7 @@
 package com.euthopiar.ui.settings.pages
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
@@ -398,7 +400,9 @@ private fun AboutGlassInfoDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .tvPopup()
                 .background(Color.Black.copy(alpha = scrimAlpha))
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -417,6 +421,7 @@ private fun AboutGlassInfoDialog(
                         scaleY = cardScale
                         alpha = cardAlpha
                     }
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

@@ -414,7 +414,9 @@ fun UpdateInfoDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
             .zIndex(100f)
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -442,6 +444,7 @@ fun UpdateInfoDialog(
                 .widthIn(max = if (windowDimensions.isWideViewport) 520.dp else 400.dp)
                 .fillMaxWidth()
                 .fillMaxHeight(if (windowDimensions.isCompactHeight) 0.90f else 0.80f)
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

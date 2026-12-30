@@ -171,7 +171,9 @@ fun DonationReminderDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
             .zIndex(100f)
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -200,6 +202,7 @@ fun DonationReminderDialog(
                 .fillMaxWidth()
                 .heightIn(max = maxDialogHeight)
                 .padding(vertical = Dimens.spacing16)
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

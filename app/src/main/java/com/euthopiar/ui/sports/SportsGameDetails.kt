@@ -1,5 +1,6 @@
 package com.euthopiar.ui.sports
 
+import com.euthopiar.ui.components.tvPopup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,7 +70,7 @@ fun SportsGameDetails(
     val event = currentEvents.firstOrNull { it.id == opened.id && it.sport == opened.sport } ?: opened
     val uriHandler = LocalUriHandler.current
     Dialog(onDismissRequest = viewModel::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize().tvPopup(), color = MaterialTheme.colorScheme.background) {
             Column(
                 modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

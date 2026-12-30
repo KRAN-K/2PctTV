@@ -1,5 +1,6 @@
 package com.euthopiar.ui.search
 
+import com.euthopiar.ui.components.touchOnly
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -280,6 +281,7 @@ fun SearchScreen(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .adaptiveHorizontalSafePadding()
+                    .touchOnly()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null

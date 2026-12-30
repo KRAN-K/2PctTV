@@ -1,5 +1,6 @@
 package com.euthopiar.ui.details.downloads
 
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -109,7 +110,7 @@ fun DownloadTabs(
                         }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            indication = TvFocusIndication,
                             onClick = { onTabSelected(tab) }
                         )
                         .semantics {

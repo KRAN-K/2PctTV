@@ -1,5 +1,6 @@
 package com.euthopiar.ui.longpress
 
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -469,7 +470,7 @@ private fun ReactionListActionRow(
             .height(52.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TvFocusIndication,
                 onClick = onClick
             ),
         verticalAlignment = Alignment.CenterVertically

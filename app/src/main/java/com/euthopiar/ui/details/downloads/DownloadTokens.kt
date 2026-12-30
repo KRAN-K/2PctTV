@@ -1,5 +1,6 @@
 package com.euthopiar.ui.details.downloads
 
+import com.euthopiar.ui.components.remoteLongPress
 import com.euthopiar.ui.components.defaultFocusRing
 import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
@@ -516,7 +517,7 @@ fun Modifier.editorialPress(
         .defaultFocusRing(interactionSource)
         .then(
             if (onLongClick != null) {
-                Modifier.combinedClickable(
+                Modifier.remoteLongPress(enabled, onClick, onLongClick).combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled,

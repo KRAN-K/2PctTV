@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,7 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
+import com.euthopiar.ui.components.TabPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -507,8 +508,9 @@ fun LibraryScreen(
                                 .adaptiveHorizontalSafePadding(
                                     baseStart = windowDimensions.horizontalMargin,
                                     baseEnd = windowDimensions.horizontalMargin
-                                ),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.spacing24),
+                                )
+                                .offset(x = -Dimens.spacing12),
+                            horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             tabTitles.forEachIndexed { index, title ->
@@ -529,9 +531,6 @@ fun LibraryScreen(
                                 Row(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = Dimens.minTouchTarget)
-                                        .onGloballyPositioned { coordinates ->
-                                            tabCoordinates[index] = coordinates
-                                        }
                                         .pressable(
                                             scaleDown = 0.98f,
                                             role = Role.Tab,
@@ -550,6 +549,10 @@ fun LibraryScreen(
                                                 }
                                             }
                                         )
+                                        .padding(horizontal = Dimens.spacing12) // Room for the remote's highlight.
+                                        .onGloballyPositioned { coordinates ->
+                                            tabCoordinates[index] = coordinates
+                                        }
                                         .padding(vertical = Dimens.spacing12),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -652,7 +655,7 @@ fun LibraryScreen(
                 }
 
                 // 3. Horizontal Pager (Downloads, Saved, Playlists)
-                HorizontalPager(
+                TabPager(
                     state = pagerState,
                     modifier = Modifier
                         .fillMaxWidth()

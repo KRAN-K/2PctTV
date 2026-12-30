@@ -1,5 +1,6 @@
 package com.euthopiar.ui.settings.plugins
 
+import com.euthopiar.ui.components.tvPopup
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
@@ -129,6 +130,7 @@ fun ProviderDetailSheet(
         ApplyWindowBlurEffect(enabled = effectiveBlur)
         Column(
             modifier = Modifier
+                .tvPopup()
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .adaptiveHorizontalSafePadding(baseStart = Dimens.spacing20, baseEnd = Dimens.spacing20, includeRailClearance = false)

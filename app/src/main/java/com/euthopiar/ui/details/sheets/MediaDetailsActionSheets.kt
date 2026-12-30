@@ -1,5 +1,8 @@
 package com.euthopiar.ui.details.sheets
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -244,7 +247,9 @@ fun MediaDetailsActionSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
             .zIndex(100f)
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -273,6 +278,7 @@ fun MediaDetailsActionSheet(
                     val slideDistance = if (sheetHeightPx > 0f) sheetHeightPx else with(density) { maxSheetHeight.toPx() }
                     translationY = (1f - animValue) * slideDistance + dragOffsetY
                 }
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -942,7 +948,7 @@ private fun SheetActionRow(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = TvFocusIndication,
                 role = if (showRadio) Role.RadioButton else Role.Button,
                 onClick = onClick
             )
@@ -1031,7 +1037,7 @@ private fun SheetPlaylistRow(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = TvFocusIndication,
                 role = Role.Checkbox,
                 onClick = onClick
             )

@@ -1,5 +1,7 @@
 package com.euthopiar.ui.details.downloads
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.TvFocusIndication
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -368,6 +370,7 @@ fun DownloadSourcesSheet(
     ) {
         ApplyWindowBlurEffect(enabled = uiBlurEnabled)
         EditorialDownloadContent(
+            modifier = Modifier.tvPopup(),
             title = subtitleText,
             allStreams = availableStreams,
             isLoading = streamsUiState.isAnyLoading && availableStreams.isEmpty(),
@@ -620,7 +623,7 @@ fun EditorialDownloadContent(
                                 .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
+                                    indication = TvFocusIndication,
                                     onClick = onRetry
                                 )
                                 .padding(horizontal = Dimens.spacing12),
@@ -713,7 +716,7 @@ fun EditorialDownloadContent(
                                         .defaultMinSize(minWidth = Dimens.minTouchTarget, minHeight = Dimens.minTouchTarget)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
+                                            indication = TvFocusIndication,
                                             onClick = {
                                                 selectedTab = if (selectedTab == DownloadTab.P2P && hasDirectStreams) {
                                                     DownloadTab.DIRECT

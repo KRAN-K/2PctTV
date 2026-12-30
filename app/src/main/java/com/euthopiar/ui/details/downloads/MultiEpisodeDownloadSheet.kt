@@ -1,5 +1,8 @@
 package com.euthopiar.ui.details.downloads
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
+import com.euthopiar.ui.components.TvFocusIndication
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -248,7 +251,9 @@ fun MultiEpisodeDownloadSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
             .zIndex(100f)
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -285,6 +290,7 @@ fun MultiEpisodeDownloadSheet(
                     val slideDistance = if (size.height > 0f) size.height else maxSheetHeightPx
                     translationY = (1f - sheetProgress.value) * slideDistance + dragOffsetYState.floatValue
                 }
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -612,7 +618,7 @@ fun MultiEpisodeDownloadSheet(
                             )
                             .clickable(
                                 interactionSource = ctaInteraction,
-                                indication = null,
+                                indication = TvFocusIndication,
                                 enabled = batchState.isRunning || canStart,
                                 role = Role.Button
                             ) {
@@ -731,7 +737,7 @@ private fun BatchOptionPill(
             .heightIn(min = Dimens.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = TvFocusIndication,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick

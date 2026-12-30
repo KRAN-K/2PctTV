@@ -1,5 +1,7 @@
 package com.euthopiar.ui.settings.pages
 
+import com.euthopiar.ui.components.tvPopup
+import com.euthopiar.ui.components.touchOnly
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -305,7 +307,9 @@ fun SupportEuthopiarSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .tvPopup()
             .zIndex(100f)
+            .touchOnly()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -334,6 +338,7 @@ fun SupportEuthopiarSheet(
                     val slideDistance = if (sheetHeightPx > 0f) sheetHeightPx else fallbackSlideDistancePx
                     translationY = (1f - animValue) * slideDistance + dragOffsetY
                 }
+                .touchOnly()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

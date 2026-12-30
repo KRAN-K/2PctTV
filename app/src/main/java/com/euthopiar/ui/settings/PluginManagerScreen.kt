@@ -1,5 +1,6 @@
 package com.euthopiar.ui.settings
 
+import com.euthopiar.ui.components.tvPopup
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -322,6 +323,7 @@ fun PluginManagerScreen(
                 ApplyWindowBlurEffect(enabled = effectiveBlur)
             Column(
                 modifier = Modifier
+                    .tvPopup()
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 32.dp),
@@ -418,6 +420,7 @@ fun PluginManagerScreen(
             ApplyWindowBlurEffect()
             Box(
                 modifier = Modifier
+                    .tvPopup()
                     .widthIn(max = Dimens.maxDialogWidth)
                     .fillMaxWidth()
                     .heightIn(max = windowDimensions.dialogMaxHeight())
@@ -899,6 +902,7 @@ private fun InstalledSourceCard(
                             Text(
                                 text = "Update",
                                 style = AppTypography.labelSmall,
+                                color = PluginsGlassTokens.TextDark,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1436,7 +1440,7 @@ private fun CommunitySourceCard(
                         .defaultMinSize(minHeight = Dimens.minTouchTarget)
                         .tvFocusable(shape = ShapeFull)
                 ) {
-                    Text(text = buttonText, style = AppTypography.labelMedium)
+                    Text(text = buttonText, style = AppTypography.labelMedium, color = contentColor)
                 }
             }
         }

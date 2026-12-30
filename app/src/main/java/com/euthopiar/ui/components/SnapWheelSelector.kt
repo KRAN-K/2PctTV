@@ -215,7 +215,7 @@ fun SnapWheelSelector(
                         }
                         .clickable(
                             interactionSource = itemInteractionSource,
-                            indication = null
+                            indication = TvFocusIndication
                         ) {
                             if (index != selectedIndex) {
                                 onSelected(index)

@@ -1,5 +1,6 @@
 package com.euthopiar.ui.player
 
+import com.euthopiar.ui.components.tvPopup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -1287,7 +1288,7 @@ internal fun PlayerGlassModalSheet(
             LocalActiveHazeState provides null
         ) {
             ApplyWindowBlurEffect(enabled = effectiveBlur)
-            content()
+            Column(Modifier.tvPopup()) { content() }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.euthopiar.ui.search
 
+import com.euthopiar.ui.components.touchOnly
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -864,6 +865,7 @@ fun BestMatchResultRow(
                 Box(
                     modifier = Modifier
                         .height(Dimens.minTouchTarget)
+                        .touchOnly()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null

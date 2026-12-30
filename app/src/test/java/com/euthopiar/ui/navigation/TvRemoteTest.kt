@@ -15,10 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,14 +40,20 @@ import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import com.euthopiar.R
 import com.euthopiar.core.model.CatalogRow
+import com.euthopiar.core.model.CastMember
+import com.euthopiar.core.model.EpisodeItem
+import com.euthopiar.core.model.MediaDetail
 import com.euthopiar.core.model.MediaItem
 import com.euthopiar.core.model.MediaType
 import com.euthopiar.core.repository.ProviderRepository
 import com.euthopiar.data.preferences.PreferencesRepository
+import com.euthopiar.ui.components.TouchOnly
 import com.euthopiar.ui.components.tvFocusable
 import com.euthopiar.ui.home.HomeViewModel
 import com.euthopiar.ui.profile.ProfileGate
 import com.euthopiar.ui.sports.EspnSportsClient
+import com.euthopiar.ui.details.MediaDetailsUiState
+import com.euthopiar.ui.details.MediaDetailsViewModel
 import com.euthopiar.ui.theme.EuthopiarTheme
 import com.euthopiar.ui.theme.LocalReduceMotion
 import com.euthopiar.ui.theme.pressable
@@ -55,6 +64,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -266,6 +276,115 @@ class TvRemoteTest {
         waitUntil("focus on home again") { route() == "home" && here() != "page" && here() != "nothing" }
 
     }
+
+    /** Goes down the page, and along each row, noting every button seen and every one reached. */
+    private fun unreachable(page: String): List<String> {
+        val seen = mutableMapOf<Int, String>()
+        val reached = mutableSetOf<Int>()
+        val path = mutableListOf<String>()
+        fun look(): Int? {
+            compose.onAllNodes(hasClickAction() and isEnabled()).fetchSemanticsNodes()
+                .filter { it.boundsInRoot.width > 0 && it.boundsInRoot.height > 0 && it.boundsInRoot.left >= 0 }
+                // Backgrounds, and copies of the button they sit in.
+                .filter { node -> TouchOnly !in node.config && generateSequence(node.parent) { it.parent }.none { TouchOnly in it.config && SemanticsActions.OnClick !in it.config } }
+                // OK on a search box starts typing in the field inside it.
+                .filterNot { SemanticsActions.SetText in it.config && generateSequence(it.parent) { up -> up.parent }.any { up -> SemanticsActions.OnClick in up.config } }
+                // The Back button pinned over a scrolled page. Remotes have their own.
+                .filterNot { describe(it).startsWith("Back @200,8 ") }
+                .forEach { seen[it.id] = describe(it) }
+            val at = focused()
+            assertTrue("$page: the remote is on nothing after $path", at != null && describe(at) != "page")
+            path += describe(at!!)
+            return at.id.also { reached += it }
+        }
+        fun runAlong(key: Int) = repeat(12) {
+            val before = focused()?.id
+            press(key)
+            if (railOpen()) press(KeyEvent.KEYCODE_BACK)
+            if (look() == before) return
+        }
+        look()
+        // Pages may start below a search box or a Back button.
+        for (step in 1..10) { val before = focused()?.id; press(KeyEvent.KEYCODE_DPAD_UP); if (look() == before) break }
+        for (step in 1..90) {
+            runAlong(KeyEvent.KEYCODE_DPAD_RIGHT)
+            runAlong(KeyEvent.KEYCODE_DPAD_LEFT)
+            val before = focused()?.id
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            if (look() == before) break
+            // A very long list: what is on screen now has not had its turn.
+            if (step == 90) compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { node -> seen.remove(node.id) }
+        }
+        // With two columns that walk ends in the left one. Cross over and come back up the other.
+        if (seen.keys.any { it !in reached }) {
+            press(KeyEvent.KEYCODE_DPAD_RIGHT); look()
+            val edge = focused()!!.boundsInRoot.left
+            for (step in 1..12) {
+                runAlong(KeyEvent.KEYCODE_DPAD_RIGHT)
+                for (left in 1..12) {
+                    if (focused()!!.boundsInRoot.let { it.left <= edge + 1 && it.width > 300 }) break
+                    val before = focused()!!
+                    press(KeyEvent.KEYCODE_DPAD_LEFT)
+                    if (railOpen()) press(KeyEvent.KEYCODE_BACK)
+                    if (focused()!!.boundsInRoot.left < edge - 1) { press(KeyEvent.KEYCODE_DPAD_RIGHT); look(); break }
+                    if (look() == before.id) break
+                }
+                press(KeyEvent.KEYCODE_DPAD_UP); look()
+            }
+        }
+        val missed = seen.filterKeys { it !in reached }.values.toList()
+        if (missed.isNotEmpty()) println("PATH $page: ${path.joinToString(" > ")}")
+        return missed
+    }
+
+    private fun railOpen() = compose.onAllNodesWithText("Library").fetchSemanticsNodes().any { it.positionInRoot.x in 0f..200f } &&
+        compose.onAllNodesWithText("Home").fetchSemanticsNodes().any { it.positionInRoot.x in 0f..200f }
+
+    private fun reachesEverythingOn(vararg routes: String, first: () -> Unit = {}) {
+        showApp()
+        val missed = routes.associateWith { page ->
+            compose.runOnUiThread { controller.navigate(page) }
+            waitUntil("the remote to land on $page") { route()?.startsWith(page.substringBefore('?').substringBeforeLast("/1")) == true && here() != "page" && here() != "nothing" }
+            first()
+            waitUntil("the update check to end") { compose.onAllNodesWithText("Checking", substring = true).fetchSemanticsNodes().isEmpty() }
+            waitUntil("the remote to settle on $page") { here() != "page" && here() != "nothing" }
+            screenshot("tv_" + page.substringBefore('?').replace('/', '_'))
+            unreachable(page).also { compose.runOnUiThread { controller.popBackStack() }; compose.waitForIdle() }
+        }.filterValues { it.isNotEmpty() }
+        assertTrue("The remote can't reach: ${missed.entries.joinToString("\n")}", missed.isEmpty())
+    }
+
+    @Test fun remoteReachesSettings() = reachesEverythingOn("settings")
+    @Test fun remoteReachesPlayback() = reachesEverythingOn("settings/playback")
+    @Test fun remoteReachesAppearance() = reachesEverythingOn("settings/appearance")
+    @Test fun remoteReachesAccounts() = reachesEverythingOn("settings/integrations", "settings/custom_links")
+    @Test fun remoteReachesPlugins() = reachesEverythingOn("settings/plugins")
+    private fun pluginTab(rights: Int): () -> Unit = {
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        repeat(rights) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+    }
+    @Test fun remoteReachesAddons() = reachesEverythingOn("settings/plugins", first = pluginTab(1))
+    @Test fun remoteReachesScrapers() = reachesEverythingOn("settings/plugins", first = pluginTab(2))
+    @Test fun remoteReachesSports() = reachesEverythingOn("sports")
+    @Test fun remoteReachesDetails() = reachesEverythingOn("details/1?provider=x&type=TV_SERIES&title=A%20show") {
+        val store = controller.currentBackStackEntry!!.viewModelStore
+        val model = store.keys().firstNotNullOf { store[it] as? MediaDetailsViewModel }
+        waitUntil("the lookup to end") { model.uiState.value !is MediaDetailsUiState.Loading }
+        val show = MediaDetail(
+            id = "1", title = "A show", url = "", posterUrl = null, backdropUrl = null, type = MediaType.TV_SERIES, year = 2024,
+            synopsis = "Something happens. ".repeat(30), genres = listOf("Drama"), rating = "8.1", provider = "x",
+            episodes = (1..2).flatMap { season -> (1..4).map { EpisodeItem("$season-$it", "Part $it", season, it, "", description = "It goes on.") } },
+            cast = (1..8).map { CastMember("$it", "Actor $it", "Role $it") }, recommendations = items("More"),
+        )
+        @Suppress("UNCHECKED_CAST")
+        val state = MediaDetailsViewModel::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(model) as MutableStateFlow<MediaDetailsUiState>
+        compose.runOnUiThread { state.value = MediaDetailsUiState.Success(show) }
+        compose.waitForIdle()
+    }
+    @Test fun remoteReachesStorageAndVpn() = reachesEverythingOn("settings/storage", "settings/vpn")
+    @Test fun remoteReachesUpdatesAndAbout() = reachesEverythingOn("settings/updates", "settings/about", "settings/tv_companion")
+    @Test fun remoteReachesSearchLibraryAndSports() = reachesEverythingOn("search", "library", "sports/sources")
 
     private fun railLeftOrHidden() =
         compose.onAllNodesWithText("Library").fetchSemanticsNodes().none { it.positionInRoot.x >= 0 && it.boundsInRoot.width > 0 }

@@ -1,5 +1,6 @@
 package com.euthopiar.ui.onboarding
 
+import com.euthopiar.ui.components.TvFocusIndication
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
@@ -2374,7 +2375,7 @@ private fun OnboardingLivePreviewCard(
                                     .height(Dimens.minTouchTarget)
                                     .clip(ShapeS)
                                     .clickable(
-                                        indication = null,
+                                        indication = TvFocusIndication,
                                         interactionSource = remember { MutableInteractionSource() }
                                     ) {
                                         miniNavView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
@@ -2445,7 +2446,7 @@ fun OnboardingGoogleSignInButton(
             )
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = TvFocusIndication,
                 enabled = !isLoading,
                 role = Role.Button
             ) {

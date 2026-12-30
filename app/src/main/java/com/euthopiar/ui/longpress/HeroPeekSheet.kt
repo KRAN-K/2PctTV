@@ -1,5 +1,6 @@
 package com.euthopiar.ui.longpress
 
+import com.euthopiar.ui.components.TvFocusIndication
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -320,7 +321,7 @@ fun HeroPeekSheet(
                             .height(48.dp)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                indication = TvFocusIndication,
                                 onClick = {
                                     dismissWithAnim()
                                     actions.onAddToPlaylist.invoke()
@@ -373,7 +374,7 @@ fun HeroPeekSheet(
                         .height(Dimens.minTouchTarget)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                            indication = TvFocusIndication,
                             onClick = {
                                 dismissWithAnim()
                                 actions.onOpenDetails()
