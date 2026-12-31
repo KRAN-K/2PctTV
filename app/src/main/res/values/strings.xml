@@ -11,6 +11,8 @@
     <string name="error_source_failed_hint">Try another source.</string>
     <string name="error_no_sources_title">No sources yet</string>
     <string name="error_no_sources_hint">Add a source to start watching.</string>
+    <string name="error_titles_title">Can\'t load titles right now</string>
+    <string name="error_titles_hint">The movie info service isn\'t answering. Your setup is fine. Try again later.</string>
     <string name="error_generic_title">Something went wrong</string>
     <string name="error_generic_hint">Try again in a moment.</string>
     <string name="error_no_results_title">No results</string>

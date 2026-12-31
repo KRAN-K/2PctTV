@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
@@ -325,6 +326,7 @@ class DohDns(
                         val httpCache = Cache(cacheDir, maxSizeBytes)
                         cachedClient = sharedBaseClient.newBuilder()
                             .cache(httpCache)
+                            .addInterceptor(SavedCopyInterceptor)
                             .addNetworkInterceptor(ForceCacheInterceptor)
                             .build()
                     } catch (_: Throwable) {}
@@ -364,15 +366,32 @@ class DohDns(
     }
 }
 
+private val metadataHosts = setOf("api.themoviedb.org", "euthopiar-vault.sehgalvansh716.workers.dev", "v3-cinemeta.strem.io")
+
+/** When a movie-info server is down or over its limit, an older saved answer is better than none. */
+internal object SavedCopyInterceptor : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        if (request.method != "GET" || request.url.host !in metadataHosts) return chain.proceed(request)
+        val live = runCatching { chain.proceed(request) }
+        val answer = live.getOrNull()
+        if (answer != null && answer.code != 429 && answer.code < 500) return answer
+        if (chain.call().isCanceled()) return live.getOrThrow()
+        // OkHttp allows a second try only after the first answer is closed, so keep a copy of it.
+        val copy = answer?.use { it.newBuilder().body(it.peekBody(64 * 1024)).build() }
+        val saved = runCatching { chain.proceed(request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build()) }.getOrNull()
+        if (saved != null && saved.isSuccessful) return saved
+        saved?.close()
+        return copy ?: live.getOrThrow()
+    }
+}
+
 private object ForceCacheInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val req = chain.request()
         val resp = chain.proceed(req)
         val host = req.url.host
-        val isCacheableMetadataHost = host == "api.themoviedb.org" ||
-            host == "euthopiar-vault.sehgalvansh716.workers.dev" ||
-            host == "v3-cinemeta.strem.io"
-        if (req.method != "GET" || !isCacheableMetadataHost || !resp.isSuccessful) return resp
+        if (req.method != "GET" || host !in metadataHosts || !resp.isSuccessful) return resp
         // Strip upstream CloudFront/CDN `Age`, `Expires`, and `Pragma` headers!
         // Upstream CloudFront often sends `Age: 15000+` which causes OkHttp's RFC 7234 freshness check
         // to mark newly-cached responses as immediately expired (100% cache miss on every page).

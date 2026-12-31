@@ -88,8 +88,8 @@ open class ProviderRepository(
             }
             val tmdbRows = tmdbDeferred.await()
             val stremioRows = stremioDeferred.await()
-            val combined = tmdbRows + stremioRows
-            if (combined.isNotEmpty()) combined else tmdbRows
+            // Everyone shares one free server for the main rows, and it stops answering once its daily limit is used up.
+            tmdbRows.ifEmpty { com.euthopiar.core.util.CinemetaCatalog.homeRows() } + stremioRows
         }
     }
 
