@@ -497,6 +497,11 @@ class HomeViewModel(
         }
     }
 
+    private fun isOnline(): Boolean {
+        val manager = getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        return manager.getNetworkCapabilities(manager.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+
     private suspend fun fetchCatalog(isPullToRefresh: Boolean) {
         if (!isPullToRefresh && rawCatalogRows.isEmpty()) {
             _uiState.value = HomeUiState.Loading
@@ -524,8 +529,8 @@ class HomeViewModel(
                 android.util.Log.w("HomeViewModel", "No content available for current provider after $attempts attempts")
                 if (rawCatalogRows.isEmpty()) {
                     _uiState.value = HomeUiState.Error(
-                        error = UserError.NoSources,
-                        message = "No sources yet"
+                        // Titles come from an online service, not from the sources that the person installed.
+                        error = if (isOnline()) UserError.TitlesUnavailable else UserError.Offline
                     )
                 }
                 return
