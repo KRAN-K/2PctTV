@@ -167,6 +167,16 @@ class EspnSportsClientTest {
         assertEquals(listOf("nfl"), client.headlineEvents().map { it.id })
     }
 
+    @Test
+    fun headlinesAskForSoccerOnlyWhenWanted() = runBlocking {
+        val client = EspnSportsClient(
+            fetch = { url -> if ("/soccer/" in url) board(event("cup", "2026-12-25T18:00Z", "pre", "x")) else board() },
+            now = { Instant.parse("2026-12-25T12:00:00Z") }
+        )
+        assertEquals(emptyList<String>(), client.headlineEvents().map { it.id })
+        assertEquals(listOf("Soccer"), client.headlineEvents(withSoccer = true).map { it.sport })
+    }
+
     private fun team(league: EspnLeague, id: String, name: String, abbreviation: String) =
         SportsTeam("espn-${league.key}-$id", name, league.sport, league.label, "", null, abbreviation)
 

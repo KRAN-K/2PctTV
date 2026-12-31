@@ -92,13 +92,14 @@ internal class EspnSportsClient(
     /**
      * Games for the Home ticker. The undated feeds return the current NFL week and the current day
      * for the other leagues, so this is four small requests. Out-of-season leagues return games
-     * that are months away, so anything outside the coming week is dropped.
+     * that are months away, so anything outside the coming week is dropped. Soccer is only asked for
+     * when wanted: it covers every league in the world.
      */
-    suspend fun headlineEvents(): List<TheSportsDbEvent> {
+    suspend fun headlineEvents(withSoccer: Boolean = false): List<TheSportsDbEvent> {
         val start = now().minusSeconds(24 * 3600L).toEpochMilli()
         val end = now().plusSeconds(7 * 24 * 3600L).toEpochMilli()
         return load(
-            HEADLINE_LEAGUES.map { it to "$BASE/${it.path}/scoreboard" },
+            (if (withSoccer) HEADLINE_LEAGUES + EspnLeague.SOCCER_ALL else HEADLINE_LEAGUES).map { it to "$BASE/${it.path}/scoreboard" },
             zoneId()
         ).filter { event -> event.startEpochMillis?.let { it in start..end } ?: false }
     }

@@ -1,5 +1,12 @@
 package com.euthopiar.ui.sports
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -200,6 +207,29 @@ fun SportsScreen(
                     ) { Text(label, color = Color.White) }
                 } else {
                     OutlinedButton(onClick = { selectedFilter = label }, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) { Text(label) }
+                }
+            }
+        }
+        val homeSports by remember(preferences) { preferences.chosenHomeSports() }.collectAsState(initial = emptySet())
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Live on Home", style = MaterialTheme.typography.titleMedium)
+            Text("The red live button on Home only counts the sports you pick here.", style = MaterialTheme.typography.bodySmall)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HOME_SPORTS.forEach { sport ->
+                    val picked = sport in homeSports
+                    FilterChip(
+                        selected = picked,
+                        onClick = { scope.launch { preferences.setSportsOnHome(if (picked) homeSports - sport else homeSports + sport) } },
+                        label = { Text(sportLabel(sport)) },
+                        leadingIcon = if (picked) { { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } } else null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFFB00020), selectedLabelColor = Color.White, selectedLeadingIconColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("home_sport_$sport")
+                    )
                 }
             }
         }
@@ -583,7 +613,7 @@ fun SportsScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Top Sports on Home", style = MaterialTheme.typography.titleMedium)
-                    Text("Show a slim row of scores at the top of Home. Tap it there to expand.", style = MaterialTheme.typography.bodySmall)
+                    Text("Show the live button at the top of Home. Tap it there to see the scores.", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(
                     checked = topSportsTickerEnabled,
@@ -623,7 +653,7 @@ fun SportsScreen(
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Games shown on Home", style = MaterialTheme.typography.titleMedium)
-                Text("Choose what the scores at the top of Home include.", style = MaterialTheme.typography.bodySmall)
+                Text("Choose what the scores at the top of Home include. With live games on, they only appear while a sport picked under Live on Home is being played.", style = MaterialTheme.typography.bodySmall)
                 SportsPopupPreference("Live games", popupLive) { scope.launch { preferences.setSportsHomePopupLive(it) } }
                 SportsPopupPreference("Upcoming games", popupUpcoming) { scope.launch { preferences.setSportsHomePopupUpcoming(it) } }
                 SportsPopupPreference("Live game updates", popupUpdates) { scope.launch { preferences.setSportsHomePopupUpdates(it) } }

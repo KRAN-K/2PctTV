@@ -124,6 +124,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val DEFAULT_SPORTS_FAVORITE_INITIALIZED = booleanPreferencesKey("default_sports_favorite_initialized")
         val SPORTS_TEAM_NOTIFICATIONS_ENABLED = booleanPreferencesKey("sports_team_notifications_enabled")
         val SPORTS_HOME_TOP_BAR_ENABLED = booleanPreferencesKey("sports_home_top_bar_enabled")
+        val SPORTS_ON_HOME = stringSetPreferencesKey("sports_on_home")
         val SPORTS_HOME_POPUP_LIVE = booleanPreferencesKey("sports_home_popup_live")
         val SPORTS_HOME_POPUP_UPCOMING = booleanPreferencesKey("sports_home_popup_upcoming")
         val SPORTS_HOME_POPUP_UPDATES = booleanPreferencesKey("sports_home_popup_updates")
@@ -467,6 +468,16 @@ class PreferencesRepository private constructor(private val context: Context) {
 
     suspend fun setSportsHomeTopBarEnabled(enabled: Boolean) {
         context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_HOME_TOP_BAR_ENABLED] = enabled }
+    }
+
+    /** Sports whose games may show at the top of Home. Null until someone chooses, which is not the same as choosing none. */
+    val sportsOnHome: Flow<Set<String>?> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it[PreferencesKeys.SPORTS_ON_HOME] }
+        .distinctUntilChanged()
+
+    suspend fun setSportsOnHome(sports: Set<String>) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_ON_HOME] = sports }
     }
 
     /** Optional user-configured M3U playlist used by the sports channel matcher. */
