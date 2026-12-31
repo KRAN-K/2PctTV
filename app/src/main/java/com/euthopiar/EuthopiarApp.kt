@@ -108,6 +108,14 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
             }
         }
 
+        appScope.launch {
+            try {
+                com.euthopiar.data.tuneup.NightTuneUpWorker.schedule(this@EuthopiarApp, replace = false)
+            } catch (error: Exception) {
+                android.util.Log.w("EuthopiarApp", "Night tune-up scheduling failed: ${error.message}")
+            }
+        }
+
         // Critical startup path: initialize plugins & restore active provider immediately
         appScope.launch {
             try {

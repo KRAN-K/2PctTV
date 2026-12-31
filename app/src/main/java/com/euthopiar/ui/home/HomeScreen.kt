@@ -316,9 +316,13 @@ fun HomeScreen(
     LaunchedEffect(windowDimensions.isTV, homeLoaded) {
         if (windowDimensions.isTV && homeLoaded) {
             kotlinx.coroutines.delay(120)
-            // Coming back from a title further down stays there.
-            val start = if (lazyListState.firstVisibleItemIndex > 1) listFocusRequester else heroPlayFocusRequester
-            runCatching { start.requestFocus() }
+            // On a slow device the buttons can take a while to be drawn, and asking before then fails.
+            repeat(60) {
+                // Coming back from a title further down stays there.
+                val start = if (lazyListState.firstVisibleItemIndex > 1) listFocusRequester else heroPlayFocusRequester
+                if (runCatching { start.requestFocus() }.isSuccess) return@LaunchedEffect
+                kotlinx.coroutines.delay(50)
+            }
         }
     }
 
@@ -410,14 +414,16 @@ fun HomeScreen(
                     )
                     .background(screenBg)
             ) {
-        Crossfade(
-            targetState = uiState,
+        // Fades between loading, error and ready only. New rows update the page in place: rebuilding all of it
+        // for each one is slow and loses the remote's place.
+        @OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+        androidx.compose.animation.core.updateTransition(uiState, label = "HomeScreenTransition").Crossfade(
             animationSpec = if (isReducedMotion || isIgnitionActive) {
                 snap()
             } else {
                 tween(durationMillis = Motion.DurationEnter, easing = Motion.EaseOutQuint)
             },
-            label = "HomeScreenTransition"
+            contentKey = { it::class }
         ) { state ->
             when (state) {
                 is HomeUiState.Loading -> {

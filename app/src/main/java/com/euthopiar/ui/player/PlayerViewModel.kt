@@ -371,6 +371,7 @@ class PlayerViewModel(
     )
     private var activeRefreshableSource: com.euthopiar.core.streams.RefreshableSource? = null
     private var bufferingStallStartTime: Long? = null
+    private var playbackMeter: com.euthopiar.data.tuneup.PlaybackMeter? = null
     private var transientIoRetryCount: Int = 0
     private var userExplicitServerSelection: Boolean = false
     private var isCurrentLiveStream: Boolean = false
@@ -654,13 +655,14 @@ class PlayerViewModel(
         val minBufferMs = (20_000 * bufferScale).toInt().coerceIn(10_000, 45_000)
         val maxBufferMs = (50_000 * bufferScale).toInt().coerceIn(25_000, 100_000)
 
+        val steadyStart = com.euthopiar.data.tuneup.TuneUp.steadyStart(context)
         val loadControl = DefaultLoadControl.Builder()
             .setTargetBufferBytes(targetBytes)
             .setBufferDurationsMs(
                 /* minBufferMs = */ minBufferMs,
                 /* maxBufferMs = */ maxBufferMs,
-                /* bufferForPlaybackMs = */ 1_500,
-                /* bufferForPlaybackAfterRebufferMs = */ 3_000
+                /* bufferForPlaybackMs = */ if (steadyStart) 4_000 else 1_500,
+                /* bufferForPlaybackAfterRebufferMs = */ if (steadyStart) 8_000 else 3_000
             )
             .setPrioritizeTimeOverSizeThresholds(false)
             .setBackBuffer(15_000, true)
@@ -884,6 +886,8 @@ class PlayerViewModel(
             audioDspManager.setAudioSessionId(initSessionId)
         }
 
+        playbackMeter?.close()
+        playbackMeter = com.euthopiar.data.tuneup.PlaybackMeter(com.euthopiar.data.tuneup.PlaybackHealth(context)).also(player::addListener)
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId > 0) {
@@ -6076,6 +6080,8 @@ class PlayerViewModel(
         } catch (_: Exception) {}
         loudnessEnhancer = null
         exoPlayer?.pause()
+        playbackMeter?.close()
+        playbackMeter = null
         exoPlayer?.release()
         exoPlayer = null
         try {

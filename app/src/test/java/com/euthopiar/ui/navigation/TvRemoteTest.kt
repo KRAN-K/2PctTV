@@ -104,9 +104,9 @@ class TvRemoteTest {
         MediaItem(id = "$prefix$it", title = "$prefix title $it", url = "", type = MediaType.MOVIE, posterUrl = null, backdropUrl = "https://example.invalid/$prefix$it.jpg")
     }
 
-    private inner class FakeCatalog : ProviderRepository() {
+    private inner class FakeCatalog(private val name: String = "Movie", private val count: Int = 8) : ProviderRepository() {
         override suspend fun getHomeCatalog() =
-            (1..8).map { CatalogRow("Movie shelf $it", items("Movie$it-")) }
+            (1..count).map { CatalogRow("$name shelf $it", items("$name$it-")) }
         override suspend fun getProgressiveHomeRails(offset: Int, limit: Int) = emptyList<CatalogRow>()
         override suspend fun getSportsCatalog() = emptyList<CatalogRow>()
         override suspend fun resolveHeroItem(mediaItem: MediaItem, providerName: String?) = mediaItem
@@ -158,6 +158,28 @@ class TvRemoteTest {
         waitForText("Play")
         waitForText("1 LIVE")
         waitUntil("Play to be focused") { here().startsWith("Play") }
+    }
+
+    private fun reload(catalog: ProviderRepository) {
+        HomeViewModel::class.java.getDeclaredField("repository").apply { isAccessible = true }.set(homeModel(), catalog)
+        compose.runOnUiThread { homeModel()!!.loadCatalog() }
+    }
+
+    /** The saved or online titles can be replaced by newer ones while someone is looking at Home. */
+    @Test
+    fun newTitlesKeepTheFocusOnPlay() {
+        showApp()
+        for (name in listOf("Fresh", "Newer")) {
+            reload(FakeCatalog(name, 3))
+            waitUntil("$name titles to load") {
+                ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS) // With nothing moving on screen, waiting alone does not run the load.
+                (homeModel()!!.uiState.value as? com.euthopiar.ui.home.HomeUiState.Success)?.heroItems?.firstOrNull()?.title?.startsWith(name) == true
+            }
+            compose.waitForIdle()
+            assertTrue(here(), here().startsWith("Play"))
+        }
+        repeat(6) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertTrue(here(), "Newer" in here())
     }
 
     private fun homeModel(): HomeViewModel? {
@@ -393,7 +415,7 @@ class TvRemoteTest {
         compose.runOnUiThread { state.value = MediaDetailsUiState.Success(show) }
         compose.waitForIdle()
     }
-    @Test fun remoteReachesStorageAndVpn() = reachesEverythingOn("settings/storage", "settings/vpn")
+    @Test fun remoteReachesStorageAndVpn() = reachesEverythingOn("settings/storage", "settings/vpn", "settings/tune_up")
     @Test fun remoteReachesUpdatesAndAbout() = reachesEverythingOn("settings/updates", "settings/about", "settings/tv_companion")
     @Test fun remoteReachesSearchLibraryAndSports() = reachesEverythingOn("search", "library", "sports/sources")
 
