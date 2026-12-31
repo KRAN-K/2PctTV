@@ -1,5 +1,11 @@
 package com.euthopiar.ui.home
 
+import com.euthopiar.ui.sports.SportsChannelRow
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithTag
@@ -304,6 +310,28 @@ class HomeSportsScreenTest {
     private fun saveTickerSetting(preferences: PreferencesRepository, enabled: Boolean) {
         val save = CoroutineScope(Dispatchers.IO).launch { preferences.setSportsHomeTopBarEnabled(enabled) }
         compose.waitUntil(10_000) { save.isCompleted }
+    }
+
+    @Test
+    fun buttonLabelsAreReadableOnTheirButtons() {
+        show {
+            androidx.compose.foundation.layout.Column {
+                SportsChannelRow("Channel one", "Sports", onPlay = {})
+                SportsChannelRow("Channel two", null, onPlay = {})
+                androidx.compose.material3.OutlinedButton(onClick = {}) { androidx.compose.material3.Text("Outlined") }
+                androidx.compose.material3.TextButton(onClick = {}) { androidx.compose.material3.Text("Plain") }
+            }
+        }
+        screenshot("channel_play_buttons")
+        fun color(text: String): Color {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onAllNodesWithText(text, useUnmergedTree = true).onFirst()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            return layouts.single().layoutInput.style.color
+        }
+        assertTrue("dark on the white button, but was ${color("Play")}", color("Play").luminance() < 0.1f)
+        assertTrue("light on black, but was ${color("Outlined")}", color("Outlined").luminance() > 0.5f)
+        assertTrue("light on black, but was ${color("Plain")}", color("Plain").luminance() > 0.5f)
     }
 
     @Test

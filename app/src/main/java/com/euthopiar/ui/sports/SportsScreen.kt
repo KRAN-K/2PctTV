@@ -1,5 +1,7 @@
 package com.euthopiar.ui.sports
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Check
@@ -341,41 +343,29 @@ fun SportsScreen(
             watch.playlistChannels.filter { channelQuery.isBlank() || it.name.contains(channelQuery, ignoreCase = true) || it.group.orEmpty().contains(channelQuery, ignoreCase = true) },
             key = { "freecatv_" + it.streamUrl }
         ) { channel ->
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(channel.name, style = MaterialTheme.typography.titleSmall)
-                        channel.group?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    }
-                    Button(onClick = {
-                        val event = TheSportsDbEvent(
-                            id = "freecatv:" + channel.streamUrl.hashCode(),
-                            name = channel.name,
-                            sport = "Sports",
-                            league = channel.group ?: "Freecatv",
-                            homeTeam = channel.name,
-                            awayTeam = "",
-                            homeScore = null,
-                            awayScore = null,
-                            date = "",
-                            time = null,
-                            status = "Live"
-                        )
-                        onPlayGame(event, SportsWatchOption(
-                            listingId = channel.streamUrl,
-                            addonName = "Freecatv",
-                            title = channel.name,
-                            sourceCount = 1,
-                            directStreamUrl = channel.streamUrl,
-                            directStreamHeaders = channel.headers
-                        ))
-                    }) { Text("Play") }
-                }
-            }
+            SportsChannelRow(channel.name, channel.group, onPlay = {
+                val event = TheSportsDbEvent(
+                    id = "freecatv:" + channel.streamUrl.hashCode(),
+                    name = channel.name,
+                    sport = "Sports",
+                    league = channel.group ?: "Freecatv",
+                    homeTeam = channel.name,
+                    awayTeam = "",
+                    homeScore = null,
+                    awayScore = null,
+                    date = "",
+                    time = null,
+                    status = "Live"
+                )
+                onPlayGame(event, SportsWatchOption(
+                    listingId = channel.streamUrl,
+                    addonName = "Freecatv",
+                    title = channel.name,
+                    sourceCount = 1,
+                    directStreamUrl = channel.streamUrl,
+                    directStreamHeaders = channel.headers
+                ))
+            })
         }
         item(key = "sports_teams") { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(8.dp))
@@ -593,7 +583,7 @@ fun SportsScreen(
                     Button(
                         onClick = { scope.launch { preferences.setSportsM3uPlaylistUrl(sportsM3uUrlDraft) } },
                         enabled = validPlaylistUrl && sportsM3uUrlDraft.trim() != savedSportsM3uUrl
-                    ) { Text("Save playlist") }
+                    ) { ButtonLabel("Save playlist") }
                     OutlinedButton(onClick = {
                         sportsM3uUrlDraft = FREECATV_PLAYLIST_URL
                         scope.launch { preferences.setSportsM3uPlaylistUrl(FREECATV_PLAYLIST_URL) }
@@ -897,6 +887,28 @@ internal fun teamSummary(league: String, sport: String, country: String): String
 /** The theme's label style is always white, which cannot be read on a filled white button. */
 @Composable
 private fun ButtonLabel(text: String) = Text(text, color = LocalContentColor.current)
+
+/** One channel with its Play button. */
+@Composable
+internal fun SportsChannelRow(name: String, group: String?, onPlay: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(name, style = MaterialTheme.typography.titleSmall)
+                group?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+            Button(onClick = onPlay, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                ButtonLabel("Play")
+            }
+        }
+    }
+}
 
 @Composable
 private fun GameDetailsButton(onClick: () -> Unit) = TextButton(onClick = onClick) { Text("Game details") }

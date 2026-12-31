@@ -168,13 +168,18 @@ class EspnSportsClientTest {
     }
 
     @Test
-    fun headlinesAskForSoccerOnlyWhenWanted() = runBlocking {
+    fun headlinesAskForTheBigFeedsOnlyWhenTheirSportIsChosen() = runBlocking {
         val client = EspnSportsClient(
-            fetch = { url -> if ("/soccer/" in url) board(event("cup", "2026-12-25T18:00Z", "pre", "x")) else board() },
+            fetch = { url -> if ("/soccer/" in url) board(event("cup", "2026-12-25T18:00Z", "pre", "x"))
+                else if ("/college-football/" in url) board(event("bowl", "2026-12-25T19:00Z", "in", "x")) else board() },
             now = { Instant.parse("2026-12-25T12:00:00Z") }
         )
         assertEquals(emptyList<String>(), client.headlineEvents().map { it.id })
-        assertEquals(listOf("Soccer"), client.headlineEvents(withSoccer = true).map { it.sport })
+        assertEquals(listOf("cup"), client.headlineEvents(setOf("Soccer")).map { it.id })
+        val college = client.headlineEvents(setOf("American Football")).single()
+        assertEquals("bowl", college.id)
+        // The label the Home row recognizes college games by.
+        assertEquals(EspnLeague.NCAA_FOOTBALL.label, college.league)
     }
 
     private fun team(league: EspnLeague, id: String, name: String, abbreviation: String) =

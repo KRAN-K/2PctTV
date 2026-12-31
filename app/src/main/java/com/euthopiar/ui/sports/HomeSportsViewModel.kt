@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -65,12 +64,12 @@ internal class HomeSportsViewModel(application: Application) : AndroidViewModel(
 
     /** Refreshes until cancelled: every minute while a game is on, otherwise every ten. */
     suspend fun keepFresh() =
-        preferences.chosenHomeSports().map { "Soccer" in it }.distinctUntilChanged().collectLatest(::refresh)
+        preferences.chosenHomeSports().collectLatest(::refresh)
 
-    private suspend fun refresh(withSoccer: Boolean) {
+    private suspend fun refresh(chosenSports: Set<String>) {
         while (true) {
             try {
-                events.value = client.headlineEvents(withSoccer)
+                events.value = client.headlineEvents(chosenSports)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -97,7 +96,9 @@ internal fun buildHomeSportsState(
     val live = events.filter { isGameStatusActive(it.status) }
     val upcoming = events.filter { isUpcomingSportsStatus(it.status) }
     val finished = events.filter { isCompletedSportsStatus(it.status) }.reversed()
-    val (mine, others) = (live + upcoming + finished).partition(::isFavorite)
+    val (mine, rest) = (live + upcoming + finished).partition(::isFavorite)
+    // A week has dozens of college games. Only the ones being played join, or they would crowd out the rest.
+    val others = rest.filter { it.league != EspnLeague.NCAA_FOOTBALL.label || isGameStatusActive(it.status) }
     val myGames = mine.take(MAX_FAVORITE_GAMES)
     val chosen = (myGames + others).filter { it.sport in chosenSports }
     return HomeSportsState(
