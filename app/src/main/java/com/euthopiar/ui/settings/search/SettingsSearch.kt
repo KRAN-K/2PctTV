@@ -295,6 +295,16 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         icon = Icons.Outlined.FileDownload
     ),
 
+    SettingsSearchEntry(
+        id = "tune_up",
+        title = "Streaming tune-up",
+        description = "Clean up, test your speed, cut buffering, or run it late at night",
+        category = SettingsCategory.General,
+        page = SettingsPage.TuneUp,
+        keywords = listOf("buffering", "lag", "slow", "stutter", "speed test", "clean", "optimize", "night", "schedule", "tune"),
+        icon = androidx.compose.material.icons.Icons.Outlined.Speed
+    ),
+
     // About
     SettingsSearchEntry(
         id = "vpn",

@@ -112,9 +112,9 @@ internal class PhoneImport(
 button{font:600 18px system-ui,sans-serif;width:100%;padding:1rem;border:0;border-radius:2rem;background:#fff;color:#000;margin:.5rem 0}
 textarea{width:100%;height:9rem;box-sizing:border-box;background:#17171d;color:#fff;border:1px solid #777;border-radius:.75rem;padding:.75rem;font:16px monospace}
 summary{padding:1rem 0;color:#ccc}#m{min-height:3rem;font-weight:600}</style>
-<h1>Send your VPN file to the TV</h1><p>Choose the WireGuard file from your VPN service. It usually ends in .conf.</p>
+<h1>Send your VPN invite to the TV</h1><p>Choose the file you were sent. It ends in .conf. If you got text instead, paste it below.</p>
 <button id="b">Choose VPN file</button><input id="f" type="file" hidden><p id="m" role="status"></p>
-<details><summary>Paste the text instead</summary><textarea id="t" aria-label="WireGuard file text" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button id="s">Send text</button></details>
+<details open><summary>Or paste the text</summary><textarea id="t" aria-label="WireGuard file text" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button id="s">Send text</button></details>
 <script>
 const g=i=>document.getElementById(i),m=g('m');
 async function send(body,name){m.textContent='Sending…';try{const r=await fetch(location.pathname+(name?'?name='+encodeURIComponent(name):''),{method:'POST',body});m.textContent=await r.text();if(r.ok)g('t').value=''}

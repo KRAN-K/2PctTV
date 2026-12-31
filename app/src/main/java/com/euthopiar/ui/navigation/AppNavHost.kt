@@ -1498,6 +1498,16 @@ fun AppNavHost(
             }
 
             composable(
+                route = "settings/tune_up",
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+            ) {
+                com.euthopiar.ui.settings.pages.TuneUpSettingsPage(onBack = { navController.popBackStack() })
+            }
+
+            composable(
                 route = "settings/vpn",
                 enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
                 exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },

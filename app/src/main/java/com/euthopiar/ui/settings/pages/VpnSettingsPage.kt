@@ -229,20 +229,6 @@ fun VpnSettingsPage(
         if (other.on) {
             Text("Connected with ${other.name}", style = AppTypography.bodyLarge, color = EuthopiarColors.TextWhite96, modifier = Modifier.padding(top = 4.dp))
         }
-        if (!state.hasConfig || other.on) {
-            OpenSettingsSectionHeader(title = "Lantern · no VPN file needed")
-            Note(
-                "1. Open Lantern. In its VPN settings, set Routing Mode to Full Tunnel once. Otherwise most of 2%TV's traffic skips the VPN.\n" +
-                    "2. Turn Lantern on or off there. The switch here opens it and shows whether it is on.\n" +
-                    "Lantern's free plan has a daily data limit, which video can use up in about 10 minutes."
-            )
-            Spacer(Modifier.height(12.dp))
-            SettingsPillButton(
-                text = if (other.lanternInstalled) "Open Lantern" else "Get Lantern",
-                isSolidWhite = true,
-                onClick = { error = if (LanternVpn.open(context)) null else "Install Lantern from lantern.io/download, then come back here." }
-            )
-        }
         if (state.hasConfig) {
             OpenSettingsToggleRow(
                 title = "VPN",
@@ -254,7 +240,7 @@ fun VpnSettingsPage(
         }
 
         if (!state.hasConfig || changing) {
-            OpenSettingsSectionHeader(title = if (changing) "Change VPN file" else "Or use a VPN file, only for 2%TV")
+            OpenSettingsSectionHeader(title = if (changing) "Change VPN file" else "Use a VPN invite or file")
             if (isTv) {
                 PhoneSetup(homeAddress) { sent, name ->
                     try {
@@ -266,7 +252,7 @@ fun VpnSettingsPage(
                     }
                 }
             } else {
-                Note("Do this once: choose the WireGuard file from your VPN service. It usually ends in .conf. 2%TV does not provide a VPN server.")
+                Note("Do this once: choose the invite file from the person who runs your VPN, or the WireGuard file from your VPN service. It ends in .conf. If you got text instead, copy it and choose Paste text.")
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -312,6 +298,19 @@ fun VpnSettingsPage(
                     "\nCasting and pairing with devices at home may not work while the VPN is on. Videos you open in another app, such as VLC, do not use it."
             )
         }
+        if (!state.hasConfig || other.on) {
+            OpenSettingsSectionHeader(title = "No invite? Use the Lantern app")
+            Note(
+                "1. Open Lantern. In its VPN settings, set Routing Mode to Full Tunnel once. Otherwise most of 2%TV's traffic skips the VPN.\n" +
+                    "2. Turn Lantern on or off there. The switch here opens it and shows whether it is on.\n" +
+                    "Lantern's free plan has a daily data limit, which video can use up in about 10 minutes."
+            )
+            Spacer(Modifier.height(12.dp))
+            SettingsPillButton(
+                text = if (other.lanternInstalled) "Open Lantern" else "Get Lantern",
+                onClick = { error = if (LanternVpn.open(context)) null else "Install Lantern from lantern.io/download, then come back here." }
+            )
+        }
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -345,9 +344,9 @@ private fun PhoneSetup(homeAddress: () -> InetAddress?, receive: (text: String, 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Set up once with your phone", style = AppTypography.titleLarge, color = EuthopiarColors.TextWhite96)
             Text(
-                "1. On your phone, download a WireGuard file from your VPN service.\n" +
+                "1. Have your VPN invite on your phone, as a file or as text. A WireGuard file from a VPN service works too.\n" +
                     "2. With the phone on your home Wi-Fi, point its camera at this code.\n" +
-                    "3. Choose the file. The VPN then turns on here.",
+                    "3. Choose the file or paste the text. The VPN then turns on here.",
                 style = AppTypography.bodyLarge,
                 color = EuthopiarColors.TextWhite96
             )

@@ -86,6 +86,13 @@ enum class SettingsPage(
         category = SettingsCategory.Ecosystem,
         icon = androidx.compose.material.icons.Icons.Outlined.Tv
     ),
+    TuneUp(
+        route = "settings/tune_up",
+        title = "Streaming tune-up",
+        subtitle = "Clean up, test your speed and cut buffering",
+        category = SettingsCategory.General,
+        icon = androidx.compose.material.icons.Icons.Outlined.Speed
+    ),
     Vpn(
         route = "settings/vpn",
         title = "VPN",

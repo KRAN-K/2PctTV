@@ -403,6 +403,16 @@ fun SettingsRootScreen(
                     }
                 }
 
+                item(key = "row_tune_up") {
+                    SettingsHairlineRow(
+                        title = SettingsPage.TuneUp.title,
+                        subtitle = SettingsPage.TuneUp.subtitle,
+                        icon = SettingsPage.TuneUp.icon,
+                        onClick = { onNavigateToPage(SettingsPage.TuneUp.route) }
+                    )
+                    SettingsRowHairline()
+                }
+
                 item(key = "row_playback") {
                     Box(
                         modifier = Modifier.gpuStaggeredEntrance(
