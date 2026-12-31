@@ -25,7 +25,21 @@ You need Raspberry Pi OS (64-bit) and a Pi that stays on.
 3. Read what it says about your router. It tries to open the port by itself. If it can't, forward **UDP 51820** to the Pi in the router's settings, and give the Pi a fixed address there.
    If it says **BLOCKED**, ask your internet provider for a public IPv4 address.
 
-## Invite someone
+## Let people join with a code
+
+The easiest way. Choose your own number of 4 to 12 digits; longer is safer.
+
+```bash
+sudo 2pct-vpn code NUMBER
+```
+
+They need 2%TV 1.7.63 or later: Settings > VPN, type the code, press Join. The home name must be your DuckDNS name.
+
+- The code is kept on the Pi, not in the app. After 10 wrong tries in a day nobody can join until the next day, or until you run the command again.
+- Up to 25 devices can join this way. `sudo 2pct-vpn code off` stops new ones; those who joined keep working. Turn it off once everyone is in.
+- It opens one more port, **TCP 51821**, and gets a free certificate from Let's Encrypt, whose terms you accept by running it. Certificates are listed publicly, so your DuckDNS name can be looked up.
+
+## Or send an invite
 
 ```bash
 sudo 2pct-vpn add mom-tv
@@ -47,6 +61,7 @@ After that it is one switch, and it connects by itself when 2%TV opens.
 | `sudo 2pct-vpn list` | who is connected |
 | `sudo 2pct-vpn remove mom-tv` | cuts that device off at once |
 | `sudo 2pct-vpn show mom-tv` | shows the invite again |
+| `sudo 2pct-vpn code` | shows the code, and whether it is locked |
 | `sudo 2pct-vpn check` | finds what is wrong |
 | `sudo 2pct-vpn ports all` | allows every port, if a stream needs it (`ports web` to undo) |
 | `sudo 2pct-vpn uninstall` | removes everything |
