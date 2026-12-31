@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -44,13 +47,16 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.euthopiar.data.vpn.PhoneImport
 import com.euthopiar.data.vpn.LanternVpn
 import com.euthopiar.data.vpn.VpnException
+import com.euthopiar.data.vpn.VpnJoin
 import com.euthopiar.data.vpn.VpnManager
+import com.euthopiar.data.vpn.VpnPlace
 import com.euthopiar.data.vpn.VpnStatus
 import com.euthopiar.data.vpn.VpnUiState
 import com.euthopiar.ui.settings.components.OpenSettingsSectionHeader
@@ -160,7 +166,9 @@ fun VpnSettingsPage(
     modifier: Modifier = Modifier,
     manager: VpnManager = VpnManager.getInstance(LocalContext.current),
     isTv: Boolean = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
-    homeAddress: () -> InetAddress? = { PhoneImport.homeAddress() }
+    homeAddress: () -> InetAddress? = { PhoneImport.homeAddress() },
+    join: suspend (home: String, code: String) -> String = { home, code -> VpnJoin().join(home, code, Build.MODEL.orEmpty()) },
+    findPlace: suspend () -> VpnPlace? = { VpnPlace.find() }
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -172,12 +180,14 @@ fun VpnSettingsPage(
     // Holds a private key, so it is not kept when the page is recreated.
     var text by remember { mutableStateOf("") }
     val turnOn = rememberVpnTurnOn(manager) { error = it }
+    val scroll = rememberScrollState()
     val other = rememberOtherVpn(state)
 
     fun imported() {
         text = ""
         typing = false
         changing = false
+        scope.launch { scroll.scrollTo(0) } // The switch is at the top.
         turnOn()
     }
     fun import(name: String?, read: suspend () -> String) {
@@ -217,7 +227,7 @@ fun VpnSettingsPage(
         }
     }
 
-    SettingsScaffold(title = "VPN", onBack = onBack, modifier = modifier) {
+    SettingsScaffold(title = "VPN", onBack = onBack, modifier = modifier, scrollState = scroll) {
         (error ?: state.message)?.let {
             Text(
                 text = it,
@@ -237,10 +247,25 @@ fun VpnSettingsPage(
                 onCheckedChange = { if (it) turnOn() else { error = null; manager.disconnect() } }
             )
             Note("Leave it on and it connects every time you open 2%TV. Only 2%TV uses it.")
+            WhereItGoes(state, if (isTv) "This TV" else "This phone", findPlace)
         }
 
         if (!state.hasConfig || changing) {
-            OpenSettingsSectionHeader(title = if (changing) "Change VPN file" else "Use a VPN invite or file")
+            JoinWithCode { home, code ->
+                error = null
+                if (state.isOn) {
+                    error = "Turn the VPN off first, then join again."
+                } else {
+                    try {
+                        manager.import(join(home, code), home)
+                        imported()
+                    } catch (e: VpnException) {
+                        error = e.message
+                    }
+                }
+                if (error != null) scroll.scrollTo(0)
+            }
+            OpenSettingsSectionHeader(title = if (changing) "Or change the VPN file" else "Or use a VPN invite or file")
             if (isTv) {
                 PhoneSetup(homeAddress) { sent, name ->
                     try {
@@ -290,7 +315,7 @@ fun VpnSettingsPage(
                 onCheckedChange = manager::setBlockWithoutVpn
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 14.dp)) {
-                SettingsPillButton(text = "Change VPN file", onClick = { error = null; changing = true })
+                SettingsPillButton(text = "Change VPN", onClick = { error = null; changing = true })
                 SettingsPillButton(text = "Remove VPN", onClick = { error = null; scope.launch { manager.remove() } })
             }
             Note(
@@ -313,6 +338,87 @@ fun VpnSettingsPage(
         }
         Spacer(Modifier.height(32.dp))
     }
+}
+
+/** The easiest way in: the home name is filled in, so only the code is needed. */
+@Composable
+private fun JoinWithCode(onJoin: suspend (home: String, code: String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var home by remember { mutableStateOf(VpnJoin.HOME) }
+    var code by remember { mutableStateOf("") }
+    var joining by remember { mutableStateOf(false) }
+    val ready = !joining && code.length >= 4 && home.isNotBlank()
+    fun join() {
+        if (!ready) return
+        joining = true
+        scope.launch {
+            try {
+                onJoin(home.trim(), code)
+            } finally {
+                joining = false
+            }
+        }
+    }
+    OpenSettingsSectionHeader(title = "Join with a code")
+    Note("Type the code you were given. The VPN then sets itself up.")
+    OutlinedTextField(
+        value = code,
+        onValueChange = { typed -> code = typed.filter { it in '0'..'9' }.take(12) },
+        label = { Text("Code") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done); join() }),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+    )
+    OutlinedTextField(
+        value = home,
+        onValueChange = { home = it },
+        label = { Text("Home name") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+    )
+    Spacer(Modifier.height(8.dp))
+    SettingsPillButton(text = if (joining) "Joining…" else "Join", enabled = ready, isSolidWhite = true, onClick = ::join)
+}
+
+/** The path the app's traffic takes, and what websites see at the end of it. */
+@Composable
+private fun WhereItGoes(state: VpnUiState, device: String, findPlace: suspend () -> VpnPlace?) {
+    var direct by remember { mutableStateOf<VpnPlace?>(null) }
+    var seen by remember { mutableStateOf<VpnPlace?>(null) }
+    var looking by remember { mutableStateOf(true) }
+    val connected = state.status == VpnStatus.CONNECTED
+    // Nothing is asked while the VPN is on its way up or down: the answer could belong to either side.
+    val settled = connected || state.status == VpnStatus.OFF || state.status == VpnStatus.FAILED
+    LaunchedEffect(connected, settled) {
+        seen = null
+        looking = true
+        if (settled) {
+            seen = findPlace()
+            if (!connected) direct = seen
+            looking = false
+        }
+    }
+    val server = state.server.ifBlank { state.name }
+    val shown = seen?.toString() ?: if (looking) "checking…" else "could not be checked"
+    OpenSettingsSectionHeader(title = "Where your traffic goes")
+    Text(
+        text = (if (connected) "$device  →  $server  →  Internet" else "$device  →  Internet") + "\nWebsites see: $shown",
+        style = AppTypography.bodyLarge,
+        color = EuthopiarColors.TextWhite96,
+        modifier = Modifier.padding(top = 8.dp)
+    )
+    val before = direct
+    Note(
+        when {
+            !connected -> "The VPN is off, so websites see your own internet address."
+            !state.coversEverything -> "This VPN file sends only some traffic through the VPN."
+            before != null && before == seen -> "This is the same address as without the VPN. That is normal in the home where the VPN runs."
+            before != null -> "Without the VPN they saw: $before"
+            else -> "Your traffic makes one stop, at the VPN, and leaves from there."
+        } + " The city is a guess from the address and can be off."
+    )
 }
 
 /** Shows a code to scan. The phone's web page then sends the VPN file here. */

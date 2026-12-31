@@ -10,6 +10,13 @@ PEOPLE=$HOME_DIR/people
 SETTINGS=$HOME_DIR/settings
 WG_CONF=/etc/wireguard/$NAME.conf
 INSTALLED=/usr/local/sbin/2pct-vpn
+JOIN=2pct-vpn-join
+JOIN_PORT=51821
+JOIN_USER=vpnjoin
+JOIN_WEB=/usr/local/lib/2pct-vpn-join.py
+UNITS=/etc/systemd/system
+WRONG_PER_DAY=10
+MOST_JOINED=25
 
 HOST='' PORT=51820 ALLOW=web DUCKDNS=''
 say() { printf '%s\n' "$@"; }
@@ -111,15 +118,23 @@ write_conf() {
 running() { ip link show "$NAME" >/dev/null 2>&1; }
 apply() { write_conf; if running; then wg syncconf "$NAME" <(wg-quick strip "$NAME"); fi; }
 
+# One change at a time: people can join while an invite is being made.
+one_at_a_time() { exec 9> "$HOME_DIR/lock"; flock -w 20 9 || fail "The VPN is busy. Try again."; }
+
+free_number() {
+  local n
+  for n in $(seq 2 254); do
+    if ! grep -qsF "AllowedIPs = $SUBNET.$n/32" "$PEOPLE"/*.peer; then echo "$n"; return; fi
+  done
+  fail "There is no room for more devices."
+}
+
 add() {
-  load
-  local who=${1:-} n free='' private shared
+  load; one_at_a_time
+  local who=${1:-} free private shared
   valid_name "$who"
   [ ! -e "$PEOPLE/$who.peer" ] || fail "$who already exists. Use another name, or: sudo 2pct-vpn remove $who"
-  for n in $(seq 2 254); do
-    if ! grep -qsF "AllowedIPs = $SUBNET.$n/32" "$PEOPLE"/*.peer; then free=$n; break; fi
-  done
-  [ -n "$free" ] || fail "There is no room for more devices."
+  free=$(free_number)
   private=$(wg genkey); shared=$(wg genpsk)
   (
     umask 077
@@ -135,7 +150,8 @@ show() {
   load
   local who=${1:-} user home
   valid_name "$who"
-  [ -e "$PEOPLE/$who.conf" ] || fail "There is nobody called $who."
+  [ -e "$PEOPLE/$who.peer" ] || fail "There is nobody called $who."
+  [ -e "$PEOPLE/$who.conf" ] || fail "$who joined with the code, so there is no invite to show. They can enter the code again."
   user=${SUDO_USER:-root}; home=$(getent passwd "$user" | cut -d: -f6)
   install -m 600 -o "$user" -g "$(id -gn "$user")" "$PEOPLE/$who.conf" "$home/$who.conf"
   say "" "Invite for $who, for ONE device:"
@@ -146,7 +162,7 @@ show() {
 }
 
 remove() {
-  load
+  load; one_at_a_time
   local who=${1:-}
   valid_name "$who"
   [ -e "$PEOPLE/$who.peer" ] || fail "There is nobody called $who."
@@ -162,10 +178,203 @@ list() {
     if [ ! -e "$peer" ]; then say "Nobody yet. Add someone with: sudo 2pct-vpn add mom-tv"; return; fi
     who=$(basename "$peer" .peer); key=$(sed -n 's/^PublicKey = //p' "$peer"); seen=0; down=0
     read -r seen down < <(wg show "$NAME" dump 2>/dev/null | awk -F'\t' -v k="$key" '$1==k{print $5,$7}') || true
+    if grep -qx "# joined with the code" "$peer"; then who="$who (code)"; fi
     if [ "${seen:-0}" = 0 ]; then say "$who: has not connected since the VPN started"
     elif [ $((now - seen)) -lt 180 ]; then say "$who: connected now, $((down / 1000000)) MB watched"
     else say "$who: last seen $(((now - seen) / 60)) minutes ago, $((down / 1000000)) MB watched"; fi
   done
+}
+
+# The code lets a device add itself from 2%TV's VPN page. Kept on this Pi only.
+code() {
+  load
+  local new=${1:-} n ok=''
+  case $new in
+    '')
+      if [ -f "$HOME_DIR/code" ]; then
+        say "The code is $(cat "$HOME_DIR/code"). People enter it in 2%TV under Settings > VPN."
+        if locked; then say "It is LOCKED after $WRONG_PER_DAY wrong tries. To unlock: sudo 2pct-vpn code $(cat "$HOME_DIR/code")"; fi
+      else say "No code is set. Set one with: sudo 2pct-vpn code NUMBER"; fi
+      return ;;
+    off)
+      close_join
+      say "Nobody can join with a code now. Everyone who already joined still works."
+      return ;;
+  esac
+  [[ $new =~ ^[0-9]{4,12}$ ]] || fail "Use 4 to 12 digits."
+  [ -n "$DUCKDNS" ] && [ -f "$HOME_DIR/duckdns" ] || fail "The code needs a DuckDNS name. Run: sudo 2pct-vpn setup --duckdns YOURNAME"
+  [ "$(readlink -f "$0")" = "$INSTALLED" ] || install -m 755 "$0" "$INSTALLED"
+
+  say "Getting what the code needs. This takes a few minutes the first time..."
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq certbot python3 >/dev/null
+  # A real certificate, so that 2%TV knows it is talking to this Pi and nobody can read the code on the way.
+  for n in 1 2 3; do
+    if certbot certonly -n -q --manual --preferred-challenges dns --agree-tos --register-unsafely-without-email \
+      --manual-auth-hook "$INSTALLED cert-proof" --manual-cleanup-hook "$INSTALLED cert-done" \
+      --deploy-hook "systemctl try-restart $JOIN.service" --cert-name "$HOST" -d "$HOST"; then ok=1; break; fi
+    say "DuckDNS did not confirm the name yet. Trying again..."; sleep 30
+  done
+  [ -n "$ok" ] || fail "No certificate for $HOST. Wait an hour, then run this again. The VPN itself still works."
+
+  id "$JOIN_USER" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$JOIN_USER"
+  write_join
+  (umask 077; printf '%s\n' "$new" > "$HOME_DIR/code")
+  rm -f /etc/2pct-vpn/wrong
+  systemctl daemon-reload
+  systemctl enable -q "$JOIN-add.socket" "$JOIN.service"
+  systemctl restart "$JOIN-add.socket" "$JOIN.service"
+  if running; then rules_on; fi
+  say "" "The code is set."
+  check
+}
+
+locked() { [ "$(recent_wrong | wc -l)" -ge "$WRONG_PER_DAY" ]; }
+recent_wrong() { awk -v since="$(($(date +%s) - 86400))" '$1 > since' "$HOME_DIR/wrong" 2>/dev/null || true; }
+
+close_join() {
+  systemctl disable -q --now "$JOIN.service" "$JOIN-add.socket" 2>/dev/null || true
+  timeout 30 upnpc -d "$JOIN_PORT" TCP >/dev/null 2>&1 || true
+  while iptables -w -D INPUT -p tcp --dport "$JOIN_PORT" -m comment --comment 2pct-vpn -j ACCEPT 2>/dev/null; do :; done
+  rm -f /etc/2pct-vpn/code /etc/2pct-vpn/wrong /etc/systemd/system/2pct-vpn-join.service /etc/systemd/system/2pct-vpn-join-add.socket \
+    /etc/systemd/system/2pct-vpn-join-add@.service /usr/local/lib/2pct-vpn-join.py
+  systemctl daemon-reload
+}
+
+# certbot calls these to prove that the DuckDNS name is ours.
+duckdns_text() { sed "s/&ip=\"/\&txt=$1\"/" "$HOME_DIR/duckdns" | curl -fsS --max-time 20 -K - >/dev/null; }
+cert_proof() { [[ ${CERTBOT_VALIDATION:-} =~ ^[A-Za-z0-9_-]+$ ]] || fail "certbot only"; duckdns_text "$CERTBOT_VALIDATION"; sleep "${PROOF_WAIT:-60}"; }
+cert_done() { duckdns_text "removed\&clear=true" || true; }
+
+# Runs once for each try. Reads "code key device" and answers with a status line and the device's settings.
+join() {
+  local try key device who n free shared count
+  read -r -t 10 try key device || exit 0
+  [ -f "$HOME_DIR/code" ] || { echo 403; exit 0; }
+  load; one_at_a_time
+  if ! [[ $try =~ ^[0-9]{1,12}$ && $key =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ && $device =~ ^[a-z0-9][a-z0-9-]{0,19}$ ]]; then echo 400; exit 0; fi
+  if locked; then echo 429; exit 0; fi
+  if [ "$try" != "$(cat "$HOME_DIR/code")" ]; then
+    (umask 077; { recent_wrong; date +%s; } > "$HOME_DIR/wrong.new"); mv "$HOME_DIR/wrong.new" "$HOME_DIR/wrong"
+    if locked; then echo 429; else echo 403; fi
+    exit 0
+  fi
+  if grep -qsxF "PublicKey = $key" "$PEOPLE"/*.peer; then echo 400; exit 0; fi
+  count=$({ grep -lsx "# joined with the code" "$PEOPLE"/*.peer || true; } | wc -l)
+  if [ "$count" -ge "$MOST_JOINED" ]; then echo 409; exit 0; fi
+  who=$device; n=2
+  while [ -e "$PEOPLE/$who.peer" ]; do who=$device-$n; n=$((n + 1)); done
+  free=$(free_number); shared=$(wg genpsk)
+  (umask 077; printf '\n[Peer]\n# %s\n# joined with the code\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = %s.%s/32\n' "$who" "$key" "$shared" "$SUBNET" "$free" > "$PEOPLE/$who.peer")
+  apply
+  printf '200\n[Interface]\nAddress = %s.%s/32\nDNS = 1.1.1.1, 9.9.9.9\nMTU = 1380\n\n[Peer]\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = %s:%s\nPersistentKeepalive = 25\n' \
+    "$SUBNET" "$free" "$(wg pubkey < "$HOME_DIR/server.key")" "$shared" "$HOST" "$PORT"
+}
+
+# The part that faces the internet has no rights of its own. It passes one short line to "join" and returns the answer.
+write_join() {
+  install -d /usr/local/lib
+  cat > "$JOIN_WEB" <<'PY'
+import http.server, os, re, socket, ssl, sys
+
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.minimum_version = ssl.TLSVersion.TLSv1_2
+keys = os.environ["CREDENTIALS_DIRECTORY"]
+context.load_cert_chain(keys + "/cert", keys + "/key")
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    def get_request(self):
+        raw, who = self.socket.accept()
+        raw.settimeout(10)
+        # The handshake happens in the visitor's own thread, so a silent one holds up nobody else.
+        return context.wrap_socket(raw, server_side=True, do_handshake_on_connect=False), who
+    def handle_error(self, request, who):
+        pass
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version, sys_version = "vpn", ""
+    def answer(self, status, text=""):
+        body = text.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+    def do_GET(self):
+        self.answer(200 if self.path == "/" else 404)
+    def do_POST(self):
+        size = self.headers.get("Content-Length", "")
+        if self.path != "/join" or not re.fullmatch("[0-9]{1,3}", size):
+            return self.answer(404)
+        line = self.rfile.read(int(size)).decode("ascii", "replace").strip()
+        if not re.fullmatch("[0-9]{1,12} [A-Za-z0-9+/=]{44} [a-z0-9-]{1,20}", line):
+            return self.answer(400)
+        with socket.socket(socket.AF_UNIX) as helper:
+            helper.settimeout(30)
+            helper.connect(sys.argv[1])
+            helper.sendall(line.encode() + b"\n")
+            reply = b""
+            while part := helper.recv(4096):
+                reply += part
+        status, _, text = reply.decode().partition("\n")
+        self.answer(int(status) if re.fullmatch("[2-5][0-9][0-9]", status) else 500, text)
+    def log_message(self, *_):
+        pass
+
+Server(("0.0.0.0", int(sys.argv[2])), Handler).serve_forever()
+PY
+  cat > "$UNITS/$JOIN.service" <<UNIT
+[Unit]
+Description=Lets devices join the 2%%TV VPN with a code
+Requires=$JOIN-add.socket
+After=network-online.target $JOIN-add.socket
+Wants=network-online.target
+[Service]
+User=$JOIN_USER
+LoadCredential=cert:/etc/letsencrypt/live/$HOST/fullchain.pem
+LoadCredential=key:/etc/letsencrypt/live/$HOST/privkey.pem
+ExecStart=/usr/bin/python3 -I $JOIN_WEB /run/$JOIN.sock $JOIN_PORT
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryMax=128M
+TasksMax=40
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat > "$UNITS/$JOIN-add.socket" <<UNIT
+[Unit]
+Description=Adds devices that joined the 2%%TV VPN with a code
+[Socket]
+ListenStream=/run/$JOIN.sock
+SocketUser=$JOIN_USER
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+[Install]
+WantedBy=sockets.target
+UNIT
+  cat > "$UNITS/$JOIN-add@.service" <<UNIT
+[Unit]
+Description=Adds a device that joined the 2%%TV VPN with a code
+[Service]
+ExecStart=-$INSTALLED join
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=30
+UNIT
 }
 
 ports() {
@@ -181,6 +390,7 @@ rules_off() {
   while iptables -w -D FORWARD -j TVVPN-FWD 2>/dev/null; do :; done
   while iptables -w -t nat -D POSTROUTING -s "$SUBNET.0/24" ! -o "$NAME" -j MASQUERADE 2>/dev/null; do :; done
   while iptables -w -D INPUT -p udp --dport "$PORT" -m comment --comment 2pct-vpn -j ACCEPT 2>/dev/null; do :; done
+  while iptables -w -D INPUT -p tcp --dport "$JOIN_PORT" -m comment --comment 2pct-vpn -j ACCEPT 2>/dev/null; do :; done
   iptables -w -t raw -F TVVPN-IN 2>/dev/null || true
   iptables -w -t raw -X TVVPN-IN 2>/dev/null || true
   iptables -w -F TVVPN-FWD 2>/dev/null || true
@@ -215,6 +425,7 @@ rules_on() {
   iptables -w -I FORWARD -j TVVPN-FWD
   iptables -w -t nat -A POSTROUTING -s "$SUBNET.0/24" ! -o "$NAME" -j MASQUERADE
   iptables -w -I INPUT -p udp --dport "$PORT" -m comment --comment 2pct-vpn -j ACCEPT
+  if [ -f "$HOME_DIR/code" ]; then iptables -w -I INPUT -p tcp --dport "$JOIN_PORT" -m comment --comment 2pct-vpn -j ACCEPT; fi
 }
 
 # Runs every five minutes: the home's address can change, and routers forget ports when they restart.
@@ -222,9 +433,13 @@ refresh() {
   load
   if [ -f "$HOME_DIR/duckdns" ] && [ "$(curl -fsS --max-time 15 -K "$HOME_DIR/duckdns" || true)" != OK ]; then say "DuckDNS did not answer."; fi
   open_port >/dev/null 2>&1 || true
+  if [ -f "$HOME_DIR/code" ]; then open_join_port >/dev/null 2>&1 || true; fi
 }
 
 open_port() { local ip; ip=$(lan_ip); [ -n "$ip" ] && timeout 30 upnpc -e 2pct-vpn -a "$ip" "$PORT" "$PORT" UDP; }
+open_join_port() { local ip; ip=$(lan_ip); [ -n "$ip" ] && timeout 30 upnpc -e 2pct-vpn-join -a "$ip" "$JOIN_PORT" "$JOIN_PORT" TCP; }
+# Asks this Pi itself, with the certificate checked as 2%TV checks it.
+join_works() { local n; for n in 1 2 3 4 5; do if curl -fsS --max-time 10 --resolve "$HOST:$JOIN_PORT:127.0.0.1" "https://$HOST:$JOIN_PORT/" >/dev/null 2>&1; then return 0; fi; sleep 1; done; return 1; }
 
 check() {
   load
@@ -244,6 +459,12 @@ check() {
     say "Router: could not be opened from here. In its settings, forward UDP port $PORT to $lan." \
         "If the router shows an internet address other than $real, your provider shares addresses. Ask it for a public IPv4 address."
   fi
+  if [ -f "$HOME_DIR/code" ]; then
+    if locked; then say "Joining with the code: LOCKED after $WRONG_PER_DAY wrong tries. To unlock: sudo 2pct-vpn code $(cat "$HOME_DIR/code")"
+    elif ! join_works; then say "Joining with the code: NOT working. Send the last lines of: sudo journalctl -u $JOIN -n 20"
+    elif open_join_port >/dev/null 2>&1; then say "Joining with the code: ready."
+    else say "Joining with the code: ready here, but the router is closed. In its settings, forward TCP port $JOIN_PORT to $lan."; fi
+  fi
   if [[ $HOST =~ ^[0-9.]+$ ]]; then
     if [ "$HOST" != "$real" ]; then say "WARNING: your internet address is now $real, so invites with $HOST no longer work."; fi
     say "Most homes' addresses change now and then, which breaks every invite. A free DuckDNS name avoids that:" \
@@ -255,10 +476,13 @@ check() {
 
 uninstall() {
   load
+  close_join
+  if [ -d "/etc/letsencrypt/live/$HOST" ]; then certbot delete -n -q --cert-name "$HOST" || true; fi
+  if id "$JOIN_USER" >/dev/null 2>&1; then userdel "$JOIN_USER" || true; fi
   systemctl disable -q --now "wg-quick@$NAME" 2pct-vpn-refresh.timer || true
   rules_off
   timeout 30 upnpc -d "$PORT" UDP >/dev/null 2>&1 || true
-  rm -f /etc/2pct-vpn/people/*.conf /etc/2pct-vpn/people/*.peer /etc/2pct-vpn/settings /etc/2pct-vpn/duckdns /etc/2pct-vpn/server.key
+  rm -f /etc/2pct-vpn/people/*.conf /etc/2pct-vpn/people/*.peer /etc/2pct-vpn/settings /etc/2pct-vpn/duckdns /etc/2pct-vpn/server.key /etc/2pct-vpn/lock
   rmdir /etc/2pct-vpn/people /etc/2pct-vpn
   rm -f /etc/wireguard/tvvpn.conf /etc/sysctl.d/90-2pct-vpn.conf /etc/systemd/system/2pct-vpn-refresh.service /etc/systemd/system/2pct-vpn-refresh.timer /usr/local/sbin/2pct-vpn
   systemctl daemon-reload
@@ -271,6 +495,7 @@ sudo 2pct-vpn setup [--duckdns NAME | --host ADDRESS] [--port NUMBER]
 sudo 2pct-vpn add NAME        make an invite for one device, such as mom-tv
 sudo 2pct-vpn show NAME       show that invite again
 sudo 2pct-vpn remove NAME     stop that device from using the VPN
+sudo 2pct-vpn code NUMBER     let devices add themselves in 2%TV with this code (code off to stop)
 sudo 2pct-vpn list            who is connected
 sudo 2pct-vpn check           find out what is wrong
 sudo 2pct-vpn ports web|all   web and streaming only (normal), or everything
@@ -282,8 +507,10 @@ command=${1:-help}; shift || true
 case $command in help|-h|--help) usage; exit ;; esac
 [ "$(id -u)" = 0 ] || fail "Put sudo in front of the command."
 case $command in
-  setup|add|show|remove|list|check|ports|refresh|uninstall) "$command" "$@" ;;
+  setup|add|show|remove|list|check|ports|code|join|refresh|uninstall) "$command" "$@" ;;
   rules-on) load; rules_on ;;
   rules-off) load; rules_off ;;
+  cert-proof) cert_proof ;;
+  cert-done) cert_done ;;
   *) usage; exit 1 ;;
 esac

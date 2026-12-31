@@ -7,12 +7,14 @@ import android.graphics.Canvas
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.test.core.app.ApplicationProvider
@@ -31,6 +33,7 @@ import java.net.URL
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -281,10 +284,10 @@ class VpnTest {
 
     @Test fun `pasted text sets it up and one switch turns it off and on`() {
         val vpn = manager()
-        show { VpnSettingsPage(onBack = {}, manager = vpn, isTv = false) }
+        show { VpnSettingsPage(onBack = {}, manager = vpn, isTv = false, findPlace = { null }) }
         shot("vpn-phone")
         compose.onNodeWithText("Paste text").performScrollTo().performClick()
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput(file)
+        compose.onNode(hasSetTextAction() and hasText("WireGuard file text")).performScrollTo().performTextInput(file)
         compose.onNodeWithText("Import").performScrollTo().performClick()
         compose.waitUntil(5_000) { vpn.state.value.status == VpnStatus.CONNECTED }
         compose.onNodeWithText("Connected", substring = true).performScrollTo().assertIsDisplayed()
@@ -368,6 +371,96 @@ class VpnTest {
         shot("vpn-lantern")
     }
 
+    /** What the Pi script answers to a device that joins, read from the script itself. */
+    private fun joined(): String {
+        val script = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "vpn-pi/2pct-vpn") }.first { it.exists() }.readText()
+        val format = Regex("printf '200\\\\n(\\[Interface][^']*)'").find(script)!!.groupValues[1].replace("\\n", "\n")
+        return String.format(format, "10.66.77", "2", KeyPair().publicKey.toBase64(), key, "my-home.duckdns.org", "51820")
+    }
+
+    private fun joiner(status: Int, text: String, sent: MutableList<Request> = mutableListOf()) = VpnJoin(
+        OkHttpClient.Builder().addInterceptor { chain ->
+            sent += chain.request()
+            if (status == 0) throw java.io.IOException("no answer")
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(status).message("")
+                .body(text.toResponseBody()).build()
+        }.build()
+    )
+
+    @Test fun `a code sets up this device without sending its private key`() = runBlocking {
+        val sent = mutableListOf<Request>()
+        val config = VpnConfig.parse(joiner(200, joined(), sent).join("My-Home", "73 51", "Pixel 8 Pro (US)"), "com.euthopiar")
+        assertEquals("my-home.duckdns.org", VpnConfig.server(config))
+        assertTrue(VpnConfig.coversEverything(config))
+        val request = sent.single()
+        assertEquals("https://my-home.duckdns.org:51821/join", request.url.toString())
+        val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+        assertEquals("7351 ${config.`interface`.keyPair.publicKey.toBase64()} pixel-8-pro-us", body)
+        assertFalse(config.`interface`.keyPair.privateKey.toBase64() in body)
+        assertEquals("device", VpnJoin.deviceName("テレビ"))
+        assertEquals("vpn.example.org", VpnJoin.host(" https://vpn.example.org/ "))
+    }
+
+    @Test fun `problems with joining are explained`() {
+        fun problem(status: Int, text: String = "", home: String = "my-home", code: String = "7351") =
+            assertThrows(VpnException::class.java) { runBlocking { joiner(status, text).join(home, code, "tv") } }.message!!
+        assertTrue(problem(403).contains("not right"))
+        assertTrue(problem(429).contains("locked"))
+        assertTrue(problem(409).contains("full"))
+        assertTrue(problem(0).contains("did not answer"))
+        assertTrue(problem(200, "<html>").contains("could not add"))
+        assertTrue(problem(200, code = "12").contains("4 to 12 digits"))
+        assertTrue(problem(200, home = "a/b@c").contains("home name"))
+    }
+
+    @Test fun `the page needs only the code and then shows where traffic goes`() {
+        val vpn = manager()
+        val asked = mutableListOf<Pair<String, String>>()
+        show {
+            VpnSettingsPage(
+                onBack = {}, manager = vpn, isTv = false,
+                join = { home, code -> asked += home to code; if (code != "7351") throw VpnException("That code is not right."); file },
+                findPlace = { if (vpn.state.value.isOn) VpnPlace("203.0.113.2", "Denver, United States") else VpnPlace("198.51.100.7", "Miami, United States") }
+            )
+        }
+        val code = compose.onNode(hasSetTextAction() and hasText("Code"))
+        code.performScrollTo().performTextInput("73x50")
+        compose.onNodeWithText("Join").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("That code is not right.").fetchSemanticsNodes().isNotEmpty() }
+        shot("vpn-join")
+        code.performTextClearance()
+        code.performTextInput("7351")
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(350))
+        compose.onNodeWithText("Join").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Websites see: 203.0.113.2 · Denver", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf(VpnJoin.HOME to "7350", VpnJoin.HOME to "7351"), asked)
+        compose.onNodeWithText("This phone  →  192.0.2.10  →  Internet", substring = true).assertExists()
+        shot("vpn-route")
+        vpn.disconnect()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Websites see: 198.51.100.7", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        vpn.connect()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Without the VPN they saw: 198.51.100.7", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `the address and place are read from the answer`() = runBlocking {
+        fun find(vararg answers: String): VpnPlace? {
+            val server = java.net.ServerSocket(0, 5, home)
+            Thread {
+                for (answer in answers) server.accept().use {
+                    val lines = it.getInputStream().bufferedReader()
+                    while (!lines.readLine().isNullOrEmpty()) Unit
+                    it.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n$answer".toByteArray())
+                }
+            }.apply { isDaemon = true }.start()
+            return server.use { runBlocking { VpnPlace.find("http://127.0.0.1:${server.localPort}") } }
+        }
+        assertEquals("203.0.113.2 · Denver, United States", find("cf-meta-ip: 203.0.113.2\r\ncf-meta-city: Denver\r\ncf-meta-country: US\r\n\r\n").toString())
+        assertEquals("203.0.113.2 · Canada", find("cf-meta-ip: 203.0.113.2\r\n\r\n", "\r\nip=203.0.113.2\nloc=CA\n").toString())
+        assertNull(find("\r\n"))
+        assertNull(VpnPlace.find("http://127.0.0.1:1"))
+        if (System.getenv("LIVE") != null) println("LIVE place: " + VpnPlace.find().toString().replace(Regex("[0-9.]{7,}"), "(address)"))
+    }
+
     private val home = java.net.InetAddress.getByName("127.0.0.1")
 
     private fun call(url: String, body: String? = null): Pair<Int, String> {
@@ -404,7 +497,7 @@ class VpnTest {
 
     @Test fun `the TV shows a code that a phone can use`() {
         val vpn = manager()
-        show { VpnSettingsPage(onBack = {}, manager = vpn, isTv = true, homeAddress = { home }) }
+        show { VpnSettingsPage(onBack = {}, manager = vpn, isTv = true, homeAddress = { home }, findPlace = { null }) }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Or type this", substring = true).fetchSemanticsNodes().isNotEmpty() }
         shot("vpn-tv")
         val shown = compose.onNodeWithText("Or type this", substring = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
