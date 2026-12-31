@@ -124,18 +124,22 @@ private fun rememberOtherVpn(ours: VpnUiState): OtherVpn {
 fun VpnQuickSwitch(
     onOpenVpnPage: () -> Unit,
     modifier: Modifier = Modifier,
-    manager: VpnManager = VpnManager.getInstance(LocalContext.current)
+    manager: VpnManager = VpnManager.getInstance(LocalContext.current),
+    findPlace: suspend (connected: Boolean) -> VpnPlace? = VpnPlace::recent
 ) {
     val state by manager.state.collectAsState()
     var problem by remember { mutableStateOf<String?>(null) }
     val turnOn = rememberVpnTurnOn(manager) { problem = it }
     val context = LocalContext.current
     val other = rememberOtherVpn(state)
+    // Only for people who use the VPN: nobody else's address is looked up.
+    val town = if (state.hasConfig && !other.on) rememberPlace(state, findPlace).place?.town.orEmpty() else ""
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         OpenSettingsToggleRow(
             title = "VPN",
             subtitle = problem ?: when {
                 other.on -> "Connected with ${other.name}"
+                town.isNotEmpty() -> (if (state.isOn) "Connected" else "Off") + "\nWebsites see: $town"
                 state.hasConfig -> statusText(state)
                 other.lanternInstalled -> "Off · opens Lantern to connect"
                 else -> "Not set up yet. Turn on to start."
@@ -168,7 +172,7 @@ fun VpnSettingsPage(
     isTv: Boolean = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
     homeAddress: () -> InetAddress? = { PhoneImport.homeAddress() },
     join: suspend (home: String, code: String) -> String = { home, code -> VpnJoin().join(home, code, Build.MODEL.orEmpty()) },
-    findPlace: suspend () -> VpnPlace? = { VpnPlace.find() }
+    findPlace: suspend (connected: Boolean) -> VpnPlace? = VpnPlace::recent
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -382,26 +386,33 @@ private fun JoinWithCode(onJoin: suspend (home: String, code: String) -> Unit) {
     SettingsPillButton(text = if (joining) "Joining…" else "Join", enabled = ready, isSolidWhite = true, onClick = ::join)
 }
 
-/** The path the app's traffic takes, and what websites see at the end of it. */
+private data class SeenPlace(val place: VpnPlace? = null, val looking: Boolean = true)
+
+/** Looks the place up again each time the VPN goes on or off. */
 @Composable
-private fun WhereItGoes(state: VpnUiState, device: String, findPlace: suspend () -> VpnPlace?) {
-    var direct by remember { mutableStateOf<VpnPlace?>(null) }
-    var seen by remember { mutableStateOf<VpnPlace?>(null) }
-    var looking by remember { mutableStateOf(true) }
+private fun rememberPlace(state: VpnUiState, findPlace: suspend (connected: Boolean) -> VpnPlace?): SeenPlace {
     val connected = state.status == VpnStatus.CONNECTED
     // Nothing is asked while the VPN is on its way up or down: the answer could belong to either side.
     val settled = connected || state.status == VpnStatus.OFF || state.status == VpnStatus.FAILED
-    LaunchedEffect(connected, settled) {
-        seen = null
-        looking = true
-        if (settled) {
-            seen = findPlace()
-            if (!connected) direct = seen
-            looking = false
-        }
-    }
+    // Starts empty for each side, so that the switch never shows the other side's place.
+    var seen by remember(connected, settled) { mutableStateOf(SeenPlace()) }
+    LaunchedEffect(connected, settled) { if (settled) seen = SeenPlace(findPlace(connected), looking = false) }
+    return seen
+}
+
+/** The path the app's traffic takes, and what websites see at the end of it. */
+@Composable
+private fun WhereItGoes(state: VpnUiState, device: String, findPlace: suspend (connected: Boolean) -> VpnPlace?) {
+    val (place, looking) = rememberPlace(state, findPlace)
+    val connected = state.status == VpnStatus.CONNECTED
+    var direct by remember { mutableStateOf<VpnPlace?>(null) }
+    LaunchedEffect(place) { if (!connected && place != null) direct = place }
     val server = state.server.ifBlank { state.name }
-    val shown = seen?.toString() ?: if (looking) "checking…" else "could not be checked"
+    val shown = when {
+        place != null -> place.town.ifEmpty { "a place that could not be found" }
+        looking -> "checking…"
+        else -> "could not be checked"
+    }
     OpenSettingsSectionHeader(title = "Where your traffic goes")
     Text(
         text = (if (connected) "$device  →  $server  →  Internet" else "$device  →  Internet") + "\nWebsites see: $shown",
@@ -409,15 +420,23 @@ private fun WhereItGoes(state: VpnUiState, device: String, findPlace: suspend ()
         color = EuthopiarColors.TextWhite96,
         modifier = Modifier.padding(top = 8.dp)
     )
+    if (place != null) {
+        Note("Internet address: ${place.address}" + if (place.provider.isEmpty()) "" else "\nInternet provider: ${place.provider}")
+    }
     val before = direct
     Note(
         when {
             !connected -> "The VPN is off, so websites see your own internet address."
             !state.coversEverything -> "This VPN file sends only some traffic through the VPN."
-            before != null && before == seen -> "This is the same address as without the VPN. That is normal in the home where the VPN runs."
-            before != null -> "Without the VPN they saw: $before"
+            before != null && before.address == place?.address -> "This is the same address as without the VPN. That is normal in the home where the VPN runs."
+            before != null && before.town.isNotEmpty() -> "Without the VPN they saw: ${before.town}"
             else -> "Your traffic makes one stop, at the VPN, and leaves from there."
-        } + " The city is a guess from the address and can be off."
+        } + when {
+            place == null -> ""
+            place.disagree -> " Two location services disagree, so websites may show either place."
+            place.confirmed -> " Two location services agree on this town. It is where the address is registered, so the real spot can be nearby."
+            else -> " This is a guess from the address and can be off."
+        }
     )
 }
 
