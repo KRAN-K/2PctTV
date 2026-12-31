@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -306,7 +307,7 @@ class VpnTest {
     @Test fun `the switch in Settings opens setup first and then only switches`() {
         val vpn = manager()
         var opened = 0
-        show { VpnQuickSwitch(onOpenVpnPage = { opened++ }, manager = vpn) }
+        show { VpnQuickSwitch(onOpenVpnPage = { opened++ }, manager = vpn, findPlace = { null }) }
         compose.onNodeWithText("Not set up yet", substring = true).performClick()
         assertEquals(1, opened)
         runBlocking { vpn.import(file, null) }
@@ -342,7 +343,7 @@ class VpnTest {
         otherVpn(false)
         val vpn = manager()
         var page = 0
-        show { VpnQuickSwitch(onOpenVpnPage = { page++ }, manager = vpn) }
+        show { VpnQuickSwitch(onOpenVpnPage = { page++ }, manager = vpn, findPlace = { error("nobody asked") }) }
         compose.onNodeWithText("Off · opens Lantern", substring = true).performClick()
         assertEquals(LanternVpn.PACKAGE, opened()?.component?.packageName)
         otherVpn(true)
@@ -359,7 +360,7 @@ class VpnTest {
         val vpn = manager()
         runBlocking { vpn.import(file, null) }
         vpn.connect(); vpn.waitFor(VpnStatus.CONNECTED)
-        show { VpnQuickSwitch(onOpenVpnPage = {}, manager = vpn) }
+        show { VpnQuickSwitch(onOpenVpnPage = {}, manager = vpn, findPlace = { null }) }
         compose.onNodeWithText("Connected ·", substring = true).assertIsDisplayed()
     }
 
@@ -420,7 +421,7 @@ class VpnTest {
             VpnSettingsPage(
                 onBack = {}, manager = vpn, isTv = false,
                 join = { home, code -> asked += home to code; if (code != "7351") throw VpnException("That code is not right."); file },
-                findPlace = { if (vpn.state.value.isOn) VpnPlace("203.0.113.2", "Denver, United States") else VpnPlace("198.51.100.7", "Miami, United States") }
+                findPlace = { if (it) denver else miami }
             )
         }
         val code = compose.onNode(hasSetTextAction() and hasText("Code"))
@@ -432,33 +433,70 @@ class VpnTest {
         code.performTextInput("7351")
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(350))
         compose.onNodeWithText("Join").performScrollTo().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Websites see: 203.0.113.2 · Denver", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Websites see: Denver, Colorado", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf(VpnJoin.HOME to "7350", VpnJoin.HOME to "7351"), asked)
         compose.onNodeWithText("This phone  →  192.0.2.10  →  Internet", substring = true).assertExists()
         shot("vpn-route")
         vpn.disconnect()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Websites see: 198.51.100.7", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Websites see: Miami, Florida", substring = true).fetchSemanticsNodes().isNotEmpty() }
         vpn.connect()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Without the VPN they saw: 198.51.100.7", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Without the VPN they saw: Miami, Florida", substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun `the address and place are read from the answer`() = runBlocking {
-        fun find(vararg answers: String): VpnPlace? {
+    private val denver = VpnPlace("203.0.113.2", List(2) { VpnSpot("Denver", "Colorado", "United States") }, "Home Cable")
+    private val miami = VpnPlace("198.51.100.7", listOf(VpnSpot("Miami", "Florida", "United States")))
+
+    @Test fun `the switch in Settings shows what websites see`() {
+        val vpn = manager()
+        runBlocking { vpn.import(file, null) }
+        show {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color.Black)) {
+                VpnQuickSwitch(onOpenVpnPage = {}, manager = vpn, findPlace = { if (it) denver else miami })
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Off\nWebsites see: Miami, Florida").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Websites see", substring = true).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Connected\nWebsites see: Denver, Colorado").fetchSemanticsNodes().isNotEmpty() }
+        shot("vpn-switch")
+    }
+
+    @Test fun `towns are named together when the services differ`() {
+        fun town(vararg spots: VpnSpot) = VpnPlace("203.0.113.2", spots.toList()).town
+        val aurora = VpnSpot("Aurora", "Colorado", "United States")
+        assertEquals("Denver, Colorado", denver.town)
+        assertTrue(denver.confirmed && !denver.disagree && !miami.confirmed)
+        assertEquals("Denver or Aurora, Colorado", town(denver.spots[0], aurora))
+        assertEquals("Denver, Colorado or Miami, Florida", town(denver.spots[0], miami.spots[0]))
+        assertEquals("Denver, United States or Toronto, Canada", town(denver.spots[0], VpnSpot("Toronto", "Ontario", "Canada")))
+        assertEquals("Denver, Colorado", town(denver.spots[0], VpnSpot("", "", "United States")))
+        assertEquals("Canada", town(VpnSpot("", "", "Canada")))
+        assertEquals("", town())
+    }
+
+    @Test fun `the place is read from two services with a spare`() = runBlocking {
+        fun serve(answer: String): String {
             val server = java.net.ServerSocket(0, 5, home)
             Thread {
-                for (answer in answers) server.accept().use {
-                    val lines = it.getInputStream().bufferedReader()
-                    while (!lines.readLine().isNullOrEmpty()) Unit
-                    it.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n$answer".toByteArray())
+                server.use {
+                    it.accept().use { call ->
+                        val lines = call.getInputStream().bufferedReader()
+                        while (!lines.readLine().isNullOrEmpty()) Unit
+                        call.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$answer".toByteArray())
+                    }
                 }
             }.apply { isDaemon = true }.start()
-            return server.use { runBlocking { VpnPlace.find("http://127.0.0.1:${server.localPort}") } }
+            return "http://127.0.0.1:${server.localPort}/"
         }
-        assertEquals("203.0.113.2 · Denver, United States", find("cf-meta-ip: 203.0.113.2\r\ncf-meta-city: Denver\r\ncf-meta-country: US\r\n\r\n").toString())
-        assertEquals("203.0.113.2 · Canada", find("cf-meta-ip: 203.0.113.2\r\n\r\n", "\r\nip=203.0.113.2\nloc=CA\n").toString())
-        assertNull(find("\r\n"))
-        assertNull(VpnPlace.find("http://127.0.0.1:1"))
-        if (System.getenv("LIVE") != null) println("LIVE place: " + VpnPlace.find().toString().replace(Regex("[0-9.]{7,}"), "(address)"))
+        val gone = "http://127.0.0.1:1/"
+        val one = """{"ip":"203.0.113.2","city":"Denver","region":"Colorado","country":"US","org":"AS64500 Cable Inc"}"""
+        val two = """{"ip":"203.0.113.2","success":true,"country":"United States","country_code":"US","region":"Colorado","city":"Denver","connection":{"isp":"Home Cable"}}"""
+        assertEquals(denver, VpnPlace.find(serve(one), serve(two), gone))
+        assertEquals("Cable Inc", VpnPlace.find(serve(one), serve("<html>"), gone)!!.provider)
+        assertEquals("Denver, Colorado", VpnPlace.find(gone, serve(two), gone)!!.town)
+        assertEquals("another address is not mixed in", 1, VpnPlace.find(serve(one), serve(two.replace("113.2", "113.9")), gone)!!.spots.size)
+        assertEquals("Canada", VpnPlace.find(gone, serve("""{"success":false}"""), serve("ip=203.0.113.2\nloc=CA\n"))!!.town)
+        assertNull(VpnPlace.find(gone, gone, gone))
+        if (System.getenv("LIVE") != null) VpnPlace.find()!!.let { println("LIVE place: ${it.town} / ${it.provider} / ${it.disagree}") }
     }
 
     private val home = java.net.InetAddress.getByName("127.0.0.1")
