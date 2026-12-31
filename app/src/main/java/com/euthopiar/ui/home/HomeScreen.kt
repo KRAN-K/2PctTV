@@ -168,7 +168,7 @@ fun HomeScreen(
         viewModel = sportsWatchViewModel,
         onPlay = onPlayGame,
         onManageAddons = { onNavigateToPluginManager?.invoke() },
-        currentEvents = homeSports.topEvents
+        currentEvents = homeSports.chosenEvents + homeSports.topEvents
     )
     val sportsTopBarEnabled by preferencesRepository.sportsHomeTopBarEnabled.collectAsState(initial = true)
     // Not saved on purpose: the strip starts collapsed every time Home opens.

@@ -7,10 +7,14 @@ import com.euthopiar.data.preferences.FavoriteSportsTeam
 import com.euthopiar.data.preferences.PreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -18,15 +22,31 @@ internal data class HomeSportsState(
     val loaded: Boolean = false,
     /** Ticker games: your teams first, then live, upcoming and finished games. */
     val topEvents: List<TheSportsDbEvent> = emptyList(),
-    /** The ones among [topEvents] that your teams play in. */
+    /** Games in the sports chosen for the top of Home, in the same order. */
+    val chosenEvents: List<TheSportsDbEvent> = emptyList(),
+    /** The games that your teams play in. */
     val favoriteEvents: Set<TheSportsDbEvent> = emptySet()
 )
 
-/** Games for the strip at the top of Home, following the "Games shown on Home" settings. */
-internal fun HomeSportsState.stripEvents(showLive: Boolean, showUpcoming: Boolean): List<TheSportsDbEvent> =
-    topEvents.filter { event ->
+/** Sports that can be chosen for the top of Home, by provider name. */
+internal val HOME_SPORTS = listOf("American Football", "Basketball", "Baseball", "Ice Hockey", "Soccer")
+
+/** The chosen sports. Until someone chooses, the ones their favorite teams play. */
+internal fun PreferencesRepository.chosenHomeSports(): Flow<Set<String>> =
+    combine(sportsOnHome, favoriteSportsTeams) { chosen, favorites ->
+        chosen ?: favorites.map(::favoriteTeamSport).toSet()
+    }.distinctUntilChanged()
+
+/**
+ * Games for the strip at the top of Home, following the "Games shown on Home" settings. With live
+ * games on, there are none at all until a chosen sport has a game being played.
+ */
+internal fun HomeSportsState.stripEvents(showLive: Boolean, showUpcoming: Boolean): List<TheSportsDbEvent> {
+    if (showLive && chosenEvents.none { isGameStatusActive(it.status) }) return emptyList()
+    return chosenEvents.filter { event ->
         (showLive || !isGameStatusActive(event.status)) && (showUpcoming || !isUpcomingSportsStatus(event.status))
     }
+}
 
 /** Supplies the strip at the top of Home and the Home Sports tab. */
 internal class HomeSportsViewModel(application: Application) : AndroidViewModel(application) {
@@ -35,8 +55,8 @@ internal class HomeSportsViewModel(application: Application) : AndroidViewModel(
     private val events = MutableStateFlow<List<TheSportsDbEvent>?>(null)
 
     val state: StateFlow<HomeSportsState> =
-        combine(events, preferences.favoriteSportsTeams) { events, favorites ->
-            buildHomeSportsState(events, favorites)
+        combine(events, preferences.favoriteSportsTeams, preferences.chosenHomeSports()) { events, favorites, chosen ->
+            buildHomeSportsState(events, favorites, chosen)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeSportsState())
 
     init {
@@ -44,10 +64,13 @@ internal class HomeSportsViewModel(application: Application) : AndroidViewModel(
     }
 
     /** Refreshes until cancelled: every minute while a game is on, otherwise every ten. */
-    suspend fun keepFresh() {
+    suspend fun keepFresh() =
+        preferences.chosenHomeSports().map { "Soccer" in it }.distinctUntilChanged().collectLatest(::refresh)
+
+    private suspend fun refresh(withSoccer: Boolean) {
         while (true) {
             try {
-                events.value = client.headlineEvents()
+                events.value = client.headlineEvents(withSoccer)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -62,7 +85,8 @@ internal class HomeSportsViewModel(application: Application) : AndroidViewModel(
 
 internal fun buildHomeSportsState(
     events: List<TheSportsDbEvent>?,
-    favorites: List<FavoriteSportsTeam>
+    favorites: List<FavoriteSportsTeam>,
+    chosenSports: Set<String>
 ): HomeSportsState {
     if (events == null) return HomeSportsState()
     fun isFavorite(event: TheSportsDbEvent) = favorites.any { team ->
@@ -75,9 +99,12 @@ internal fun buildHomeSportsState(
     val finished = events.filter { isCompletedSportsStatus(it.status) }.reversed()
     val (mine, others) = (live + upcoming + finished).partition(::isFavorite)
     val myGames = mine.take(MAX_FAVORITE_GAMES)
+    val chosen = (myGames + others).filter { it.sport in chosenSports }
     return HomeSportsState(
         loaded = true,
         topEvents = (myGames + others).take(20),
+        // Never cut off a live game, or the count on Home would be wrong.
+        chosenEvents = chosen.take(maxOf(20, chosen.indexOfLast { isGameStatusActive(it.status) } + 1)),
         favoriteEvents = myGames.toSet()
     )
 }

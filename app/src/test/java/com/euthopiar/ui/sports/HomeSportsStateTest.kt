@@ -16,6 +16,8 @@ class HomeSportsStateTest {
     private val now = Instant.parse("2026-12-25T12:00:00Z")
     private val niners = FavoriteSportsTeam("134948", "San Francisco 49ers", "American Football", "NFL", "", null)
 
+    private val football = setOf("American Football")
+
     private fun game(id: String, status: String, home: String = "Home", hoursAhead: Long = 2, score: String? = null) =
         TheSportsDbEvent(
             id, "Away at $home", "American Football", "NFL", home, "Away", score, score,
@@ -31,7 +33,7 @@ class HomeSportsStateTest {
                 game("live", "In Progress • 2nd 4:25", score = "3"),
                 game("mine", "Scheduled", home = "San Francisco 49ers", hoursAhead = 60)
             ),
-            listOf(niners)
+            listOf(niners), football
         )
         assertEquals(listOf("mine"), state.favoriteEvents.map { it.id })
         fun shown(live: Boolean, upcoming: Boolean) = state.stripEvents(live, upcoming).map { it.id }
@@ -41,12 +43,33 @@ class HomeSportsStateTest {
     }
 
     @Test
+    fun onlyChosenSportsShowOnHomeAndOnlyWhileOneIsLive() {
+        val nfl = game("nfl", "Scheduled")
+        val mine = game("mine", "Scheduled", home = "San Francisco 49ers")
+        val nba = (1..30).map { game("nba$it", "In Progress • 2nd", score = "3").copy(sport = "Basketball") }
+        fun shown(events: List<TheSportsDbEvent>, chosen: Set<String>, live: Boolean = true) =
+            buildHomeSportsState(events, listOf(niners), chosen).stripEvents(live, true).map { it.id }
+
+        // Other sports are live, but none that was chosen.
+        assertEquals(emptyList<String>(), shown(nba + nfl + mine, football))
+        assertEquals(emptyList<String>(), shown(nba + nfl + mine, emptySet()))
+        // Without live games there is nothing to wait for, so upcoming ones still show.
+        assertEquals(listOf("mine", "nfl"), shown(nba + nfl + mine, football, live = false))
+        // Only the chosen sport is counted, and every live game of it.
+        val live = nfl.copy(id = "live", status = "In Progress • 1st")
+        assertEquals(listOf("mine", "live", "nfl"), shown(nba + nfl + mine + live, football))
+        assertEquals(nba.map { it.id }, shown(nba + nfl + mine + live, setOf("Basketball")))
+        // The Sports tab still lists everything.
+        assertTrue(buildHomeSportsState(nba + mine, listOf(niners), football).topEvents.any { it.sport == "Basketball" })
+    }
+
+    @Test
     fun aFavoriteLeadsTheLiveGames() {
         val events = listOf(
             game("live", "In Progress • 2nd 4:25", score = "3"),
             game("mine", "In Progress • 1st 9:00", home = "San Francisco 49ers", score = "3")
         )
-        assertEquals(listOf("mine", "live"), buildHomeSportsState(events, listOf(niners)).topEvents.map { it.id })
+        assertEquals(listOf("mine", "live"), buildHomeSportsState(events, listOf(niners), football).topEvents.map { it.id })
     }
 
     @Test
@@ -69,8 +92,8 @@ class HomeSportsStateTest {
 
     @Test
     fun notLoadedIsDifferentFromNoGames() {
-        assertFalse(buildHomeSportsState(null, emptyList()).loaded)
-        assertTrue(buildHomeSportsState(emptyList(), emptyList()).loaded)
+        assertFalse(buildHomeSportsState(null, emptyList(), football).loaded)
+        assertTrue(buildHomeSportsState(emptyList(), emptyList(), football).loaded)
     }
 
     @Test

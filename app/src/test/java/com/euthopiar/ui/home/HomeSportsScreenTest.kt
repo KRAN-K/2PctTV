@@ -1,5 +1,12 @@
 package com.euthopiar.ui.home
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import org.junit.Assert.assertEquals
 import com.euthopiar.ui.sports.TheSportsDbEvent
 import androidx.compose.ui.test.hasContentDescription
@@ -258,6 +265,38 @@ class HomeSportsScreenTest {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("1 LIVE").fetchSemanticsNodes().isEmpty() }
         } finally {
             saveTickerSetting(preferences, true)
+        }
+    }
+
+    @Test
+    fun liveButtonFollowsTheSportsPickedOnTheSportsScreen() {
+        val preferences = PreferencesRepository.getInstance(ApplicationProvider.getApplicationContext())
+        val football = "home_sport_American Football"
+        fun picked() = kotlinx.coroutines.runBlocking(Dispatchers.IO) { preferences.sportsOnHome.first() }
+        val model = HomeViewModel(ApplicationProvider.getApplicationContext(), FakeCatalog())
+        var onHome by mutableStateOf(true)
+        try {
+            show { if (onHome) HomeScreen(onMediaClick = {}, onNavigateToSports = {}, viewModel = model) else SportsScreen(onManageSources = {}) }
+            waitForText("1 LIVE") // Nothing picked yet, so it follows the favorite team's sport.
+            onHome = false
+            waitForText("Live on Home")
+            screenshot("sports_live_on_home")
+            compose.onNodeWithTag(football).performScrollTo().assertIsSelected().performClick()
+            compose.waitUntil(10_000) { picked() == emptySet<String>() }
+            onHome = true
+            waitForText("Trending Now")
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("LIVE", substring = true).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithContentDescription("Expand sports").assertDoesNotExist()
+            screenshot("home_nothing_live")
+            onHome = false
+            waitForText("Live on Home")
+            compose.onNodeWithTag(football).performScrollTo().performClick()
+            compose.waitUntil(10_000) { picked() == setOf("American Football") }
+            onHome = true
+            waitForText("1 LIVE")
+        } finally {
+            val restore = CoroutineScope(Dispatchers.IO).launch { preferences.setSportsOnHome(setOf("American Football")) }
+            compose.waitUntil(10_000) { restore.isCompleted }
         }
     }
 
