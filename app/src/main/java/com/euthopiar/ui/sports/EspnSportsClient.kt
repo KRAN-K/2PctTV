@@ -92,14 +92,14 @@ internal class EspnSportsClient(
     /**
      * Games for the Home ticker. The undated feeds return the current NFL week and the current day
      * for the other leagues, so this is four small requests. Out-of-season leagues return games
-     * that are months away, so anything outside the coming week is dropped. Soccer is only asked for
-     * when wanted: it covers every league in the world.
+     * that are months away, so anything outside the coming week is dropped. The big
+     * feeds, college football and world soccer, are only asked for when their sport is in [chosenSports].
      */
-    suspend fun headlineEvents(withSoccer: Boolean = false): List<TheSportsDbEvent> {
+    suspend fun headlineEvents(chosenSports: Set<String> = emptySet()): List<TheSportsDbEvent> {
         val start = now().minusSeconds(24 * 3600L).toEpochMilli()
         val end = now().plusSeconds(7 * 24 * 3600L).toEpochMilli()
         return load(
-            (if (withSoccer) HEADLINE_LEAGUES + EspnLeague.SOCCER_ALL else HEADLINE_LEAGUES).map { it to "$BASE/${it.path}/scoreboard" },
+            (HEADLINE_LEAGUES + CHOSEN_HEADLINE_LEAGUES.filter { it.sport in chosenSports }).map { it to "$BASE/${it.path}/scoreboard" },
             zoneId()
         ).filter { event -> event.startEpochMillis?.let { it in start..end } ?: false }
     }
@@ -192,6 +192,7 @@ internal class EspnSportsClient(
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
         private val HEADLINE_LEAGUES =
             listOf(EspnLeague.NFL, EspnLeague.NBA, EspnLeague.NHL, EspnLeague.MLB)
+        private val CHOSEN_HEADLINE_LEAGUES = listOf(EspnLeague.NCAA_FOOTBALL, EspnLeague.SOCCER_ALL)
         private val teamCache = ConcurrentHashMap<EspnLeague, List<SportsTeam>>()
 
         fun isEspnTeamId(teamId: String): Boolean = parseTeamId(teamId) != null

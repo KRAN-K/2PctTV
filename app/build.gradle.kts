@@ -20,8 +20,8 @@ android {
         applicationId = "com.euthopiar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 83
-        versionName = "1.7.66"
+        versionCode = 84
+        versionName = "1.7.67"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

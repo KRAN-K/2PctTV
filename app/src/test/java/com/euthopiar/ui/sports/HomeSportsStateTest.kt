@@ -64,6 +64,21 @@ class HomeSportsStateTest {
     }
 
     @Test
+    fun collegeFootballCountsWhileLiveWithoutCrowdingOutTheNfl() {
+        fun college(id: String, status: String, home: String = "Home") = game(id, status, home).copy(league = "NCAA Football")
+        val bowls = (1..30).map { college("bowl$it", "Scheduled") } + college("over", "Final")
+        val nfl = game("nfl", "Scheduled", hoursAhead = 60)
+        fun shown(events: List<TheSportsDbEvent>, vararg favorites: FavoriteSportsTeam) =
+            buildHomeSportsState(events, favorites.toList(), football).stripEvents(true, true).map { it.id }
+
+        assertEquals(emptyList<String>(), shown(bowls + nfl))
+        assertEquals(listOf("live", "nfl"), shown(bowls + college("live", "In Progress • 2nd") + nfl))
+        val trojans = niners.copy(id = "espn-ncaaf-30", name = "USC Trojans", league = "NCAA Football")
+        val mine = college("mine", "Scheduled", home = "USC Trojans")
+        assertEquals(listOf("mine", "live", "nfl"), shown(bowls + mine + college("live", "In Progress • 2nd") + nfl, trojans))
+    }
+
+    @Test
     fun aFavoriteLeadsTheLiveGames() {
         val events = listOf(
             game("live", "In Progress • 2nd 4:25", score = "3"),
