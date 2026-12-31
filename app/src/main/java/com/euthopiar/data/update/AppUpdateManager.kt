@@ -15,6 +15,7 @@ import com.euthopiar.core.network.DohDns
 import com.euthopiar.data.preferences.PreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -218,8 +219,24 @@ class AppUpdateManager private constructor(private val context: Context) {
         }
     }
 
+    private val checkLock = Any()
+    private var check: Job? = null
+
+    /**
+     * Waits for the check to end. The check itself belongs to the app, not to the page that asked: when
+     * that page closes it still finishes, so the state never stays at "Checking". Several pages share one.
+     */
     suspend fun checkForUpdates(forceManual: Boolean = false) {
-        _updateState.value = UpdateCheckState.Checking
+        val running = synchronized(checkLock) {
+            check?.takeIf { it.isActive } ?: run {
+                _updateState.value = UpdateCheckState.Checking
+                scope.launch(Dispatchers.IO) { runCheck(forceManual) }.also { check = it }
+            }
+        }
+        running.join()
+    }
+
+    private suspend fun runCheck(forceManual: Boolean) {
         val currentVersion = getCurrentVersionName()
 
         withContext(Dispatchers.IO) {
@@ -290,10 +307,6 @@ class AppUpdateManager private constructor(private val context: Context) {
                 } else {
                     _updateState.value = UpdateCheckState.UpToDate(currentVersion, release)
                 }
-            } catch (left: kotlin.coroutines.cancellation.CancellationException) {
-                // The page that asked was closed. That is not an error to show.
-                _updateState.value = UpdateCheckState.Idle
-                throw left
             } catch (e: Exception) {
                 val detail = e.message ?: "Unknown network or GitHub error"
                 val prefix = if (forceManual) "Update check failed" else "Automatic update check failed"
