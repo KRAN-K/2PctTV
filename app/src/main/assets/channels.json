@@ -1,0 +1,12 @@
+{
+  "category": "Sports",
+  "defaultChannelId": "tsn1",
+  "channels": [
+    {"id":"tsn1","name":"TSN 1","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
+    {"id":"tsn2","name":"TSN 2","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
+    {"id":"tsn4","name":"TSN 4","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
+    {"id":"tsn5","name":"TSN 5","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
+    {"id":"licensed-tsn1","name":"TSN 1 (Licensed)","kind":"licensed","url":null,"drm":{"scheme":"provider-managed","kid":null,"key":null},"enabled":false}
+  ],
+  "productionLicensingNote":"For production carriage, obtain rights through Bell Media affiliate carriage / partnerships or an authorized TSN wholesale feed (for example, through Bell Fibe or another licensed provider)."
+}
