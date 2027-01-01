@@ -2,11 +2,11 @@
   "category": "Sports",
   "defaultChannelId": "tsn1",
   "channels": [
-    {"id":"tsn1","name":"TSN 1","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
-    {"id":"tsn2","name":"TSN 2","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
-    {"id":"tsn4","name":"TSN 4","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
-    {"id":"tsn5","name":"TSN 5","kind":"third-party","url":null,"drm":{"scheme":"clearkey","kid":null,"key":null},"enabled":false},
+    {"id":"tsn1","name":"TSN 1","kind":"third-party","url":"https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/w0rehjjrwe/out/v1/69a2a7041395406b970598f61680e7cf/cenc.mpd","drm":{"scheme":"clearkey","kid":"14eeabf30c14b7fbf3008c03099ce011","key":"17d2ac8dbc5429bd70af3433aa12158d"},"enabled":true},
+    {"id":"tsn2","name":"TSN 2","kind":"third-party","url":"https://abgh3fbaaaaaaaambylpff72g6up6.ta.bia-cf.live.pv-cdn.net/iad-nitro/live/dash/enc/cjglydxghe/out/v1/8977baf175da4b94873194613dd3fe55/cenc.mpd","drm":{"scheme":"clearkey","kid":"85b277daf5aae05833fe43a68f587968","key":"d52d7e9bc0bcd98787efd547ac91eca0"},"enabled":true},
+    {"id":"tsn4","name":"TSN 4","kind":"third-party","url":"https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/ihys8nw4wv/out/v1/fde190f369484bc6b6117cc16cd82a9f/cenc.mpd","drm":{"scheme":"clearkey","kid":"abc5b2883121012850ebda05b528c5ec","key":"e5250924f4b738905f7163a0134587a7"},"enabled":true},
+    {"id":"tsn5","name":"TSN 5","kind":"third-party","url":"https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/cscevwljkq/out/v1/972185041b244140860b7d56398e9aaf/cenc.mpd","drm":{"scheme":"clearkey","kid":"385ceb9714b75e0cef61254f80b31002","key":"18dce92a2891fee68d21ede5173230f8"},"enabled":true},
     {"id":"licensed-tsn1","name":"TSN 1 (Licensed)","kind":"licensed","url":null,"drm":{"scheme":"provider-managed","kid":null,"key":null},"enabled":false}
   ],
-  "productionLicensingNote":"For production carriage, obtain rights through Bell Media affiliate carriage / partnerships or an authorized TSN wholesale feed (for example, through Bell Fibe or another licensed provider)."
+  "productionLicensingNote":"For production carriage, obtain rights through Bell Media affiliate carriage / partnerships or an authorized TSN wholesale feed (for example, through Bell Fibe or another licensed provider). URLs above were verified working 2026-12-31; TSN rotates these manifests periodically, so run tools/check_sports_manifests.py and refresh if they start failing."
 }
