@@ -2050,7 +2050,45 @@ object TmdbBridge {
     /**
      * Over 35 diverse catalog rails for progressive infinite-scroll loading.
      */
-    val PROGRESSIVE_RAIL_DEFINITIONS: List<Pair<String, String>> = listOf(
+    // Leaves out news, talk shows and wrestling (keyword 191498, "sports entertainment").
+    private fun serviceShows(network: Int, minVotes: Int = 0): String =
+        "$BASE_URL/discover/tv?with_networks=$network&with_original_language=en&without_genres=10763,10767" +
+            "&without_keywords=191498&vote_count.gte=$minVotes&sort_by=popularity.desc"
+
+    private fun serviceMovies(provider: String): String =
+        "$BASE_URL/discover/movie?with_watch_providers=$provider&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false"
+
+    /**
+     * Each streaming service's own shows, in the order Home lists them. They load with the first
+     * screen, so there must be exactly [INITIAL_PROGRESSIVE_RAIL_COUNT] of them.
+     */
+    val STREAMING_SERVICE_RAILS: List<Pair<String, String>> = listOf(
+        "Netflix Shows" to serviceShows(213),
+        "HBO Shows" to serviceShows(49),
+        // Its late-night adult series are not marked as adult, but few people rate them.
+        "Cinemax Shows" to serviceShows(359, minVotes = 100),
+        "Disney+ Shows" to serviceShows(2739),
+        "Prime Video Shows" to serviceShows(1024),
+        "Hulu Shows" to serviceShows(453)
+    )
+
+    private val streamingServiceTitles = STREAMING_SERVICE_RAILS.map { it.first }.toSet()
+
+    fun isStreamingServiceRow(title: String): Boolean = title in streamingServiceTitles
+
+    val PROGRESSIVE_RAIL_DEFINITIONS: List<Pair<String, String>> = STREAMING_SERVICE_RAILS + listOf(
+        "Apple TV+ Shows" to serviceShows(2552),
+        "Paramount+ Shows" to serviceShows(4330),
+        "Peacock Shows" to serviceShows(3353),
+        "Popular on Netflix" to serviceMovies("8"),
+        "Popular on HBO Max" to serviceMovies("1899"),
+        "Popular on Cinemax" to serviceMovies("289"),
+        "Popular on Disney+" to serviceMovies("337"),
+        "Popular on Prime Video" to serviceMovies("9"),
+        "Popular on Hulu" to serviceMovies("15"),
+        "Popular on Apple TV+" to serviceMovies("350"),
+        "Popular on Paramount+" to serviceMovies("2303|2616"),
+        "Popular on Peacock" to serviceMovies("386"),
         "Action & Adventure" to "$BASE_URL/discover/movie?with_genres=28,12&sort_by=popularity.desc",
         "Sci-Fi Universes" to "$BASE_URL/discover/movie?with_genres=878&sort_by=popularity.desc",
         "Mind-Bending Thrillers" to "$BASE_URL/discover/movie?with_genres=53&sort_by=vote_average.desc&vote_count.gte=500",
@@ -2093,22 +2131,6 @@ object TmdbBridge {
         "Trending Movies" to "$BASE_URL/trending/movie/day",
         "Popular Movies" to "$BASE_URL/movie/popular",
         "Popular TV Shows" to "$BASE_URL/tv/popular",
-        "Popular on Netflix" to "$BASE_URL/discover/movie?with_watch_providers=8&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Netflix Series" to "$BASE_URL/discover/tv?with_watch_providers=8&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
-        "Popular on Amazon Prime Video" to "$BASE_URL/discover/movie?with_watch_providers=9&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Amazon Prime Series" to "$BASE_URL/discover/tv?with_watch_providers=9&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
-        "Popular on Disney+" to "$BASE_URL/discover/movie?with_watch_providers=337&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Disney+ Series" to "$BASE_URL/discover/tv?with_watch_providers=337&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
-        "Popular on Hulu" to "$BASE_URL/discover/movie?with_watch_providers=15&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Hulu Series" to "$BASE_URL/discover/tv?with_watch_providers=15&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
-        "Popular on Apple TV+" to "$BASE_URL/discover/movie?with_watch_providers=350&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Apple TV+ Series" to "$BASE_URL/discover/tv?with_watch_providers=350&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
-        "Popular on Max (HBO)" to "$BASE_URL/discover/movie?with_watch_providers=189&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Max (HBO) Series" to "$BASE_URL/discover/tv?with_watch_providers=189&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
-        "Popular on Paramount+" to "$BASE_URL/discover/movie?with_watch_providers=531&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Paramount+ Series" to "$BASE_URL/discover/tv?with_watch_providers=531&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
-        "Popular on Peacock" to "$BASE_URL/discover/movie?with_watch_providers=386&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
-        "Peacock Series" to "$BASE_URL/discover/tv?with_watch_providers=386&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
         "Popular on Crunchyroll" to "$BASE_URL/discover/movie?with_watch_providers=283&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
         "Crunchyroll Series" to "$BASE_URL/discover/tv?with_watch_providers=283&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc",
         "Popular on Starz" to "$BASE_URL/discover/movie?with_watch_providers=43&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc&include_adult=false",
@@ -2131,6 +2153,7 @@ object TmdbBridge {
 
     private fun deriveProgressiveEyebrow(title: String): String {
         return when {
+            isStreamingServiceRow(title) || title.startsWith("Popular on ") -> "STREAMING"
             title.contains("Action", ignoreCase = true) -> "ACTION"
             title.contains("Sci-Fi", ignoreCase = true) -> "SCI-FI"
             title.contains("Thriller", ignoreCase = true) -> "THRILLER"

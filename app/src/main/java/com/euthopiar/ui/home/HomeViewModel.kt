@@ -598,21 +598,8 @@ class HomeViewModel(
                     (heroWithLogos + heroCandidatesPool.filter { it.logoUrl.isNullOrBlank() }).take(6)
                 }
 
-                // 5. Keep regional/core rows pinned at the top; permute secondary discovery rows and rotate item offsets
-                val processedRows = if (rows.size > pinnedCoreCount) {
-                    val pinnedRows = rows.take(pinnedCoreCount)
-                    val otherRows = rows.drop(pinnedCoreCount).shuffled(providerRandom)
-                    pinnedRows + otherRows.map { row ->
-                        if (row.items.size > 4) {
-                            val offset = providerRandom.nextInt(row.items.size)
-                            row.copy(items = row.items.drop(offset) + row.items.take(offset))
-                        } else {
-                            row
-                        }
-                    }
-                } else {
-                    rows
-                }
+                // 5. Streaming services first, then regional/core rows pinned at the top; permute secondary discovery rows and rotate item offsets
+                val processedRows = arrangeHomeRows(rows, pinnedCoreCount, providerRandom)
 
                 val enrichedRows = processedRows.map { row ->
                     val t = row.title.lowercase()
@@ -689,6 +676,23 @@ class HomeViewModel(
                 }
             }
     }
+}
+
+/**
+ * Puts the streaming services first in their own fixed order, then the [pinnedCount] core rows.
+ * Only the remaining discovery rows change place and starting title from one launch to the next.
+ */
+internal fun arrangeHomeRows(rows: List<CatalogRow>, pinnedCount: Int, random: kotlin.random.Random): List<CatalogRow> {
+    val (services, others) = rows.partition { com.euthopiar.core.util.TmdbBridge.isStreamingServiceRow(it.title) }
+    val discovery = others.drop(pinnedCount).shuffled(random).map { row ->
+        if (row.items.size > 4) {
+            val offset = random.nextInt(row.items.size)
+            row.copy(items = row.items.drop(offset) + row.items.take(offset))
+        } else {
+            row
+        }
+    }
+    return services + others.take(pinnedCount) + discovery
 }
 
 internal fun classifyCatalogItem(item: MediaItem, rowTitle: String): HomeFilterTab {

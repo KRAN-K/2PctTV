@@ -84,6 +84,17 @@ fun buildSearchCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogD
             }
     }.distinctBy { it.key }
 
+private val SPORTS_WORDS = Regex(
+    "sports\\b|\\bsport|\\b(?:football|soccer|basketball|baseball|hockey|nfl|nba|wnba|nhl|mlb|mls|ncaa|ufc|mma|boxing|" +
+        "wrestling|wwe|cricket|rugby|tennis|golf|nascar|formula ?1|f1|live events?)\\b",
+    RegexOption.IGNORE_CASE
+)
+
+/** Sports rows belong on the Sports page, so Home leaves them out of what an add-on offers. */
+val HomeCatalogDefinition.isSports: Boolean
+    get() = type.equals("events", ignoreCase = true) ||
+        listOf(type, catalogId, catalogName, addonName).any { SPORTS_WORDS.containsMatchIn(it.replace('_', ' ').replace('-', ' ')) }
+
 private val UNITED_STATES_QUALIFIER = Regex("\\b(?:(?i:United\\s+States)|US)\\b")
 private val EMPTY_BRACKETS = Regex("\\(\\s*\\)|\\[\\s*]")
 private val DANGLING_PREPOSITION = Regex("\\s+(?:in|from|for|of)(?:\\s+the)?$", RegexOption.IGNORE_CASE)

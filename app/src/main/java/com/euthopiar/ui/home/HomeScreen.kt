@@ -720,7 +720,11 @@ fun HomeScreen(
                             if (topTenForTab.isNotEmpty()) {
                                 item(key = "universal_top_10", contentType = "top_10") {
                                     TopTenRow(
-                                        title = if (selectedTab == HomeFilterTab.ANIME) "Top 10 Anime today" else "Top 10 today",
+                                        title = when (selectedTab) {
+                                            HomeFilterTab.ANIME -> "Top 10 Anime today"
+                                            HomeFilterTab.TV_SHOWS -> "Top 10 TV shows today"
+                                            else -> "Top 10 movies today"
+                                        },
                                         items = topTenForTab,
                                         style = top10Style,
                                         sectionLabelStyle = sectionLabelStyle,

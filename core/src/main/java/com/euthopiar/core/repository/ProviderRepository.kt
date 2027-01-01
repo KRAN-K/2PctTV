@@ -6,6 +6,7 @@ import com.euthopiar.core.model.*
 import com.euthopiar.core.network.DohDns
 import com.euthopiar.core.registry.PluginRegistry
 import com.euthopiar.core.util.TmdbBridge
+import com.euthopiar.core.addons.isSports
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -177,7 +178,9 @@ open class ProviderRepository(
             tmdbRails
         } else {
             // Load subsequent Stremio catalog rails if TMDB rails have been exhausted
-            val stremioOffset = 6 + (offset - 38).coerceAtLeast(0)
+            val initial = TmdbBridge.INITIAL_PROGRESSIVE_RAIL_COUNT
+            val batches = (TmdbBridge.PROGRESSIVE_RAIL_DEFINITIONS.size - initial + limit - 1) / limit
+            val stremioOffset = 6 + (offset - (initial + batches * limit)).coerceAtLeast(0)
             fetchStremioCatalogRails(offset = stremioOffset, limit = limit)
         }
     }
@@ -206,7 +209,7 @@ open class ProviderRepository(
 
         if (readyAddons.isEmpty()) return@withContext emptyList()
 
-        val allDefs = com.euthopiar.core.addons.buildHomeCatalogDefinitions(readyAddons)
+        val allDefs = com.euthopiar.core.addons.buildHomeCatalogDefinitions(readyAddons).filterNot { it.isSports }
         val targetDefs = allDefs.drop(offset).take(limit)
         if (targetDefs.isEmpty()) return@withContext emptyList()
 
