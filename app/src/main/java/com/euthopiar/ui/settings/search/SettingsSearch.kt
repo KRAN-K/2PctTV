@@ -106,6 +106,17 @@ fun getAllSettingsSearchEntries(): List<SettingsSearchEntry> = listOf(
         icon = Icons.Outlined.Cable
     ),
 
+    // Home
+    SettingsSearchEntry(
+        id = "home_categories",
+        title = "Home categories",
+        description = "Choose which rows Home shows, and add your own",
+        category = SettingsCategory.General,
+        page = SettingsPage.HomeCategories,
+        keywords = listOf("home", "category", "categories", "rows", "netflix", "hbo", "genre", "hide", "add", "top 10"),
+        icon = Icons.Outlined.ViewAgenda
+    ),
+
     // Appearance
     SettingsSearchEntry(
         id = "catalog_region",

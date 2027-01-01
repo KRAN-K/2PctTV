@@ -7,14 +7,18 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.euthopiar.core.model.ContentRegionPreset
 import com.euthopiar.core.sync.supabase.SupabaseSession
+import com.euthopiar.core.util.HomeCategoryChoices
 import com.euthopiar.ui.longpress.LongPressSheetStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import java.io.IOException
+
+private val homeCategoriesJson = Json { ignoreUnknownKeys = true }
 
 val Context.preferencesDataStore: DataStore<Preferences> by preferencesDataStore(name = "euthopiar_settings")
 
@@ -124,6 +128,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val DEFAULT_SPORTS_FAVORITE_INITIALIZED = booleanPreferencesKey("default_sports_favorite_initialized")
         val SPORTS_TEAM_NOTIFICATIONS_ENABLED = booleanPreferencesKey("sports_team_notifications_enabled")
         val SPORTS_HOME_TOP_BAR_ENABLED = booleanPreferencesKey("sports_home_top_bar_enabled")
+        val HOME_CATEGORIES = stringPreferencesKey("home_categories")
         val SPORTS_ON_HOME = stringSetPreferencesKey("sports_on_home")
         val SPORTS_HOME_POPUP_LIVE = booleanPreferencesKey("sports_home_popup_live")
         val SPORTS_HOME_POPUP_UPCOMING = booleanPreferencesKey("sports_home_popup_upcoming")
@@ -475,6 +480,21 @@ class PreferencesRepository private constructor(private val context: Context) {
         .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
         .map { it[PreferencesKeys.SPORTS_ON_HOME] }
         .distinctUntilChanged()
+
+    val homeCategories: Flow<HomeCategoryChoices> = context.preferencesDataStore.data
+        .catch { exception -> if (exception is IOException) emit(emptyPreferences()) else throw exception }
+        .map { it.homeCategories() }
+        .distinctUntilChanged()
+
+    suspend fun updateHomeCategories(change: (HomeCategoryChoices) -> HomeCategoryChoices) {
+        context.preferencesDataStore.edit {
+            it[PreferencesKeys.HOME_CATEGORIES] = homeCategoriesJson.encodeToString(HomeCategoryChoices.serializer(), change(it.homeCategories()))
+        }
+    }
+
+    private fun Preferences.homeCategories(): HomeCategoryChoices = this[PreferencesKeys.HOME_CATEGORIES]?.let { saved ->
+        runCatching { homeCategoriesJson.decodeFromString(HomeCategoryChoices.serializer(), saved) }.getOrNull()
+    } ?: HomeCategoryChoices()
 
     suspend fun setSportsOnHome(sports: Set<String>) {
         context.preferencesDataStore.edit { it[PreferencesKeys.SPORTS_ON_HOME] = sports }
@@ -1899,6 +1919,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         prefs[PreferencesKeys.SECTION_LABEL_STYLE]?.let { result["section_label_style"] = it }
         prefs[PreferencesKeys.LONG_PRESS_STYLE]?.let { result["long_press_style"] = it }
         prefs[PreferencesKeys.CONTENT_REGION_PRESET]?.let { result["content_region_preset"] = it }
+        prefs[PreferencesKeys.HOME_CATEGORIES]?.let { result["home_categories"] = it }
         prefs[PreferencesKeys.AMOLED_MODE]?.let { result["amoled_mode"] = it.toString() }
         prefs[PreferencesKeys.UI_BLUR_ENABLED]?.let { result["ui_blur_enabled"] = it.toString() }
         prefs[PreferencesKeys.GLASS_STYLE]?.let { result["glass_style"] = it }
@@ -1949,6 +1970,7 @@ class PreferencesRepository private constructor(private val context: Context) {
                 prefs[PreferencesKeys.CONTENT_REGION_PRESET] = presetId
                 com.euthopiar.core.util.TmdbBridge.activeRegionPreset = ContentRegionPreset.fromId(presetId)
             }
+            settings["home_categories"]?.let { prefs[PreferencesKeys.HOME_CATEGORIES] = it }
             settings["amoled_mode"]?.toBooleanStrictOrNull()?.let { prefs[PreferencesKeys.AMOLED_MODE] = it }
             settings["ui_blur_enabled"]?.toBooleanStrictOrNull()?.let { prefs[PreferencesKeys.UI_BLUR_ENABLED] = it }
             settings["glass_style"]?.let { prefs[PreferencesKeys.GLASS_STYLE] = it }

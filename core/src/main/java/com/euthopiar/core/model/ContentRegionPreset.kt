@@ -26,6 +26,9 @@ enum class ContentRegionPreset(
     SOUTH_KOREA("kr", "International", "South Korea", "K-Dramas & Korean cinema", "KR", "KR", "ko", "South Korea"),
     JAPAN("jp", "International", "Japan", "Japanese cinema, anime & live-action", "JP", "JP", "ja", "Japan");
 
+    /** Home adds streaming services, more rows while scrolling and add-on rows to these regions' own rows. */
+    val hasStreamingServices: Boolean get() = this == GLOBAL || this == UNITED_STATES
+
     val isIndianRegion: Boolean get() = regionCode == "IN" || countryGroup.startsWith("India")
 
     /** Region word placed before section names; blank for the default region, which needs no qualifier. */
