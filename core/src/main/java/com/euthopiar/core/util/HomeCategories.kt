@@ -7,12 +7,19 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CustomCategory(val title: String, val path: String)
 
-/** Which Home rows somebody turned off, by title, and the ones they added. */
+/** Which Home rows somebody turned off, by title, the ones they added and the order they chose. */
 @Serializable
 data class HomeCategoryChoices(
     val hidden: Set<String> = emptySet(),
-    val custom: List<CustomCategory> = emptyList()
+    val custom: List<CustomCategory> = emptyList(),
+    /** Every row's title in the order somebody put them in. Empty means the usual order. */
+    val order: List<String> = emptyList()
 ) {
+    private val ranks: Map<String, Int> by lazy { order.withIndex().associate { it.value to it.index } }
+
+    /** Where [title] goes in [order]. Rows that came later, such as a new add-on's, go last. */
+    fun rank(title: String): Int = ranks[title] ?: Int.MAX_VALUE
+
     val visibleCustom: List<CustomCategory> get() = custom.filter { it.title !in hidden }
 }
 
@@ -98,7 +105,22 @@ data class CategoryRequest(
     }
 }
 
-/** Titles of the rows Home can show by itself for [preset], without repeats, in the order it loads them. */
+/**
+ * All of [titles], which are in their usual order, in the order somebody chose.
+ * Titles that aren't in that order yet go last.
+ */
+fun HomeCategoryChoices.arrange(titles: List<String>): List<String> = titles.distinct().sortedBy(::rank)
+
+/** Moves [title] by [steps] among the rows that are turned on. Hidden rows keep their places. */
+fun moveHomeRow(all: List<String>, hidden: Set<String>, title: String, steps: Int): List<String> {
+    val shown = all.filter { it !in hidden }
+    val from = shown.indexOf(title)
+    if (from < 0) return all
+    val moved = shown.toMutableList().apply { add((from + steps).coerceIn(shown.indices), removeAt(from)) }.iterator()
+    return all.map { if (it in hidden) it else moved.next() }
+}
+
+/** Titles of the rows Home can show by itself for [preset], without repeats. */
 fun builtInHomeCategories(preset: ContentRegionPreset): List<String> {
     val core = TmdbBridge.buildRegionalCoreFeeds(preset, "", "").map { it.title }
     return (core + TmdbBridge.rails(preset).map { it.first }).distinct()

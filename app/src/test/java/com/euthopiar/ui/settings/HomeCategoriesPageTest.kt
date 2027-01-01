@@ -69,6 +69,28 @@ class HomeCategoriesPageTest {
         waitFor { it.hidden.isEmpty() }
     }
 
+    @Test fun `rows can be moved and put back`() {
+        open()
+        compose.onNodeWithText("Change the order").performClick()
+        compose.onNodeWithContentDescription("Move HBO Shows up", substring = true).performScrollTo().press()
+        waitFor { it.order.indexOf("HBO Shows") in 0 until it.order.indexOf("Netflix Shows") }
+        compose.onNodeWithContentDescription("Move Cinemax Shows to the top", substring = true).performScrollTo().press()
+        waitFor { it.order.first() == "Cinemax Shows" }
+        compose.onNodeWithContentDescription("Move Cinemax Shows down", substring = true).performScrollTo().press()
+        waitFor { it.order.take(2) == listOf("Top 10 today", "Cinemax Shows") }
+        shot("categories-order")
+        compose.onNodeWithText("Use the usual order").performScrollTo().press()
+        waitFor { it.order.isEmpty() }
+    }
+
+    @Config(qualifiers = "w384dp-h854dp-port-xhdpi")
+    @Test fun `the order list fits a phone`() {
+        open()
+        compose.onNodeWithText("Change the order").performClick()
+        compose.onNodeWithText("Paramount+ Shows").performScrollTo().assertIsDisplayed()
+        shot("categories-order-phone")
+    }
+
     @Test fun `a category can be added and removed`() {
         open()
         compose.onNodeWithText("Add a category").performClick()

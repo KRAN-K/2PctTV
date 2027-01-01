@@ -181,9 +181,7 @@ open class ProviderRepository(
             tmdbRails
         } else {
             // Load subsequent Stremio catalog rails if TMDB rails have been exhausted
-            val initial = TmdbBridge.INITIAL_PROGRESSIVE_RAIL_COUNT
-            val batches = ((TmdbBridge.visibleRails().size - initial).coerceAtLeast(0) + limit - 1) / limit
-            val stremioOffset = 6 + (offset - (initial + batches * limit)).coerceAtLeast(0)
+            val stremioOffset = 6 + (offset - TmdbBridge.lastRailOffset(limit)).coerceAtLeast(0)
             fetchStremioCatalogRails(offset = stremioOffset, limit = limit)
         }
     }
@@ -214,6 +212,7 @@ open class ProviderRepository(
 
         val allDefs = com.euthopiar.core.addons.buildHomeCatalogDefinitions(readyAddons)
             .filterNot { it.isSports || it.defaultTitle in TmdbBridge.homeCategories.hidden }
+            .sortedBy { TmdbBridge.homeCategories.rank(it.defaultTitle) }
         val targetDefs = allDefs.drop(offset).take(limit)
         if (targetDefs.isEmpty()) return@withContext emptyList()
 

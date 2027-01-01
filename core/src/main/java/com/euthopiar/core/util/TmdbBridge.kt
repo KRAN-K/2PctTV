@@ -2160,9 +2160,36 @@ object TmdbBridge {
         return (STREAMING_SERVICE_RAILS + later + PROGRESSIVE_RAIL_DEFINITIONS).distinctBy { it.first }.filter { it.first !in first }
     }
 
-    /** [rails] without those somebody turned off. */
-    fun visibleRails(preset: ContentRegionPreset = activeRegionPreset): List<Pair<String, String>> =
-        homeCategories.hidden.let { hidden -> rails(preset).filter { it.first !in hidden } }
+    /** Home's rows without the hidden ones: those that load at once, then those that load while scrolling. */
+    internal fun homeFeeds(
+        preset: ContentRegionPreset = activeRegionPreset,
+        today: String = java.time.LocalDate.now().toString(),
+        apiKey: String = DEFAULT_API_KEY
+    ): Pair<List<FeedDef>, List<FeedDef>> {
+        val choices = homeCategories
+        val core = buildRegionalCoreFeeds(preset, today, apiKey)
+        val regional = core.associateBy { it.title }
+        val first = firstCoreFeeds(preset, today, apiKey).filter { it.title !in choices.hidden } +
+            choices.visibleCustom.map {
+                FeedDef(title = it.title, url = appendApiKey(BASE_URL + it.path, apiKey), eyebrow = "MY CATEGORY")
+            }
+        val rails = rails(preset).filter { it.first !in choices.hidden }.map { (title, url) ->
+            regional[title] ?: FeedDef(title = title, url = appendApiKey(url, apiKey), eyebrow = deriveProgressiveEyebrow(title))
+        }
+        val now = first + rails.take(INITIAL_PROGRESSIVE_RAIL_COUNT)
+        val later = rails.drop(INITIAL_PROGRESSIVE_RAIL_COUNT)
+        if (choices.order.isEmpty()) return now to later
+        // Somebody's own order also decides what loads first.
+        val ordered = (now + later).sortedBy { choices.rank(it.title) }
+        return ordered.take(now.size) to ordered.drop(now.size)
+    }
+
+    /** Titles that are still to load once scrolling has reached [offset]. */
+    fun pendingHomeRows(offset: Int): List<String> =
+        homeFeeds().second.drop((offset - INITIAL_PROGRESSIVE_RAIL_COUNT).coerceAtLeast(0)).map { it.title }
+
+    /** The offset after which every row of the title server has been asked for. */
+    fun lastRailOffset(limit: Int): Int = INITIAL_PROGRESSIVE_RAIL_COUNT + (homeFeeds().second.size + limit - 1) / limit * limit
 
     /**
      * Turns what somebody picked into a category, after checking that it finds something.
@@ -2353,21 +2380,7 @@ object TmdbBridge {
         val todayStr = today.toString()
 
         val choices = homeCategories
-        val coreFeeds = firstCoreFeeds(preset, todayStr, apiKey).filter { it.title !in choices.hidden } +
-            choices.visibleCustom.map {
-                FeedDef(title = it.title, url = appendApiKey(BASE_URL + it.path, apiKey), eyebrow = "MY CATEGORY")
-            }
-
-        val allFeeds: List<FeedDef> = if (preset.hasStreamingServices) {
-            val discoverFeeds = visibleRails(preset).take(INITIAL_PROGRESSIVE_RAIL_COUNT).map { (title, url) ->
-                val fullUrl = appendApiKey(url, apiKey)
-                val eyebrow = deriveProgressiveEyebrow(title)
-                FeedDef(title = title, url = fullUrl, resolveLogos = false, eyebrow = eyebrow, subtitle = null)
-            }
-            coreFeeds + discoverFeeds
-        } else {
-            coreFeeds
-        }
+        val allFeeds = homeFeeds(preset, todayStr, apiKey).first
 
         val result = try {
             coroutineScope {
@@ -2582,22 +2595,20 @@ object TmdbBridge {
         if (!activeRegionPreset.hasStreamingServices) {
             return@withContext emptyList()
         }
-        val targets = visibleRails().drop(offset).take(limit)
+        val targets = homeFeeds(apiKey = apiKey).second.drop((offset - INITIAL_PROGRESSIVE_RAIL_COUNT).coerceAtLeast(0)).take(limit)
         if (targets.isEmpty()) return@withContext emptyList()
         coroutineScope {
-            targets.map { (title, url) ->
+            targets.map { feed ->
                 async {
-                    val fullUrl = appendApiKey(url, apiKey)
-                    val eyebrow = deriveProgressiveEyebrow(title)
                     fetchCatalogRow(
                         client = client,
-                        title = title,
-                        url = fullUrl,
+                        title = feed.title,
+                        url = feed.url,
                         providerName = "tmdb",
                         resolveLogos = false,
                         apiKey = apiKey,
-                        eyebrow = eyebrow,
-                        subtitle = null
+                        eyebrow = feed.eyebrow,
+                        subtitle = feed.subtitle
                     )
                 }
             }.awaitAll().filterNotNull()
