@@ -141,6 +141,25 @@ class HomeSportsScreenTest {
         SingletonImageLoader.reset()
     }
 
+    @Test
+    fun `Home follows the order somebody chose`() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val settings = com.euthopiar.data.preferences.PreferencesRepository.getInstance(app)
+        kotlinx.coroutines.runBlocking { settings.updateHomeCategories { it.copy(order = listOf("Movie shelf 7", "Top 10 today", "Popular Series", "Movie shelf 2")) } }
+        try {
+            val home = HomeViewModel(app, FakeCatalog())
+            show { HomeScreen(onMediaClick = {}, onNavigateToSports = {}, viewModel = home) }
+            waitForText("Movie shelf 7")
+            screenshot("home_own_order")
+            compose.waitUntil(20_000) { home.uiState.value is HomeUiState.Success }
+            val rows = (home.uiState.value as HomeUiState.Success).filteredRows.map { it.title }
+            assertEquals(listOf("Movie shelf 7", "Popular Series", "Movie shelf 2"), rows.take(3))
+            assertEquals(12, (home.uiState.value as HomeUiState.Success).catalogRows.size)
+        } finally {
+            kotlinx.coroutines.runBlocking { settings.updateHomeCategories { com.euthopiar.core.util.HomeCategoryChoices() } }
+        }
+    }
+
     private fun waitForText(text: String) = try {
         compose.waitUntil(20_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     } catch (timeout: Throwable) {

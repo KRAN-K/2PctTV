@@ -85,6 +85,32 @@ class HomeCategoriesTest {
     }
 
     @Test
+    fun `a chosen order decides what loads first`() {
+        val preset = ContentRegionPreset.fromId(null)
+        val usual = TmdbBridge.homeFeeds(preset)
+        val last = usual.second.last().title
+        TmdbBridge.homeCategories = HomeCategoryChoices(order = listOf(last, "Hulu Shows", "Popular Movies"))
+        val (first, later) = TmdbBridge.homeFeeds(preset)
+        assertEquals(listOf(last, "Hulu Shows", "Popular Movies"), first.take(3).map { it.title })
+        assertEquals(usual.first.size, first.size)
+        assertEquals((usual.first + usual.second).map { it.title }.toSet(), (first + later).map { it.title }.toSet())
+    }
+
+    @Test
+    fun `moving a row skips the hidden ones and stops at the ends`() {
+        val rows = listOf("A", "B", "C", "D")
+        assertEquals(listOf("C", "B", "A", "D"), moveHomeRow(rows, setOf("B"), "C", -1))
+        assertEquals(listOf("D", "A", "B", "C"), moveHomeRow(rows, emptySet(), "D", -99))
+        assertEquals(rows, moveHomeRow(rows, emptySet(), "D", 1))
+        assertEquals(rows, moveHomeRow(rows, emptySet(), "gone", 1))
+    }
+
+    @Test
+    fun `rows that came later go last`() {
+        assertEquals(listOf("C", "A", "B"), HomeCategoryChoices(order = listOf("C", "A")).arrange(listOf("A", "B", "C")))
+    }
+
+    @Test
     fun `the default region shows streaming services on the first screen`() {
         val preset = ContentRegionPreset.fromId(null)
         val rows = runBlocking { TmdbBridge.fetchHomeCatalog(server { """{"results":[{"id":1,"title":"A"}]}""" }, preset) }.map { it.title }

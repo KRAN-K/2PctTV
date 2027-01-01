@@ -38,6 +38,11 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
+import com.euthopiar.core.addons.AddonBehaviorHints
+import com.euthopiar.core.addons.AddonManifest
+import com.euthopiar.core.addons.AddonRepository
+import com.euthopiar.core.addons.AddonsUiState
+import com.euthopiar.core.addons.ManagedAddon
 import com.euthopiar.R
 import com.euthopiar.core.model.CatalogRow
 import com.euthopiar.core.model.CastMember
@@ -397,7 +402,23 @@ class TvRemoteTest {
         repeat(rights) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
     }
-    @Test fun remoteReachesAddons() = reachesEverythingOn("settings/plugins", first = pluginTab(1))
+    /** Two add-ons with every button, in place of the real ones, whose buttons appear whenever their server answers. */
+    private fun giveFixedAddons() {
+        val repository = AddonRepository.getInstance(context)
+        waitUntil("the saved add-ons to load") { ShadowLooper.idleMainLooper(20, TimeUnit.MILLISECONDS); repository.uiState.value.addons.isNotEmpty() }
+        @Suppress("UNCHECKED_CAST")
+        val state = AddonRepository::class.java.getDeclaredField("_uiState").apply { isAccessible = true }.get(repository) as MutableStateFlow<AddonsUiState>
+        state.value = AddonsUiState(addons = listOf("One", "Two").map { name ->
+            ManagedAddon(
+                manifestUrl = "https://$name.invalid/manifest.json", userSetName = "Add-on $name",
+                manifest = AddonManifest(id = name, name = name, behaviorHints = AddonBehaviorHints(configurable = true))
+            )
+        })
+    }
+    @Test fun remoteReachesAddons() = reachesEverythingOn("settings/plugins", first = {
+        giveFixedAddons()
+        pluginTab(1)()
+    })
     @Test fun remoteReachesScrapers() = reachesEverythingOn("settings/plugins", first = pluginTab(2))
     @Test fun remoteReachesSports() = reachesEverythingOn("sports")
     @Test fun remoteReachesDetails() = reachesEverythingOn("details/1?provider=x&type=TV_SERIES&title=A%20show") {

@@ -10,6 +10,7 @@ import com.euthopiar.core.model.CatalogRow
 import com.euthopiar.core.model.MediaItem
 import com.euthopiar.core.repository.ProviderRepository
 import com.euthopiar.core.util.AppSessionManager
+import com.euthopiar.core.util.HomeCategoryChoices
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -60,6 +62,7 @@ sealed interface HomeUiState {
     ) : HomeUiState
 }
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class HomeViewModel(
     application: Application,
     private val repository: ProviderRepository
@@ -76,8 +79,8 @@ class HomeViewModel(
     val top10Style: StateFlow<com.euthopiar.data.preferences.Top10Style> = preferencesRepository.top10Style
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.euthopiar.data.preferences.Top10Style.PosterTinted)
 
-    val hiddenCategories: StateFlow<Set<String>> = preferencesRepository.homeCategories.map { it.hidden }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    val homeCategories: StateFlow<HomeCategoryChoices> = preferencesRepository.homeCategories
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeCategoryChoices())
 
     val sectionLabelStyle: StateFlow<com.euthopiar.data.preferences.SectionLabelStyle> = preferencesRepository.sectionLabelStyle
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.euthopiar.data.preferences.SectionLabelStyle.AccentBar)
@@ -338,7 +341,10 @@ class HomeViewModel(
         )
     }
 
-    private fun filterRowsForTab(tab: HomeFilterTab, rows: List<CatalogRow>): List<CatalogRow> {
+    private fun filterRowsForTab(tab: HomeFilterTab, allRows: List<CatalogRow>): List<CatalogRow> {
+        val bridge = com.euthopiar.core.util.TmdbBridge
+        val rows = if (bridge.homeCategories.order.isEmpty() || !hasMoreRails) allRows
+            else rowsInReach(allRows, bridge.homeCategories, bridge.pendingHomeRows(progressiveOffset))
         return when (tab) {
             HomeFilterTab.ALL -> rows
             HomeFilterTab.TRENDING -> {
@@ -378,11 +384,13 @@ class HomeViewModel(
 
     init {
         var lastPluginName: String? = null
+        var categoriesSeen = false
         viewModelScope.launch {
             combine(
                 repository.activePlugin,
                 preferencesRepository.contentRegionPreset,
-                preferencesRepository.homeCategories
+                // Every tap on the Home categories page saves. Reload once the taps stop.
+                preferencesRepository.homeCategories.debounce { if (categoriesSeen) 1_500L else 0L.also { categoriesSeen = true } }
             ) { plugin, preset, categories ->
                 Triple(plugin.name, preset, categories)
             }.collect { (pluginName, preset, categories) ->
@@ -489,10 +497,14 @@ class HomeViewModel(
                 val newRails = repository.getProgressiveHomeRails(progressiveOffset, limit)
                 if (newRails.isNotEmpty()) {
                     progressiveOffset += limit
-                    rawCatalogRows = deduplicateCatalogRows(rawCatalogRows + newRails)
+                    rawCatalogRows = orderHomeRows(
+                        deduplicateCatalogRows(rawCatalogRows + newRails),
+                        com.euthopiar.core.util.TmdbBridge.homeCategories
+                    )
                     updateSuccessState()
                 } else {
                     hasMoreRails = false
+                    updateSuccessState()
                 }
             } catch (e: Exception) {
                 android.util.Log.w("HomeViewModel", "Failed to load progressive rails: ${e.message}")
@@ -604,9 +616,10 @@ class HomeViewModel(
                 }
 
                 // 5. Streaming services first, then regional/core rows pinned at the top; permute secondary discovery rows and rotate item offsets
-                val processedRows = arrangeHomeRows(
+                val choices = com.euthopiar.core.util.TmdbBridge.homeCategories
+                val processedRows = if (choices.order.isNotEmpty()) orderHomeRows(rows, choices) else arrangeHomeRows(
                     rows, pinnedCoreCount, providerRandom,
-                    added = com.euthopiar.core.util.TmdbBridge.homeCategories.visibleCustom.map { it.title }.toSet()
+                    added = choices.visibleCustom.map { it.title }.toSet()
                 )
 
                 val enrichedRows = processedRows.map { row ->
@@ -685,6 +698,28 @@ class HomeViewModel(
             }
     }
 }
+
+/** Puts [rows] in the order somebody chose, if they chose one. */
+internal fun orderHomeRows(rows: List<CatalogRow>, choices: HomeCategoryChoices): List<CatalogRow> =
+    if (choices.order.isEmpty()) rows else rows.sortedBy { choices.rank(it.title) }
+
+/**
+ * Leaves out rows that belong below ones still [pending], so that nothing is slipped in above
+ * what somebody is looking at. They appear once scrolling gets there.
+ */
+internal fun rowsInReach(rows: List<CatalogRow>, choices: HomeCategoryChoices, pending: List<String>): List<CatalogRow> {
+    val next = pending.minOfOrNull(choices::rank) ?: return rows
+    return rows.filter { choices.rank(it.title) <= next }.ifEmpty { rows }
+}
+
+/**
+ * Where Home's own rows go among the [rows] somebody ordered: each with the number of rows above it.
+ * In the usual order they are all at the top.
+ */
+internal fun placeOwnRows(rows: List<String>, choices: HomeCategoryChoices): List<Pair<String, Int>> =
+    HomeRows.ALL.sortedBy(choices::rank).map { own ->
+        own to if (choices.order.isEmpty()) 0 else rows.count { choices.rank(it) < choices.rank(own) }
+    }
 
 /**
  * Puts the streaming services first in their own fixed order, then the rows somebody [added], then the [pinnedCount] core rows.

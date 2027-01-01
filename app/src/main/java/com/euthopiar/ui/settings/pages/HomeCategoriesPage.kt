@@ -5,19 +5,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -36,7 +40,9 @@ import com.euthopiar.core.util.CategoryService
 import com.euthopiar.core.util.CustomCategory
 import com.euthopiar.core.util.HomeCategoryChoices
 import com.euthopiar.core.util.TmdbBridge
+import com.euthopiar.core.util.arrange
 import com.euthopiar.core.util.builtInHomeCategories
+import com.euthopiar.core.util.moveHomeRow
 import com.euthopiar.data.preferences.PreferencesRepository
 import com.euthopiar.ui.home.HomeRows
 import com.euthopiar.ui.settings.components.OpenSettingsSectionHeader
@@ -49,7 +55,7 @@ import com.euthopiar.ui.theme.TextSecondary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val ownRows = listOf(HomeRows.TOP_TEN, HomeRows.CONTINUE_WATCHING, HomeRows.MY_LIST)
+private val ownRows = HomeRows.ALL
 private val decades = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950)
 private const val MAX_ADDED = 12
 
@@ -77,6 +83,16 @@ fun HomeCategoriesPage(
     // Home needs at least one row that always has titles in it.
     val shown = builtIn.count { it !in choices.hidden } + choices.visibleCustom.size
 
+    // Where each row is when nobody has moved anything.
+    val usualOrder = builtIn.partition(TmdbBridge::isStreamingServiceRow).let { (services, others) ->
+        ownRows + services + choices.custom.map { it.title } + others + addOnRows
+    }
+    var ordering by remember { mutableStateOf(false) }
+
+    fun move(title: String, steps: Int) {
+        scope.launch { settings.updateHomeCategories { it.copy(order = moveHomeRow(it.arrange(usualOrder), it.hidden, title, steps)) } }
+    }
+
     fun show(title: String, visible: Boolean) {
         scope.launch { settings.updateHomeCategories { it.copy(hidden = if (visible) it.hidden - title else it.hidden + title) } }
     }
@@ -94,7 +110,7 @@ fun HomeCategoriesPage(
 
     SettingsScaffold(title = "Home categories", onBack = onBack, modifier = modifier, scrollState = scroll) {
         Text(
-            "Turn off the rows you don't want on Home, or add your own. Changes save by themselves.",
+            "Turn off the rows you don't want on Home, put them in your own order, or add new ones. Changes save by themselves.",
             style = AppTypography.bodyLarge,
             color = TextSecondary
         )
@@ -105,13 +121,29 @@ fun HomeCategoriesPage(
         ) {
             SettingsPillButton(
                 text = if (adding) "Cancel" else "Add a category",
-                isSolidWhite = !adding,
+                isSolidWhite = !adding && !ordering,
                 onClick = {
+                    ordering = false
                     message = if (!adding && choices.custom.size >= MAX_ADDED) "You have $MAX_ADDED already. Remove one to add another." else null
                     adding = !adding && message == null
                 }
             )
-            if (choices.hidden.isNotEmpty()) {
+            SettingsPillButton(
+                text = if (ordering) "Done" else "Change the order",
+                isSolidWhite = ordering,
+                onClick = {
+                    adding = false
+                    message = null
+                    ordering = !ordering
+                }
+            )
+            if (ordering && choices.order.isNotEmpty()) {
+                SettingsPillButton(
+                    text = "Use the usual order",
+                    onClick = { scope.launch { settings.updateHomeCategories { it.copy(order = emptyList()) } } }
+                )
+            }
+            if (!ordering && choices.hidden.isNotEmpty()) {
                 SettingsPillButton(
                     text = "Show everything",
                     onClick = { scope.launch { settings.updateHomeCategories { it.copy(hidden = emptySet()) } } }
@@ -124,12 +156,29 @@ fun HomeCategoriesPage(
                 taken = { title -> (builtIn + addOnRows + ownRows + choices.custom.map { it.title }).any { it.equals(title, ignoreCase = true) } },
                 create = create,
                 onAdded = { category ->
-                    scope.launch { settings.updateHomeCategories { it.copy(custom = it.custom + category, hidden = it.hidden - category.title) } }
+                    scope.launch { settings.updateHomeCategories { it.copy(
+                                custom = it.custom + category,
+                                hidden = it.hidden - category.title,
+                                // Once somebody has their own order, a new row starts at the top of it.
+                                order = if (it.order.isEmpty()) it.order else listOf(category.title) + it.order
+                            )
+                        }
+                    }
                     message = "Added ${category.title}."
                     adding = false
                     scope.launch { scroll.scrollTo(0) }
                 }
             )
+        }
+
+        if (ordering) {
+            OpenSettingsSectionHeader(title = "Home, from top to bottom")
+            val shownRows = choices.arrange(usualOrder).filter { it !in choices.hidden }
+            shownRows.forEachIndexed { index, title ->
+                key(title) { OrderRow(index + 1, title, onMove = { steps -> move(title, steps) }) }
+            }
+            Spacer(Modifier.height(32.dp))
+            return@SettingsScaffold
         }
 
         if (choices.custom.isNotEmpty()) {
@@ -142,7 +191,13 @@ fun HomeCategoriesPage(
                     modifier = Modifier.semantics { contentDescription = "Remove ${category.title}" },
                     onClick = {
                         message = "Removed ${category.title}."
-                        scope.launch { settings.updateHomeCategories { it.copy(custom = it.custom - category, hidden = it.hidden - category.title) } }
+                        scope.launch { settings.updateHomeCategories { it.copy(
+                                    custom = it.custom - category,
+                                    hidden = it.hidden - category.title,
+                                    order = it.order - category.title
+                                )
+                            }
+                        }
                     }
                 )
             }
@@ -166,6 +221,26 @@ fun HomeCategoriesPage(
         }
         Spacer(Modifier.height(32.dp))
     }
+}
+
+@Composable
+private fun OrderRow(place: Int, title: String, onMove: (Int) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) {
+        Text("$place", style = AppTypography.bodyMedium, color = TextSecondary, modifier = Modifier.width(28.dp))
+        Text(title, style = AppTypography.bodyLarge, color = EuthopiarColors.TextWhite96, modifier = Modifier.weight(1f))
+        MoveButton("Top", "Move $title to the top") { onMove(-place) }
+        MoveButton("↑", "Move $title up") { onMove(-1) }
+        MoveButton("↓", "Move $title down") { onMove(1) }
+    }
+}
+
+@Composable
+private fun MoveButton(text: String, description: String, onClick: () -> Unit) {
+    SettingsPillButton(text = text, onClick = onClick, modifier = Modifier.semantics { contentDescription = description })
 }
 
 @Composable

@@ -142,7 +142,8 @@ fun HomeScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val isProgressiveLoading by viewModel.isProgressiveLoading.collectAsState()
     val isAnimeLoading by viewModel.isAnimeLoading.collectAsState()
-    val hiddenCategories by viewModel.hiddenCategories.collectAsState()
+    val homeCategories by viewModel.homeCategories.collectAsState()
+    val hiddenCategories = homeCategories.hidden
     val isSportsLoading by viewModel.isSportsLoading.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var quickActionItem by remember { mutableStateOf<MediaItem?>(null) }
@@ -718,103 +719,109 @@ fun HomeScreen(
                             }
 
                             // 3. Universal TMDB Top 10 today Row
-                            if (topTenForTab.isNotEmpty()) {
-                                item(key = "universal_top_10", contentType = "top_10") {
-                                    TopTenRow(
-                                        title = when (selectedTab) {
-                                            HomeFilterTab.ANIME -> "Top 10 Anime today"
-                                            HomeFilterTab.TV_SHOWS -> "Top 10 TV shows today"
-                                            else -> "Top 10 movies today"
-                                        },
-                                        items = topTenForTab,
-                                        style = top10Style,
-                                        sectionLabelStyle = sectionLabelStyle,
-                                        subtitle = "Updated daily",
-                                        eyebrow = "This week",
-                                        onItemClick = { onMediaClick(it) },
-                                        onItemLongClick = { quickActionItem = it },
-                                        modifier = Modifier.gpuStaggeredEntrance(
-                                            key = "top_10_$selectedTab",
-                                            index = 2,
-                                            revealedKeys = revealedRowKeys
+                            val showTopTen = {
+                                if (topTenForTab.isNotEmpty()) {
+                                    item(key = "universal_top_10", contentType = "top_10") {
+                                        TopTenRow(
+                                            title = when (selectedTab) {
+                                                HomeFilterTab.ANIME -> "Top 10 Anime today"
+                                                HomeFilterTab.TV_SHOWS -> "Top 10 TV shows today"
+                                                else -> "Top 10 movies today"
+                                            },
+                                            items = topTenForTab,
+                                            style = top10Style,
+                                            sectionLabelStyle = sectionLabelStyle,
+                                            subtitle = "Updated daily",
+                                            eyebrow = "This week",
+                                            onItemClick = { onMediaClick(it) },
+                                            onItemLongClick = { quickActionItem = it },
+                                            modifier = Modifier.gpuStaggeredEntrance(
+                                                key = "top_10_$selectedTab",
+                                                index = 2,
+                                                revealedKeys = revealedRowKeys
+                                            )
                                         )
-                                    )
+                                    }
                                 }
                             }
 
                             // 3. Continue Watching Row
-                            if (continueWatching.isNotEmpty() && HomeRows.CONTINUE_WATCHING !in hiddenCategories) {
-                                item(key = "continue_watching", contentType = "continue_watching") {
-                                    ContinueWatchingRow(
-                                        items = continueWatching,
-                                        sectionLabelStyle = sectionLabelStyle,
-                                        onItemClick = { item ->
-                                            if (onContinueWatchingClick != null) {
-                                                onContinueWatchingClick(item)
-                                            } else {
-                                                val type = if (item.seasonNumber != null) {
-                                                    com.euthopiar.core.model.MediaType.TV_SERIES
+                            val showContinueWatching = {
+                                if (continueWatching.isNotEmpty() && HomeRows.CONTINUE_WATCHING !in hiddenCategories) {
+                                    item(key = "continue_watching", contentType = "continue_watching") {
+                                        ContinueWatchingRow(
+                                            items = continueWatching,
+                                            sectionLabelStyle = sectionLabelStyle,
+                                            onItemClick = { item ->
+                                                if (onContinueWatchingClick != null) {
+                                                    onContinueWatchingClick(item)
                                                 } else {
-                                                    com.euthopiar.core.model.MediaType.MOVIE
-                                                }
-                                                onMediaClick(
-                                                    MediaItem(
-                                                        id = item.mediaId,
-                                                        title = item.title,
-                                                        url = "",
-                                                        posterUrl = item.posterUrl,
-                                                        backdropUrl = item.backdropUrl,
-                                                        type = type
+                                                    val type = if (item.seasonNumber != null) {
+                                                        com.euthopiar.core.model.MediaType.TV_SERIES
+                                                    } else {
+                                                        com.euthopiar.core.model.MediaType.MOVIE
+                                                    }
+                                                    onMediaClick(
+                                                        MediaItem(
+                                                            id = item.mediaId,
+                                                            title = item.title,
+                                                            url = "",
+                                                            posterUrl = item.posterUrl,
+                                                            backdropUrl = item.backdropUrl,
+                                                            type = type
+                                                        )
                                                     )
-                                                )
-                                            }
-                                        },
-                                        onDeleteItem = { item ->
-                                            viewModel.removeFromContinueWatchingWithUndo(item.id) { undo ->
-                                                snackbarController.show(
-                                                    message = "Removed from Continue Watching",
-                                                    actionLabel = "Undo",
-                                                    durationMillis = 5000L
-                                                ) { undo() }
-                                            }
-                                        },
-                                        onClearAll = {
-                                            viewModel.clearContinueWatchingWithUndo { undo ->
-                                                snackbarController.show(
-                                                    message = "Cleared Continue Watching",
-                                                    actionLabel = "Undo",
-                                                    durationMillis = 5000L
-                                                ) { undo() }
-                                            }
-                                        },
-                                        modifier = Modifier.gpuStaggeredEntrance(
-                                            key = "persistent_continue_watching",
-                                            index = 0,
-                                            revealedKeys = revealedRowKeys
+                                                }
+                                            },
+                                            onDeleteItem = { item ->
+                                                viewModel.removeFromContinueWatchingWithUndo(item.id) { undo ->
+                                                    snackbarController.show(
+                                                        message = "Removed from Continue Watching",
+                                                        actionLabel = "Undo",
+                                                        durationMillis = 5000L
+                                                    ) { undo() }
+                                                }
+                                            },
+                                            onClearAll = {
+                                                viewModel.clearContinueWatchingWithUndo { undo ->
+                                                    snackbarController.show(
+                                                        message = "Cleared Continue Watching",
+                                                        actionLabel = "Undo",
+                                                        durationMillis = 5000L
+                                                    ) { undo() }
+                                                }
+                                            },
+                                            modifier = Modifier.gpuStaggeredEntrance(
+                                                key = "persistent_continue_watching",
+                                                index = 0,
+                                                revealedKeys = revealedRowKeys
+                                            )
                                         )
-                                    )
+                                    }
                                 }
                             }
 
                             // 3.5 My List / Watchlist Row
-                            if (watchlistItems.isNotEmpty() && HomeRows.MY_LIST !in hiddenCategories) {
-                                item(key = "watchlist_row", contentType = "watchlist") {
-                                    ContentRow(
-                                        row = com.euthopiar.core.model.CatalogRow(
-                                            title = "My List",
-                                            items = watchlistItems,
-                                            subtitle = "Your saved movies & shows",
-                                            eyebrow = "Watchlist"
-                                        ),
-                                        sectionLabelStyle = sectionLabelStyle,
-                                        onItemClick = { onMediaClick(it) },
-                                        onItemLongClick = { quickActionItem = it },
-                                        modifier = Modifier.gpuStaggeredEntrance(
-                                            key = "persistent_watchlist",
-                                            index = 1,
-                                            revealedKeys = revealedRowKeys
+                            val showMyList = {
+                                if (watchlistItems.isNotEmpty() && HomeRows.MY_LIST !in hiddenCategories) {
+                                    item(key = "watchlist_row", contentType = "watchlist") {
+                                        ContentRow(
+                                            row = com.euthopiar.core.model.CatalogRow(
+                                                title = "My List",
+                                                items = watchlistItems,
+                                                subtitle = "Your saved movies & shows",
+                                                eyebrow = "Watchlist"
+                                            ),
+                                            sectionLabelStyle = sectionLabelStyle,
+                                            onItemClick = { onMediaClick(it) },
+                                            onItemLongClick = { quickActionItem = it },
+                                            modifier = Modifier.gpuStaggeredEntrance(
+                                                key = "persistent_watchlist",
+                                                index = 1,
+                                                revealedKeys = revealedRowKeys
+                                            )
                                         )
-                                    )
+                                    }
                                 }
                             }
 
@@ -837,37 +844,52 @@ fun HomeScreen(
                             }
 
                             // 5. Multi-Category Content Rows (Progressively Loaded & Virtualized)
-                            itemsIndexed(
-                                items = contentRowsForTab,
-                                key = { _, row -> "stremio_${row.title}_${row.subtitle.orEmpty()}_${row.eyebrow.orEmpty()}" },
-                                contentType = { _, _ -> "catalog_row" }
-                            ) { index, row ->
-                                val rowKey = "${selectedTab}_${row.title}_${row.subtitle.orEmpty()}"
-                                val stagger = index + 3
-                                if (row.items.isEmpty()) {
-                                    CompactErrorState(
-                                        message = "Could not load ${row.title}",
-                                        onRetry = { viewModel.refreshCatalog() },
-                                        modifier = Modifier.gpuStaggeredEntrance(
-                                            key = rowKey,
-                                            index = stagger,
-                                            revealedKeys = revealedRowKeys
+                            val showRows = { from: Int, to: Int ->
+                                itemsIndexed(
+                                    items = contentRowsForTab.subList(from, to),
+                                    key = { _, row -> "stremio_${row.title}_${row.subtitle.orEmpty()}_${row.eyebrow.orEmpty()}" },
+                                    contentType = { _, _ -> "catalog_row" }
+                                ) { index, row ->
+                                    val rowKey = "${selectedTab}_${row.title}_${row.subtitle.orEmpty()}"
+                                    val stagger = from + index + 3
+                                    if (row.items.isEmpty()) {
+                                        CompactErrorState(
+                                            message = "Could not load ${row.title}",
+                                            onRetry = { viewModel.refreshCatalog() },
+                                            modifier = Modifier.gpuStaggeredEntrance(
+                                                key = rowKey,
+                                                index = stagger,
+                                                revealedKeys = revealedRowKeys
+                                            )
                                         )
-                                    )
-                                } else {
-                                    ContentRow(
-                                        row = row,
-                                        sectionLabelStyle = sectionLabelStyle,
-                                        onItemClick = { onMediaClick(it) },
-                                        onItemLongClick = { quickActionItem = it },
-                                        modifier = Modifier.gpuStaggeredEntrance(
-                                            key = rowKey,
-                                            index = stagger,
-                                            revealedKeys = revealedRowKeys
+                                    } else {
+                                        ContentRow(
+                                            row = row,
+                                            sectionLabelStyle = sectionLabelStyle,
+                                            onItemClick = { onMediaClick(it) },
+                                            onItemLongClick = { quickActionItem = it },
+                                            modifier = Modifier.gpuStaggeredEntrance(
+                                                key = rowKey,
+                                                index = stagger,
+                                                revealedKeys = revealedRowKeys
+                                            )
                                         )
-                                    )
+                                    }
                                 }
                             }
+
+                            // Home's own rows can sit anywhere among the others.
+                            var drawn = 0
+                            placeOwnRows(contentRowsForTab.map { it.title }, homeCategories).forEach { (own, position) ->
+                                showRows(drawn, position)
+                                drawn = position
+                                when (own) {
+                                    HomeRows.TOP_TEN -> showTopTen()
+                                    HomeRows.CONTINUE_WATCHING -> showContinueWatching()
+                                    HomeRows.MY_LIST -> showMyList()
+                                }
+                            }
+                            showRows(drawn, contentRowsForTab.size)
 
                             // Progressive rail loading indicator if more rails are fetching
                             if (isProgressiveLoading) {
