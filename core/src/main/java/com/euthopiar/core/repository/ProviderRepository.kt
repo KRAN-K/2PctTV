@@ -79,7 +79,7 @@ open class ProviderRepository(
                 }
             }
             val stremioDeferred = async {
-                if (TmdbBridge.activeRegionPreset == com.euthopiar.core.model.ContentRegionPreset.GLOBAL) {
+                if (TmdbBridge.activeRegionPreset.hasStreamingServices) {
                     withTimeoutOrNull(5_000L) {
                         fetchStremioCatalogRails(offset = 0, limit = 6, perCatalogTimeoutMs = 4_500L)
                     } ?: emptyList()
@@ -90,7 +90,10 @@ open class ProviderRepository(
             val tmdbRows = tmdbDeferred.await()
             val stremioRows = stremioDeferred.await()
             // Everyone shares one free server for the main rows, and it stops answering once its daily limit is used up.
-            tmdbRows.ifEmpty { com.euthopiar.core.util.CinemetaCatalog.homeRows() } + stremioRows
+            tmdbRows.ifEmpty {
+                val backup = com.euthopiar.core.util.CinemetaCatalog.homeRows()
+                backup.filter { it.title !in TmdbBridge.homeCategories.hidden }.ifEmpty { backup }
+            } + stremioRows
         }
     }
 
@@ -165,7 +168,7 @@ open class ProviderRepository(
      * Supports both progressive TMDB genres and Stremio catalog pagination.
      */
     open suspend fun getProgressiveHomeRails(offset: Int, limit: Int = 4): List<CatalogRow> = withContext(Dispatchers.IO) {
-        if (TmdbBridge.activeRegionPreset != com.euthopiar.core.model.ContentRegionPreset.GLOBAL) {
+        if (!TmdbBridge.activeRegionPreset.hasStreamingServices) {
             return@withContext emptyList()
         }
         val tmdbRails = try {
@@ -179,7 +182,7 @@ open class ProviderRepository(
         } else {
             // Load subsequent Stremio catalog rails if TMDB rails have been exhausted
             val initial = TmdbBridge.INITIAL_PROGRESSIVE_RAIL_COUNT
-            val batches = (TmdbBridge.PROGRESSIVE_RAIL_DEFINITIONS.size - initial + limit - 1) / limit
+            val batches = ((TmdbBridge.visibleRails().size - initial).coerceAtLeast(0) + limit - 1) / limit
             val stremioOffset = 6 + (offset - (initial + batches * limit)).coerceAtLeast(0)
             fetchStremioCatalogRails(offset = stremioOffset, limit = limit)
         }
@@ -209,7 +212,8 @@ open class ProviderRepository(
 
         if (readyAddons.isEmpty()) return@withContext emptyList()
 
-        val allDefs = com.euthopiar.core.addons.buildHomeCatalogDefinitions(readyAddons).filterNot { it.isSports }
+        val allDefs = com.euthopiar.core.addons.buildHomeCatalogDefinitions(readyAddons)
+            .filterNot { it.isSports || it.defaultTitle in TmdbBridge.homeCategories.hidden }
         val targetDefs = allDefs.drop(offset).take(limit)
         if (targetDefs.isEmpty()) return@withContext emptyList()
 

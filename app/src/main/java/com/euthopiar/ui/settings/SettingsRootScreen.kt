@@ -403,6 +403,18 @@ fun SettingsRootScreen(
                     }
                 }
 
+                if (SettingsPage.HomeCategories.isVisibleFor(activeProfile)) {
+                    item(key = "row_home_categories") {
+                        SettingsHairlineRow(
+                            title = SettingsPage.HomeCategories.title,
+                            subtitle = SettingsPage.HomeCategories.subtitle,
+                            icon = SettingsPage.HomeCategories.icon,
+                            onClick = { onNavigateToPage(SettingsPage.HomeCategories.route) }
+                        )
+                        SettingsRowHairline()
+                    }
+                }
+
                 item(key = "row_tune_up") {
                     SettingsHairlineRow(
                         title = SettingsPage.TuneUp.title,

@@ -55,6 +55,12 @@ object TmdbBridge {
     private val enrichedCache = ConcurrentHashMap<String, EnrichedMetadata>()
     private val seasonCache = ConcurrentHashMap<String, Map<Int, EpisodeDetail>>()
     @Volatile var activeRegionPreset: ContentRegionPreset = ContentRegionPreset.GLOBAL
+    @Volatile var homeCategories: HomeCategoryChoices = HomeCategoryChoices()
+        set(value) {
+            if (field == value) return
+            field = value
+            cachedHomeCatalog.clear()
+        }
     private val cachedHomeCatalog = ConcurrentHashMap<String, Pair<Long, List<CatalogRow>>>()
     @Volatile
     private var cachedAnimeCatalog: Pair<Long, List<CatalogRow>>? = null
@@ -2139,6 +2145,62 @@ object TmdbBridge {
         "AMC+ Series" to "$BASE_URL/discover/tv?with_watch_providers=526&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc"
     )
 
+    private const val INITIAL_CORE_ROW_COUNT = 6
+
+    /** The region's rows that load at once. In a region with streaming services, the rest load while scrolling. */
+    private fun firstCoreFeeds(preset: ContentRegionPreset, today: String, apiKey: String): List<FeedDef> =
+        buildRegionalCoreFeeds(preset, today, apiKey).let { if (preset.hasStreamingServices) it.take(INITIAL_CORE_ROW_COUNT) else it }
+
+    /** Every row that loads after the first ones: streaming services, then the region's other rows, then the rest. */
+    fun rails(preset: ContentRegionPreset = activeRegionPreset): List<Pair<String, String>> {
+        if (!preset.hasStreamingServices) return emptyList()
+        val core = buildRegionalCoreFeeds(preset, java.time.LocalDate.now().toString(), "")
+        val first = core.take(INITIAL_CORE_ROW_COUNT).map { it.title }.toSet()
+        val later = core.drop(INITIAL_CORE_ROW_COUNT).map { it.title to it.url }
+        return (STREAMING_SERVICE_RAILS + later + PROGRESSIVE_RAIL_DEFINITIONS).distinctBy { it.first }.filter { it.first !in first }
+    }
+
+    /** [rails] without those somebody turned off. */
+    fun visibleRails(preset: ContentRegionPreset = activeRegionPreset): List<Pair<String, String>> =
+        homeCategories.hidden.let { hidden -> rails(preset).filter { it.first !in hidden } }
+
+    /**
+     * Turns what somebody picked into a category, after checking that it finds something.
+     * Returns null when nothing matches. Throws when the title server can't be reached.
+     */
+    suspend fun createCategory(
+        request: CategoryRequest,
+        client: OkHttpClient = DohDns.metadataClient,
+        baseUrl: String = BASE_URL,
+        apiKey: String = DEFAULT_API_KEY
+    ): CustomCategory? = withContext(Dispatchers.IO) {
+        fun results(path: String): List<JsonObject> {
+            val call = Request.Builder().url(appendApiKey(baseUrl + path, apiKey)).header("User-Agent", DEFAULT_USER_AGENT).build()
+            return client.newCall(call).execute().use { response ->
+                if (!response.isSuccessful) throw java.io.IOException("Title server answered ${response.code}")
+                json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject["results"]?.jsonArray.orEmpty().map { it.jsonObject }
+            }
+        }
+        fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+        val topic = request.topic.trim()
+        val filter = if (topic.isEmpty()) null else {
+            val query = URLEncoder.encode(topic, "UTF-8")
+            val subjects = results("/search/keyword?query=$query")
+            val subject = subjects.firstOrNull { it.text("name").equals(topic, ignoreCase = true) }
+            // The title server can only list movies by actor.
+            val actor = if (subject != null || request.tv) null else results("/search/person?query=$query&include_adult=false").firstOrNull()
+            when {
+                subject != null -> "with_keywords=${subject.text("id")}"
+                actor != null -> "with_cast=${actor.text("id")}"
+                subjects.isNotEmpty() -> "with_keywords=${subjects.first().text("id")}"
+                else -> return@withContext null
+            }
+        }
+        val path = request.path(filter)
+        if (results(path).isEmpty()) null else CustomCategory(request.title(), path)
+    }
+
     /**
      * Model representing a catalog rail feed definition supporting AccentBar, RuleLine, and Eyebrow styles.
      * Contains clean title (strictly no brackets), target URL, logo resolution flag, uppercase eyebrow, and subtitle.
@@ -2290,10 +2352,14 @@ object TmdbBridge {
         val today = java.time.LocalDate.now()
         val todayStr = today.toString()
 
-        val coreFeeds = buildRegionalCoreFeeds(preset, todayStr, apiKey)
+        val choices = homeCategories
+        val coreFeeds = firstCoreFeeds(preset, todayStr, apiKey).filter { it.title !in choices.hidden } +
+            choices.visibleCustom.map {
+                FeedDef(title = it.title, url = appendApiKey(BASE_URL + it.path, apiKey), eyebrow = "MY CATEGORY")
+            }
 
-        val allFeeds: List<FeedDef> = if (preset == ContentRegionPreset.GLOBAL) {
-            val discoverFeeds = PROGRESSIVE_RAIL_DEFINITIONS.take(INITIAL_PROGRESSIVE_RAIL_COUNT).map { (title, url) ->
+        val allFeeds: List<FeedDef> = if (preset.hasStreamingServices) {
+            val discoverFeeds = visibleRails(preset).take(INITIAL_PROGRESSIVE_RAIL_COUNT).map { (title, url) ->
                 val fullUrl = appendApiKey(url, apiKey)
                 val eyebrow = deriveProgressiveEyebrow(title)
                 FeedDef(title = title, url = fullUrl, resolveLogos = false, eyebrow = eyebrow, subtitle = null)
@@ -2326,7 +2392,7 @@ object TmdbBridge {
             emptyList()
         }
 
-        if (result.isNotEmpty()) {
+        if (result.isNotEmpty() && choices == homeCategories) {
             cachedHomeCatalog[preset.id] = Pair(now, result)
         }
         result
@@ -2513,10 +2579,10 @@ object TmdbBridge {
         limit: Int = 4,
         apiKey: String = DEFAULT_API_KEY
     ): List<CatalogRow> = withContext(Dispatchers.IO) {
-        if (activeRegionPreset != ContentRegionPreset.GLOBAL) {
+        if (!activeRegionPreset.hasStreamingServices) {
             return@withContext emptyList()
         }
-        val targets = PROGRESSIVE_RAIL_DEFINITIONS.drop(offset).take(limit)
+        val targets = visibleRails().drop(offset).take(limit)
         if (targets.isEmpty()) return@withContext emptyList()
         coroutineScope {
             targets.map { (title, url) ->

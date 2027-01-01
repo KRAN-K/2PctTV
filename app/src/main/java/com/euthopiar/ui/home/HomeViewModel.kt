@@ -76,6 +76,9 @@ class HomeViewModel(
     val top10Style: StateFlow<com.euthopiar.data.preferences.Top10Style> = preferencesRepository.top10Style
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.euthopiar.data.preferences.Top10Style.PosterTinted)
 
+    val hiddenCategories: StateFlow<Set<String>> = preferencesRepository.homeCategories.map { it.hidden }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     val sectionLabelStyle: StateFlow<com.euthopiar.data.preferences.SectionLabelStyle> = preferencesRepository.sectionLabelStyle
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.euthopiar.data.preferences.SectionLabelStyle.AccentBar)
 
@@ -378,15 +381,17 @@ class HomeViewModel(
         viewModelScope.launch {
             combine(
                 repository.activePlugin,
-                preferencesRepository.contentRegionPreset
-            ) { plugin, preset ->
-                plugin.name to preset
-            }.collect { (pluginName, preset) ->
+                preferencesRepository.contentRegionPreset,
+                preferencesRepository.homeCategories
+            ) { plugin, preset, categories ->
+                Triple(plugin.name, preset, categories)
+            }.collect { (pluginName, preset, categories) ->
                 if (lastPluginName != pluginName) {
                     lastPluginName = pluginName
                     _selectedTab.value = HomeFilterTab.ALL
                 }
                 com.euthopiar.core.util.TmdbBridge.activeRegionPreset = preset
+                com.euthopiar.core.util.TmdbBridge.homeCategories = categories
                 loadCatalog()
             }
         }
@@ -506,7 +511,7 @@ class HomeViewModel(
         if (!isPullToRefresh && rawCatalogRows.isEmpty()) {
             _uiState.value = HomeUiState.Loading
         }
-        progressiveOffset = if (com.euthopiar.core.util.TmdbBridge.activeRegionPreset == com.euthopiar.core.model.ContentRegionPreset.GLOBAL) {
+        progressiveOffset = if (com.euthopiar.core.util.TmdbBridge.activeRegionPreset.hasStreamingServices) {
             com.euthopiar.core.util.TmdbBridge.INITIAL_PROGRESSIVE_RAIL_COUNT
         } else {
             0
@@ -599,7 +604,10 @@ class HomeViewModel(
                 }
 
                 // 5. Streaming services first, then regional/core rows pinned at the top; permute secondary discovery rows and rotate item offsets
-                val processedRows = arrangeHomeRows(rows, pinnedCoreCount, providerRandom)
+                val processedRows = arrangeHomeRows(
+                    rows, pinnedCoreCount, providerRandom,
+                    added = com.euthopiar.core.util.TmdbBridge.homeCategories.visibleCustom.map { it.title }.toSet()
+                )
 
                 val enrichedRows = processedRows.map { row ->
                     val t = row.title.lowercase()
@@ -679,11 +687,17 @@ class HomeViewModel(
 }
 
 /**
- * Puts the streaming services first in their own fixed order, then the [pinnedCount] core rows.
+ * Puts the streaming services first in their own fixed order, then the rows somebody [added], then the [pinnedCount] core rows.
  * Only the remaining discovery rows change place and starting title from one launch to the next.
  */
-internal fun arrangeHomeRows(rows: List<CatalogRow>, pinnedCount: Int, random: kotlin.random.Random): List<CatalogRow> {
-    val (services, others) = rows.partition { com.euthopiar.core.util.TmdbBridge.isStreamingServiceRow(it.title) }
+internal fun arrangeHomeRows(
+    rows: List<CatalogRow>,
+    pinnedCount: Int,
+    random: kotlin.random.Random,
+    added: Set<String> = emptySet()
+): List<CatalogRow> {
+    val (services, rest) = rows.partition { com.euthopiar.core.util.TmdbBridge.isStreamingServiceRow(it.title) }
+    val (mine, others) = rest.partition { it.title in added }
     val discovery = others.drop(pinnedCount).shuffled(random).map { row ->
         if (row.items.size > 4) {
             val offset = random.nextInt(row.items.size)
@@ -692,7 +706,7 @@ internal fun arrangeHomeRows(rows: List<CatalogRow>, pinnedCount: Int, random: k
             row
         }
     }
-    return services + others.take(pinnedCount) + discovery
+    return services + mine + others.take(pinnedCount) + discovery
 }
 
 internal fun classifyCatalogItem(item: MediaItem, rowTitle: String): HomeFilterTab {

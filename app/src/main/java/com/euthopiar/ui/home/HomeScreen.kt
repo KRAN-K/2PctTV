@@ -142,6 +142,7 @@ fun HomeScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val isProgressiveLoading by viewModel.isProgressiveLoading.collectAsState()
     val isAnimeLoading by viewModel.isAnimeLoading.collectAsState()
+    val hiddenCategories by viewModel.hiddenCategories.collectAsState()
     val isSportsLoading by viewModel.isSportsLoading.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var quickActionItem by remember { mutableStateOf<MediaItem?>(null) }
@@ -542,8 +543,8 @@ fun HomeScreen(
                             row.items.size >= 5
                         }
                     }
-                    val topTenForTab = remember(selectedTab, universalTopTen, rankedTop10) {
-                        if (selectedTab == HomeFilterTab.SPORTS) {
+                    val topTenForTab = remember(selectedTab, universalTopTen, rankedTop10, hiddenCategories) {
+                        if (selectedTab == HomeFilterTab.SPORTS || HomeRows.TOP_TEN in hiddenCategories) {
                             emptyList() // The universal Top 10 is movies.
                         } else if (universalTopTen.isNotEmpty()) {
                             universalTopTen.take(10)
@@ -742,7 +743,7 @@ fun HomeScreen(
                             }
 
                             // 3. Continue Watching Row
-                            if (continueWatching.isNotEmpty()) {
+                            if (continueWatching.isNotEmpty() && HomeRows.CONTINUE_WATCHING !in hiddenCategories) {
                                 item(key = "continue_watching", contentType = "continue_watching") {
                                     ContinueWatchingRow(
                                         items = continueWatching,
@@ -796,7 +797,7 @@ fun HomeScreen(
                             }
 
                             // 3.5 My List / Watchlist Row
-                            if (watchlistItems.isNotEmpty()) {
+                            if (watchlistItems.isNotEmpty() && HomeRows.MY_LIST !in hiddenCategories) {
                                 item(key = "watchlist_row", contentType = "watchlist") {
                                     ContentRow(
                                         row = com.euthopiar.core.model.CatalogRow(

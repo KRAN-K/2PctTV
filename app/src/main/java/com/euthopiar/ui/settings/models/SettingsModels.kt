@@ -58,6 +58,13 @@ enum class SettingsPage(
         category = SettingsCategory.General,
         icon = androidx.compose.material.icons.Icons.Outlined.Tune
     ),
+    HomeCategories(
+        route = "settings/home_categories",
+        title = "Home categories",
+        subtitle = "Choose which rows Home shows, and add your own",
+        category = SettingsCategory.General,
+        icon = androidx.compose.material.icons.Icons.Outlined.ViewAgenda
+    ),
     Integrations(
         route = "settings/integrations",
         title = "Integrations",
@@ -129,7 +136,8 @@ enum class SettingsPage(
 
 fun SettingsPage.isVisibleFor(profile: UserProfile): Boolean {
     if (profile.isKids) {
-        return this != SettingsPage.Integrations &&
+        return this != SettingsPage.HomeCategories &&
+               this != SettingsPage.Integrations &&
                this != SettingsPage.Plugins &&
                this != SettingsPage.CustomLinks &&
                this != SettingsPage.TvCompanion &&
