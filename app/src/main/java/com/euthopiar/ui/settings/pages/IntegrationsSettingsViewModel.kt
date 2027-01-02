@@ -75,6 +75,9 @@ class IntegrationsSettingsViewModel(application: Application) : AndroidViewModel
     private val _torBoxApiKey = MutableStateFlow("")
     val torBoxApiKey: StateFlow<String> = _torBoxApiKey.asStateFlow()
 
+    private val _premiumizeApiKey = MutableStateFlow("")
+    val premiumizeApiKey: StateFlow<String> = _premiumizeApiKey.asStateFlow()
+
     private val _activeDebridProvider = MutableStateFlow("realdebrid")
     val activeDebridProvider: StateFlow<String> = _activeDebridProvider.asStateFlow()
 
@@ -102,6 +105,7 @@ class IntegrationsSettingsViewModel(application: Application) : AndroidViewModel
         viewModelScope.launch { prefs.realDebridApiKey.collect { _realDebridApiKey.value = it } }
         viewModelScope.launch { prefs.allDebridApiKey.collect { _allDebridApiKey.value = it } }
         viewModelScope.launch { prefs.torBoxApiKey.collect { _torBoxApiKey.value = it } }
+        viewModelScope.launch { prefs.premiumizeApiKey.collect { _premiumizeApiKey.value = it } }
         viewModelScope.launch { prefs.activeDebridProvider.collect { _activeDebridProvider.value = it } }
         viewModelScope.launch { prefs.debridEnabled.collect { _debridEnabled.value = it } }
     }
@@ -187,6 +191,11 @@ class IntegrationsSettingsViewModel(application: Application) : AndroidViewModel
     fun setTorBoxKey(key: String) {
         _torBoxApiKey.value = key
         viewModelScope.launch { prefs.setTorBoxApiKey(key) }
+    }
+
+    fun setPremiumizeKey(key: String) {
+        _premiumizeApiKey.value = key
+        viewModelScope.launch { prefs.setPremiumizeApiKey(key) }
     }
 
     fun setTraktAuth(accessToken: String, refreshToken: String, username: String) {
