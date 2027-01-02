@@ -7,7 +7,8 @@ enum class DebridProviderType(val displayName: String) {
     NONE("Disabled"),
     REAL_DEBRID("Real-Debrid"),
     ALL_DEBRID("AllDebrid"),
-    TORBOX("TorBox");
+    TORBOX("TorBox"),
+    PREMIUMIZE("Premiumize");
 
     companion object {
         fun fromId(id: String?): DebridProviderType {
@@ -110,4 +111,28 @@ data class DebridResolvedStream(
     val filename: String,
     val quality: String = "1080p",
     val providerName: String
+)
+
+
+@Serializable
+data class PremiumizeAccountResponse(
+    val status: String = "",
+    @SerialName("customer_id") val customerId: Long = 0L,
+    @SerialName("premium_until") val premiumUntil: Long = 0L,
+    @SerialName("limit_used") val limitUsed: Long = 0L,
+    @SerialName("booster_points") val boosterPoints: Long = 0L
+)
+
+@Serializable
+data class PremiumizeDirectDownloadResponse(
+    val status: String = "",
+    val message: String = "",
+    val content: List<PremiumizeDirectDownloadItem> = emptyList()
+)
+
+@Serializable
+data class PremiumizeDirectDownloadItem(
+    val path: String = "",
+    val size: Long = 0L,
+    val link: String = ""
 )
