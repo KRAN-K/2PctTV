@@ -574,13 +574,21 @@ class PlayerViewModel(
         }
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(
-                preferencesRepository.debridEnabled,
-                preferencesRepository.activeDebridProvider,
-                preferencesRepository.realDebridApiKey,
-                preferencesRepository.allDebridApiKey,
-                preferencesRepository.torBoxApiKey,
-                preferencesRepository.premiumizeApiKey
-            ) { debridEnabled, providerStr, rdKey, adKey, tbKey, pmKey ->
+                listOf(
+                    preferencesRepository.debridEnabled,
+                    preferencesRepository.activeDebridProvider,
+                    preferencesRepository.realDebridApiKey,
+                    preferencesRepository.allDebridApiKey,
+                    preferencesRepository.torBoxApiKey,
+                    preferencesRepository.premiumizeApiKey
+                )
+            ) { values ->
+                val debridEnabled = values[0] as Boolean
+                val providerStr = values[1] as String
+                val rdKey = values[2] as String
+                val adKey = values[3] as String
+                val tbKey = values[4] as String
+                val pmKey = values[5] as String
                 if (!debridEnabled) {
                     isUserDebridActiveCached = false
                     com.euthopiar.core.debrid.DebridManager.getInstance().setActiveProviders(emptyList())
