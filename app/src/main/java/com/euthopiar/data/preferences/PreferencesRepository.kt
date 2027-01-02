@@ -169,6 +169,7 @@ class PreferencesRepository private constructor(private val context: Context) {
         val REAL_DEBRID_API_KEY = stringPreferencesKey("real_debrid_api_key")
         val ALL_DEBRID_API_KEY = stringPreferencesKey("all_debrid_api_key")
         val TORBOX_API_KEY = stringPreferencesKey("torbox_api_key")
+        val PREMIUMIZE_API_KEY = stringPreferencesKey("premiumize_api_key")
         val ACTIVE_DEBRID_PROVIDER = stringPreferencesKey("active_debrid_provider")
         val DEBRID_ENABLED = booleanPreferencesKey("debrid_enabled")
 
@@ -1072,6 +1073,7 @@ class PreferencesRepository private constructor(private val context: Context) {
     val realDebridApiKey: Flow<String> = context.preferencesDataStore.data.map { it[PreferencesKeys.REAL_DEBRID_API_KEY] ?: "" }.distinctUntilChanged()
     val allDebridApiKey: Flow<String> = context.preferencesDataStore.data.map { it[PreferencesKeys.ALL_DEBRID_API_KEY] ?: "" }.distinctUntilChanged()
     val torBoxApiKey: Flow<String> = context.preferencesDataStore.data.map { it[PreferencesKeys.TORBOX_API_KEY] ?: "" }.distinctUntilChanged()
+    val premiumizeApiKey: Flow<String> = context.preferencesDataStore.data.map { it[PreferencesKeys.PREMIUMIZE_API_KEY] ?: "" }.distinctUntilChanged()
     val activeDebridProvider: Flow<String> = context.preferencesDataStore.data.map { it[PreferencesKeys.ACTIVE_DEBRID_PROVIDER] ?: "NONE" }.distinctUntilChanged()
     val debridEnabled: Flow<Boolean> = context.preferencesDataStore.data.map { it[PreferencesKeys.DEBRID_ENABLED] ?: false }.distinctUntilChanged()
 
@@ -1085,6 +1087,10 @@ class PreferencesRepository private constructor(private val context: Context) {
 
     suspend fun setTorBoxApiKey(key: String) {
         context.preferencesDataStore.edit { it[PreferencesKeys.TORBOX_API_KEY] = key }
+    }
+
+    suspend fun setPremiumizeApiKey(key: String) {
+        context.preferencesDataStore.edit { it[PreferencesKeys.PREMIUMIZE_API_KEY] = key }
     }
 
     suspend fun setActiveDebridProvider(provider: String) {
