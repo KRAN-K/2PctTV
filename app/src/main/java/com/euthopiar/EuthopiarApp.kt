@@ -203,13 +203,21 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
                 }
                 launch {
                     kotlinx.coroutines.flow.combine(
-                        prefsRepo.debridEnabled,
-                        prefsRepo.activeDebridProvider,
-                        prefsRepo.realDebridApiKey,
-                        prefsRepo.allDebridApiKey,
-                        prefsRepo.torBoxApiKey,
-                        prefsRepo.premiumizeApiKey
-                    ) { enabled, provider, rdKey, adKey, tbKey, pmKey ->
+                        listOf(
+                            prefsRepo.debridEnabled,
+                            prefsRepo.activeDebridProvider,
+                            prefsRepo.realDebridApiKey,
+                            prefsRepo.allDebridApiKey,
+                            prefsRepo.torBoxApiKey,
+                            prefsRepo.premiumizeApiKey
+                        )
+                    ) { values ->
+                        val enabled = values[0] as Boolean
+                        val provider = values[1] as String
+                        val rdKey = values[2] as String
+                        val adKey = values[3] as String
+                        val tbKey = values[4] as String
+                        val pmKey = values[5] as String
                         if (!enabled) {
                             com.euthopiar.core.debrid.DebridManager.getInstance().setActiveProviders(emptyList())
                             return@combine
