@@ -134,6 +134,7 @@ fun IntegrationsSettingsPage(
     val rdKey by viewModel.realDebridApiKey.collectAsState()
     val adKey by viewModel.allDebridApiKey.collectAsState()
     val tbKey by viewModel.torBoxApiKey.collectAsState()
+    val pmKey by viewModel.premiumizeApiKey.collectAsState()
 
     var activeKeyEditor by remember { mutableStateOf<String?>(null) }
     var tempKeyInput by remember { mutableStateOf("") }
@@ -186,7 +187,8 @@ fun IntegrationsSettingsPage(
         listOf(
             PopoverOption("realdebrid", "Real-Debrid", "High-speed multi-hoster & cloud cache"),
             PopoverOption("alldebrid", "AllDebrid", "European premium cloud multi-downloader"),
-            PopoverOption("torbox", "TorBox", "Direct cloud seeding & Usenet caching")
+            PopoverOption("torbox", "TorBox", "Direct cloud seeding & Usenet caching"),
+            PopoverOption("premiumize", "Premiumize", "Cloud downloads and cached streaming")
         )
     }
 
