@@ -207,8 +207,9 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
                         prefsRepo.activeDebridProvider,
                         prefsRepo.realDebridApiKey,
                         prefsRepo.allDebridApiKey,
-                        prefsRepo.torBoxApiKey
-                    ) { enabled, provider, rdKey, adKey, tbKey ->
+                        prefsRepo.torBoxApiKey,
+                        prefsRepo.premiumizeApiKey
+                    ) { enabled, provider, rdKey, adKey, tbKey, pmKey ->
                         if (!enabled) {
                             com.euthopiar.core.debrid.DebridManager.getInstance().setActiveProviders(emptyList())
                             return@combine
@@ -218,6 +219,7 @@ class EuthopiarApp : Application(), SingletonImageLoader.Factory {
                             com.euthopiar.core.debrid.DebridProviderType.REAL_DEBRID -> rdKey
                             com.euthopiar.core.debrid.DebridProviderType.ALL_DEBRID -> adKey
                             com.euthopiar.core.debrid.DebridProviderType.TORBOX -> tbKey
+                            com.euthopiar.core.debrid.DebridProviderType.PREMIUMIZE -> pmKey
                             com.euthopiar.core.debrid.DebridProviderType.NONE -> ""
                         }
                         if (pType != com.euthopiar.core.debrid.DebridProviderType.NONE && key.isNotBlank()) {
