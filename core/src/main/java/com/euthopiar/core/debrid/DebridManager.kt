@@ -8,7 +8,8 @@ import com.euthopiar.core.model.StreamSource
 class DebridManager(
     private val realDebridClient: RealDebridClient = RealDebridClient(),
     private val allDebridClient: AllDebridClient = AllDebridClient(),
-    private val torBoxClient: TorBoxClient = TorBoxClient()
+    private val torBoxClient: TorBoxClient = TorBoxClient(),
+    private val premiumizeClient: PremiumizeClient = PremiumizeClient()
 ) {
 
     suspend fun verifyAccount(providerType: DebridProviderType, apiKey: String): Result<DebridAccountInfo> {
@@ -44,6 +45,15 @@ class DebridManager(
                         expirationDate = null
                     )
                 }
+            }
+            DebridProviderType.PREMIUMIZE -> premiumizeClient.getAccountInfo(apiKey).map { account ->
+                DebridAccountInfo(
+                    provider = "Premiumize",
+                    username = account.customerId.toString(),
+                    isPremium = account.premiumUntil > System.currentTimeMillis() / 1000L,
+                    expirationDate = account.premiumUntil.takeIf { it > 0L }?.toString(),
+                    points = account.boosterPoints
+                )
             }
             DebridProviderType.NONE -> Result.failure(IllegalArgumentException("Debrid is disabled"))
         }
@@ -92,6 +102,20 @@ class DebridManager(
                         headers = mapOf("User-Agent" to "Euthopiar/1.0")
                     )
                 }
+            }
+            DebridProviderType.PREMIUMIZE -> premiumizeClient.resolveDirectDownload(apiKey, linkOrMagnet).map { item ->
+                val resolvedLabel = originalResolutionLabel?.takeIf { it.isNotBlank() && !it.equals("Auto", ignoreCase = true) } ?: "Auto"
+                val resolvedQuality = originalQuality?.takeIf { it.isNotBlank() && !it.equals("Auto", ignoreCase = true) }
+                    ?: originalResolutionLabel?.takeIf { it.isNotBlank() && !it.equals("Auto", ignoreCase = true) }
+                    ?: "Auto"
+                StreamSource(
+                    url = item.link,
+                    serverName = "Premiumize Cloud",
+                    resolutionLabel = resolvedLabel,
+                    quality = resolvedQuality,
+                    isM3u8 = item.link.substringBefore("?").endsWith(".m3u8", ignoreCase = true),
+                    headers = mapOf("User-Agent" to "Euthopiar/1.0")
+                )
             }
             else -> Result.failure(UnsupportedOperationException("Stream resolving for $providerType not yet available"))
         }

@@ -21,7 +21,8 @@ internal fun resolveEffectiveDebridCredentials(
     activeProviderId: String,
     realDebridKey: String,
     allDebridKey: String,
-    torBoxKey: String
+    torBoxKey: String,
+    premiumizeKey: String = ""
 ): DebridCredentials {
     if (!debridEnabled) return DebridCredentials(false, DebridProviderType.NONE, "")
     val preferred = DebridProviderType.fromId(activeProviderId)
@@ -29,6 +30,7 @@ internal fun resolveEffectiveDebridCredentials(
         DebridProviderType.REAL_DEBRID -> realDebridKey
         DebridProviderType.ALL_DEBRID -> allDebridKey
         DebridProviderType.TORBOX -> torBoxKey
+        DebridProviderType.PREMIUMIZE -> premiumizeKey
         DebridProviderType.NONE -> ""
     }
     var provider = preferred
@@ -45,6 +47,10 @@ internal fun resolveEffectiveDebridCredentials(
             torBoxKey.isNotBlank() -> {
                 key = torBoxKey
                 provider = DebridProviderType.TORBOX
+            }
+            premiumizeKey.isNotBlank() -> {
+                key = premiumizeKey
+                provider = DebridProviderType.PREMIUMIZE
             }
         }
     }
